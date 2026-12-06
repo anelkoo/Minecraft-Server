@@ -323,17 +323,29 @@ function tabMods(w) {
     res.innerHTML = '<li class="none">Suche …</li>';
     try {
       const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
-      const hits = await api(`/api/modrinth/search?${params}`);
       const cur = world();
       const added = m => type === 'modpack' ? cur.modpack === m.slug : [...cur.mods, ...cur.clientMods, ...(cur.extras ?? [])].some(x => x.slug === m.slug);
-      res.innerHTML = hits.map((m, i) => `<li>
+      const item = (m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
         ${type !== 'mod' ? '' : m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
         ${added(m) ? `<button class="btn small" disabled>${type === 'modpack' ? 'Aktiv' : 'Hinzugefügt'}</button>`
-          : `<button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button>`}</li>`).join('')
-        || `<li class="none">Nichts gefunden für ${type === 'mod' ? 'Fabric' : 'Minecraft'} ${h(w.version)}.</li>`;
+          : `<button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button>`}</li>`;
+      const hits = [];
+      // Modrinth pages of 15; a full page means there may be more.
+      const load = async () => {
+        const page = await api(`/api/modrinth/search?${params}&offset=${hits.length}`);
+        if (!hits.length) res.innerHTML = ''; // drop "Suche …"
+        res.querySelector('.more-row')?.remove();
+        res.insertAdjacentHTML('beforeend', page.map((m, i) => item(m, hits.length + i)).join(''));
+        hits.push(...page);
+        if (page.length === 15) res.insertAdjacentHTML('beforeend', '<li class="more-row"><button class="btn small more">Mehr laden</button></li>');
+        if (!hits.length) res.innerHTML = `<li class="none">Nichts gefunden für ${type === 'mod' ? 'Fabric' : 'Minecraft'} ${h(w.version)}.</li>`;
+      };
+      await load();
       res.onclick = ev => {
+        const more = ev.target.closest('button.more');
+        if (more) { more.disabled = true; more.textContent = 'Lädt …'; return load().catch(err => { toast(err.message, true); more.disabled = false; more.textContent = 'Mehr laden'; }); }
         const b = ev.target.closest('button[data-i]');
         if (!b) return;
         const m = hits[b.dataset.i];

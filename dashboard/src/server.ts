@@ -182,7 +182,7 @@ app.get('/api/modrinth/search', async (req, res) => {
   if (type === 'mod' || type === 'modpack') facets.push(['categories:fabric']);
   if (type === 'shader') facets.push(['categories:iris']); // friends load shaders with Iris
   if (req.query.version) facets.push([`versions:${str(req.query.version, 20)}`]);
-  const url = `https://api.modrinth.com/v2/search?limit=20&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
+  const url = `https://api.modrinth.com/v2/search?limit=15&offset=${Math.max(0, Number(req.query.offset) || 0)}&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
   const r = await fetch(url, { headers: UA });
   const j: any = await r.json();
   res.json(j.hits.map((h: any) => ({

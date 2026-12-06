@@ -182,6 +182,7 @@ legend { font-weight: 500; padding: 0 4px; margin-left: -4px; }
 .list li:first-child { border-top: 0; }
 .list li .grow { flex: 1; min-width: 0; padding: 8px 0; }
 .list li .desc { color: var(--text-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list li.more-row { justify-content: center; }
 .list li img { width: 32px; height: 32px; border-radius: 6px; flex: none; }
 .list .none { color: var(--muted); }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--warn-bg); color: var(--warn-text); white-space: nowrap; }
