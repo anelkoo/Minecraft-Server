@@ -94,19 +94,23 @@ export async function createTunnel(w: World) {
   if ((await inspect(AGENT))?.State.Running) await docker.getContainer(AGENT).restart().catch(() => {});
 }
 
-let cache: { at: number; tunnels: any[] } = { at: 0, tunnels: [] };
+let cache: { at: number; display: any[]; list: any[] } = { at: 0, display: [], list: [] };
 /** Fills w.address from playit for worlds with an automatic tunnel. */
 export async function refreshAddresses(worlds: World[]) {
   if (!secret() || !worlds.some(w => w.tunnelId)) return;
   if (Date.now() - cache.at > 30_000) {
-    try { cache = { at: Date.now(), tunnels: (await call('/v1/tunnels/list', {})).tunnels }; } catch { return; }
+    try {
+      const [run, list] = await Promise.all([call('/v1/agents/rundata', {}), call('/v1/tunnels/list', {})]);
+      cache = { at: Date.now(), display: run.tunnels, list: list.tunnels };
+    } catch { return; }
   }
   let changed = false;
   for (const w of worlds) {
-    const addrs: string[] = (cache.tunnels.find(t => t.id === w.tunnelId)?.connect_addresses ?? [])
-      .filter((a: any) => a.type === 'auto').map((a: any) => a.value.address);
-    // host:port works in every Minecraft client; the port-less name relies on an SRV record.
-    const address = addrs.find(a => a.includes(':')) ?? addrs[0];
+    // Minecraft tunnels check the name the client connects with (hostname_verify_level NoRawIp),
+    // so friends must use the joinmc.link name playit shows, not the ip.gl.ply.gg:port fallback.
+    const fallback = (cache.list.find(t => t.id === w.tunnelId)?.connect_addresses ?? [])
+      .filter((a: any) => a.type === 'auto').map((a: any) => a.value.address)[0];
+    const address = cache.display.find(t => t.id === w.tunnelId)?.display_address ?? fallback;
     if (address && address !== w.address) { w.address = address; changed = true; }
   }
   if (changed) save();
