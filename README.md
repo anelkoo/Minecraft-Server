@@ -12,14 +12,14 @@ Läuft auf Windows und Linux, alles in Docker.
 
 **Windows (PowerShell):**
 ```powershell
-git clone <repo-url> McServer
+git clone https://github.com/anelkoo/Minecraft-Server.git McServer
 cd McServer
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
 **Linux:**
 ```bash
-git clone <repo-url> McServer
+git clone https://github.com/anelkoo/Minecraft-Server.git McServer
 cd McServer
 ./scripts/install.sh
 ```
