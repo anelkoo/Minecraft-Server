@@ -7,11 +7,13 @@ export type Settings = {
   difficulty: string; mode: string; seed: string; motd: string;
   maxPlayers: number; pvp: boolean; whitelist: boolean; onlineMode: boolean;
 };
+export type Extra = 'shader' | 'resourcepack' | 'datapack';
 export type World = {
   id: string; name: string; version: string; memory: string; port: number;
   settings: Settings;
   mods: { slug: string; title: string; clientToo?: boolean }[]; // server mods from Modrinth
   clientMods: { slug: string; title: string }[];  // client-only, shown to friends
+  extras?: { slug: string; title: string; type: Extra }[]; // shaders/resource packs for friends, datapacks for the server
   jars: string[];                                  // uploaded .jar files
   modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
   tunnelId?: string; address?: string; lastBackup?: number;

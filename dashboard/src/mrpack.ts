@@ -7,8 +7,8 @@ type GetJson = (url: string) => Promise<any>;
 const API = 'https://api.modrinth.com/v2';
 
 /** Newest release for the world's version, like itzg picks it for the server. */
-async function resolve(idOrSlug: string, mc: string, get: GetJson) {
-  const q = `loaders=${encodeURIComponent('["fabric"]')}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
+async function resolve(idOrSlug: string, mc: string, get: GetJson, loader = 'fabric') {
+  const q = `loaders=${encodeURIComponent(JSON.stringify([loader]))}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
   const versions: any[] = await get(`${API}/project/${encodeURIComponent(idOrSlug)}/version?${q}`);
   const v = versions.find(x => x.version_type === 'release') ?? versions[0];
   if (!v) throw new Error(`Keine Fabric-Version von „${idOrSlug}“ für Minecraft ${mc}`);
@@ -17,24 +17,30 @@ async function resolve(idOrSlug: string, mc: string, get: GetJson) {
 
 export async function buildIndex(w: World, get: GetJson) {
   // Required mods for friends, then optional client-only mods; dependencies follow their parent's env.
+  const extras = (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
   const queue = [
-    ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required' })),
-    ...w.clientMods.map(m => ({ id: m.slug, env: 'optional' })),
+    ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: 'fabric' })),
+    ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: 'fabric' })),
+    // Shaders need Iris (which pulls in Sodium as its dependency).
+    ...(extras.some(e => e.type === 'shader') ? [{ id: 'iris', env: 'optional', dir: 'mods', loader: 'fabric' }] : []),
+    ...extras.map(e => e.type === 'shader'
+      ? { id: e.slug, env: 'optional', dir: 'shaderpacks', loader: 'iris' }
+      : { id: e.slug, env: 'optional', dir: 'resourcepacks', loader: 'minecraft' }),
   ];
   if (!queue.length) throw new Error('Diese Welt braucht keine Mods bei Freunden');
   const seen = new Set<string>();
   const files = [];
   while (queue.length) {
-    const { id, env } = queue.shift()!;
-    const v = await resolve(id, w.version, get);
+    const { id, env, dir, loader } = queue.shift()!;
+    const v = await resolve(id, w.version, get, loader);
     if (seen.has(v.project_id)) continue;
     seen.add(v.project_id);
     const f = v.files.find((x: any) => x.primary) ?? v.files[0];
     files.push({
-      path: `mods/${f.filename}`, hashes: { sha1: f.hashes.sha1, sha512: f.hashes.sha512 },
+      path: `${dir}/${f.filename}`, hashes: { sha1: f.hashes.sha1, sha512: f.hashes.sha512 },
       env: { client: env, server: 'unsupported' }, downloads: [f.url], fileSize: f.size,
     });
-    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env });
+    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env, dir: 'mods', loader: 'fabric' });
   }
   const loaders: any[] = await get('https://meta.fabricmc.net/v2/versions/loader');
   return {

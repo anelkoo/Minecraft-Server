@@ -177,8 +177,10 @@ app.post('/api/worlds/:id/players', async (req, res) => {
 
 // ---- Mods ----
 app.get('/api/modrinth/search', async (req, res) => {
-  const type = req.query.type === 'modpack' ? 'modpack' : 'mod';
-  const facets = [['categories:fabric'], [`project_type:${type}`]];
+  const type = ['modpack', 'shader', 'resourcepack', 'datapack'].includes(req.query.type as string) ? req.query.type : 'mod';
+  const facets = [[`project_type:${type}`]];
+  if (type === 'mod' || type === 'modpack') facets.push(['categories:fabric']);
+  if (type === 'shader') facets.push(['categories:iris']); // friends load shaders with Iris
   if (req.query.version) facets.push([`versions:${str(req.query.version, 20)}`]);
   const url = `https://api.modrinth.com/v2/search?limit=20&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
   const r = await fetch(url, { headers: UA });
@@ -194,6 +196,13 @@ app.post('/api/worlds/:id/mods', async (req, res) => {
   const w = getWorld(req.params.id);
   const mod = { slug: str(req.body.slug, 80), title: str(req.body.title, 80), clientToo: !!req.body.clientToo };
   if (!/^[\w.-]+$/.test(mod.slug)) throw bad('Ungültiger Mod');
+  const type = req.body.type;
+  if (['shader', 'resourcepack', 'datapack'].includes(type)) {
+    w.extras ??= [];
+    if (!w.extras.some(e => e.slug === mod.slug)) w.extras.push({ slug: mod.slug, title: mod.title, type });
+    save();
+    return res.json(await view(w));
+  }
   const list = req.body.clientOnly ? w.clientMods : w.mods;
   if (!list.some(m => m.slug === mod.slug)) list.push(mod);
   save();
@@ -204,6 +213,7 @@ app.delete('/api/worlds/:id/mods/:slug', async (req, res) => {
   const w = getWorld(req.params.id);
   w.mods = w.mods.filter(m => m.slug !== req.params.slug);
   w.clientMods = w.clientMods.filter(m => m.slug !== req.params.slug);
+  w.extras = w.extras?.filter(m => m.slug !== req.params.slug);
   save();
   res.json(await view(w));
 });

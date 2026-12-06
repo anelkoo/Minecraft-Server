@@ -7,6 +7,10 @@ const file = (name: string) => ({ primary: true, filename: name, url: `https://c
 const versions: Record<string, any> = {
   create: { project_id: 'P1', version_type: 'release', files: [file('create.jar')], dependencies: [{ dependency_type: 'required', project_id: 'FAPI' }] },
   FAPI: { project_id: 'FAPI', version_type: 'release', files: [file('fabric-api.jar')], dependencies: [] },
+  iris: { project_id: 'IRIS', version_type: 'release', files: [file('iris.jar')], dependencies: [{ dependency_type: 'required', project_id: 'sodium' }] },
+  bsl: { project_id: 'BSL', version_type: 'release', files: [file('bsl.zip')], dependencies: [] },
+  fresh: { project_id: 'FRESH', version_type: 'release', files: [file('fresh.zip')], dependencies: [] },
+  terralith: { project_id: 'TERRA', version_type: 'release', files: [file('terralith.zip')], dependencies: [] },
   sodium: { project_id: 'P2', version_type: 'release', files: [file('sodium.jar')], dependencies: [{ dependency_type: 'required', project_id: 'FAPI' }] },
 };
 const get = async (url: string) => url.includes('fabricmc')
@@ -19,6 +23,14 @@ test('pack holds required and optional mods plus dependencies once', async () =>
   assert.deepStrictEqual(idx.files.map(f => [f.path, f.env.client]),
     [['mods/create.jar', 'required'], ['mods/sodium.jar', 'optional'], ['mods/fabric-api.jar', 'required']]);
   assert.deepStrictEqual(idx.dependencies, { minecraft: '1.21.4', 'fabric-loader': '0.17.0' });
+});
+
+test('shaders bring iris, packs land in their folders, datapacks stay on the server', async () => {
+  const w: any = { name: 'T', version: '1.21.1', mods: [], clientMods: [],
+    extras: [{ slug: 'bsl', type: 'shader' }, { slug: 'fresh', type: 'resourcepack' }, { slug: 'terralith', type: 'datapack' }] };
+  const idx = await buildIndex(w, get);
+  assert.deepStrictEqual(idx.files.map(f => f.path),
+    ['mods/iris.jar', 'shaderpacks/bsl.zip', 'resourcepacks/fresh.zip', 'mods/sodium.jar', 'mods/fabric-api.jar']);
 });
 
 test('no friend mods is an error', async () => {

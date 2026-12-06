@@ -276,6 +276,7 @@ async function player(btn, action, name) {
   setTimeout(renderTab, 500); // files on disk update a moment after the command
 }
 
+const EXTRA = { shader: 'Shader', resourcepack: 'Ressourcenpaket', datapack: 'Datenpaket' };
 function tabMods(w) {
   const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
     ${client ? `<span class="tag">${client}</span>` : ''}
@@ -285,7 +286,7 @@ function tabMods(w) {
     <h3>Mods suchen (Modrinth)</h3>
     <form class="inline" id="search-form">
       <input id="q" placeholder="z.B. lithium, chunky, terralith" aria-label="Suche">
-      <select id="q-type" aria-label="Typ"><option value="mod">Mods</option><option value="modpack">Modpacks</option></select>
+      <select id="q-type" aria-label="Typ"><option value="mod">Mods</option><option value="shader">Shader</option><option value="resourcepack">Ressourcenpakete</option><option value="datapack">Datenpakete</option><option value="modpack">Modpacks</option></select>
       <button class="btn primary">Suchen</button>
     </form>
     <ul class="list" id="results" style="margin-top:10px" hidden></ul>
@@ -297,6 +298,10 @@ function tabMods(w) {
     <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
     <ul class="list">${[...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))].join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>
     ${friendsPack(w)}
+
+    <h3>Shader, Ressourcen- und Datenpakete</h3>
+    <p class="hint">Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</p>
+    <ul class="list">${(w.extras ?? []).map(e => modItem(e, EXTRA[e.type])).join('') || '<li class="none">Keine</li>'}</ul>
 
     <h3>Eigene .jar-Dateien</h3>
     <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
@@ -320,29 +325,29 @@ function tabMods(w) {
       const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
       const hits = await api(`/api/modrinth/search?${params}`);
       const cur = world();
-      const added = m => type === 'modpack' ? cur.modpack === m.slug : [...cur.mods, ...cur.clientMods].some(x => x.slug === m.slug);
+      const added = m => type === 'modpack' ? cur.modpack === m.slug : [...cur.mods, ...cur.clientMods, ...(cur.extras ?? [])].some(x => x.slug === m.slug);
       res.innerHTML = hits.map((m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
-        ${m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
+        ${type !== 'mod' ? '' : m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
         ${added(m) ? `<button class="btn small" disabled>${type === 'modpack' ? 'Aktiv' : 'Hinzugefügt'}</button>`
           : `<button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button>`}</li>`).join('')
-        || `<li class="none">Nichts gefunden für Fabric ${h(w.version)}.</li>`;
+        || `<li class="none">Nichts gefunden für ${type === 'mod' ? 'Fabric' : 'Minecraft'} ${h(w.version)}.</li>`;
       res.onclick = ev => {
         const b = ev.target.closest('button[data-i]');
         if (!b) return;
         const m = hits[b.dataset.i];
         const call = type === 'modpack'
           ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
-          : api(`/api/worlds/${w.id}/mods`, { body: { slug: m.slug, title: m.title, clientOnly: m.clientOnly, clientToo: m.clientToo } });
-        act(b, () => call, m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
+          : api(`/api/worlds/${w.id}/mods`, { body: type === 'mod' ? { slug: m.slug, title: m.title, clientOnly: m.clientOnly, clientToo: m.clientToo } : { slug: m.slug, title: m.title, type } });
+        act(b, () => call, type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
           if (type === 'modpack') return renderTab();
           // Keep the search open so several mods can be added in a row.
           const q = $('#q').value;
           renderTab();
           $('#results').replaceWith(res); $('#q').value = q; $('#q-type').value = type;
           const w2 = world();
-          if (w2 && [...w2.mods, ...w2.clientMods].some(x => x.slug === m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
+          if (w2 && [...w2.mods, ...w2.clientMods, ...(w2.extras ?? [])].some(x => x.slug === m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
         });
       };
     } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }
@@ -363,7 +368,7 @@ function tabMods(w) {
 function friendsPack(w) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack')
     return `<p class="hint">Deine Freunde installieren dasselbe Modpack: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</p>`;
-  if (!w.modpack && !w.mods.some(m => m.clientToo) && !w.clientMods.length) return '';
+  if (!w.modpack && !w.mods.some(m => m.clientToo) && !w.clientMods.length && !(w.extras ?? []).some(e => e.type !== 'datapack')) return '';
   return `<div class="pack-row"><button class="btn small" onclick="downloadPack(this, '${w.id}')">Modpack für Freunde laden (.mrpack)</button>
     <span class="hint">Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span></div>`;
 }

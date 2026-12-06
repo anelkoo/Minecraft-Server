@@ -43,7 +43,7 @@ export function envFor(w: World): string[] {
     ONLINE_MODE: String(s.onlineMode),
     STOP_DURATION: '60',
     MODRINTH_DOWNLOAD_DEPENDENCIES: 'required',
-    MODRINTH_PROJECTS: w.mods.map(m => m.slug).join(','),
+    MODRINTH_PROJECTS: [...w.mods.map(m => m.slug), ...(w.extras ?? []).filter(e => e.type === 'datapack').map(e => `datapack:${e.slug}`)].join(','),
     MODS: w.jars.map(j => `/data/uploads/${j}`).join(','),
   };
   if (w.modpack) env.MODRINTH_MODPACK = w.modpack;
