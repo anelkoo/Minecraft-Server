@@ -7,21 +7,27 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
+  <div class="app">
+  <aside class="sidebar">
     <a class="brand" href="#/"><span class="block logo" aria-hidden="true"></span><h1>McServer</h1></a>
+    <nav class="nav" aria-label="Navigation">
+      <a href="#/" class="nav-item" id="nav-overview">Übersicht</a>
+      <p class="nav-label">Welten</p>
+      <ul id="world-nav" class="world-nav"></ul>
+    </nav>
+    <button id="new-world" class="btn primary">+ Neue Welt</button>
     <section id="playit" class="playit-box" aria-live="polite"></section>
-    <button id="new-world" class="btn primary">Neue Welt</button>
-  </header>
+  </aside>
 
   <main id="main">
     <div id="eula-warning" class="notice warn" hidden>
       Die Minecraft-EULA ist nicht akzeptiert. Führe <code>scripts/install</code> erneut aus, sonst starten keine Welten.
     </div>
     <section id="overview" aria-labelledby="ov-title">
-      <header class="overview-head">
-        <h2 id="ov-title">Welten</h2>
-        <p class="meta" id="ov-summary"></p>
+      <header class="page-head">
+        <h2 id="ov-title">Übersicht</h2>
       </header>
+      <div class="stats" id="ov-stats"></div>
       <ul id="world-grid" class="world-grid"></ul>
       <div id="empty" class="empty" hidden>
         <h2>Noch keine Welt</h2>
@@ -30,15 +36,16 @@
       </div>
     </section>
     <div id="detail" hidden>
-      <a class="back" href="#/">‹ Alle Welten</a>
-      <header class="world-head">
+      <a class="back" href="#/">‹ Übersicht</a>
+      <header class="page-head">
         <div>
           <h2 id="w-name"></h2>
-          <p class="meta" id="w-meta"></p>
+          <p class="sub" id="w-meta"></p>
         </div>
         <div class="actions" id="w-actions"></div>
       </header>
       <p class="notice warn" id="w-error" role="alert" hidden></p>
+      <div class="stats" id="w-stats"></div>
       <div class="address-row" id="w-address"></div>
       <div role="tablist" class="tabs" id="tabs">
         <button role="tab" data-tab="console">Konsole</button>
@@ -50,6 +57,7 @@
       <section id="tab-body" class="tab-body" role="tabpanel" tabindex="-1"></section>
     </div>
   </main>
+  </div>
 
   <dialog id="create-dialog">
     <form id="create-form" method="dialog">

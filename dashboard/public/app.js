@@ -63,22 +63,34 @@ async function refresh() {
 }
 
 function render() {
-  renderTopbar();
+  renderSidebar();
   $('#overview').hidden = !!current;
   $('#detail').hidden = !current;
   document.title = world() ? `${world().name} · McServer` : 'McServer';
   if (current) renderHeader(); else renderOverview();
 }
 
-function renderTopbar() {
+const tone = s => s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy';
+const badge = w => `<span class="badge ${tone(w.status)}"><span class="dot" aria-hidden="true"></span>${STATUS[w.status]}</span>`;
+const stat = (label, value, sub = '') => `<div class="stat"><span class="stat-label">${label}</span>
+  <span class="stat-value">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</div>`;
+const versionText = w => w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`;
+
+function renderSidebar() {
   $('#eula-warning').hidden = data.eula !== false;
+  if (current) $('#nav-overview').removeAttribute('aria-current'); else $('#nav-overview').setAttribute('aria-current', 'page');
+  $('#world-nav').innerHTML = data.worlds.map(w => `<li><a class="nav-item" href="#/welt/${w.id}" ${w.id === current ? 'aria-current="page"' : ''}>
+      <span class="dot ${tone(w.status)}" aria-hidden="true"></span><span class="grow">${h(w.name)}</span>
+      ${w.online ? `<span class="nav-count" aria-label="${w.online} Spieler online">${w.online}</span>` : ''}
+      <span class="sr-only">${STATUS[w.status]}</span></a></li>`).join('')
+    || '<li class="nav-empty">Noch keine</li>';
   const p = data.playit;
   $('#playit').innerHTML = p.connected
-    ? `<span class="pill"><span class="dot running" aria-hidden="true"></span>Internet-Zugang aktiv (playit.gg)</span>`
+    ? `<span class="badge ok"><span class="dot" aria-hidden="true"></span>Internet-Zugang aktiv</span><p>über playit.gg</p>`
     : p.claim?.status === 'waiting'
-      ? `<span class="pill"><span class="dot starting" aria-hidden="true"></span>Warte auf Bestätigung</span>
+      ? `<span class="badge busy"><span class="dot" aria-hidden="true"></span>Warte auf Bestätigung</span>
          <p>Öffne <a href="${h(p.claim.url)}" target="_blank" rel="noopener">den Bestätigungslink</a>, melde dich an und bestätige.</p>`
-      : `<span class="pill"><span class="dot" aria-hidden="true"></span>Nur im LAN erreichbar</span>
+      : `<span class="badge off"><span class="dot" aria-hidden="true"></span>Nur im LAN</span>
          ${p.claim?.error ? `<p class="error">${h(p.claim.error)}</p>` : ''}
          <button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`;
 }
@@ -103,15 +115,20 @@ function powerButtons(w) {
 function renderOverview() {
   const ws = data.worlds;
   const running = ws.filter(w => w.status === 'running').length;
-  $('#ov-summary').textContent = ws.length ? `${running} von ${ws.length} ${ws.length === 1 ? 'Welt läuft' : 'Welten laufen'}` : '';
+  const players = ws.reduce((n, w) => n + (w.online ?? 0), 0);
+  $('#ov-stats').hidden = !ws.length;
+  $('#ov-stats').innerHTML = stat('Welten', ws.length)
+    + stat('Laufen gerade', running)
+    + stat('Spieler online', players)
+    + stat('Internet-Zugang', data.playit.connected ? 'Aktiv' : 'Aus', data.playit.connected ? 'playit.gg' : 'nur LAN');
   $('#empty').hidden = ws.length > 0;
   $('#world-grid').hidden = !ws.length;
   $('#world-grid').innerHTML = ws.map(w => {
     const [label, addr] = w.address ? ['Internet', w.address] : ['LAN', lanAddr(w)];
     return `<li class="card">
-      <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
+      <div class="card-top">${badge(w)}${w.online != null ? `<span class="card-players">${w.online} Spieler</span>` : ''}</div>
       <h3><a href="#/welt/${w.id}">${h(w.name)}</a></h3>
-      <p class="meta"><span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span>${w.online != null ? `<span>${w.online} Spieler online</span>` : ''}</p>
+      <p class="sub"><span>${versionText(w)}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span></p>
       <div class="join-mini"><span class="label">${label}</span><span class="addr">${h(addr)}</span>
         <button class="btn small" data-v="${h(addr)}" onclick="copy(this.dataset.v)" aria-label="${label}-Adresse kopieren">Kopieren</button></div>
       ${w.error ? `<p class="error">${h(w.error)}</p>` : ''}
@@ -123,12 +140,12 @@ function renderOverview() {
 function renderHeader() {
   const w = world();
   $('#w-name').textContent = w.name;
-  $('#w-meta').innerHTML = `
-    <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
-    <span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span>
-    <span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span>
-    <span>${h(w.memory)} RAM</span>`;
+  $('#w-meta').innerHTML = `${badge(w)}<span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>Port ${w.port}</span>`;
   $('#w-actions').innerHTML = powerButtons(w);
+  $('#w-stats').innerHTML = stat('Spieler online', w.online ?? '–', `von max. ${w.settings.maxPlayers}`)
+    + stat('Arbeitsspeicher', h(w.memory))
+    + stat('Version', versionText(w), `${w.mods.length} Mods`)
+    + stat('Backups', w.backups, 'letzte 10 bleiben');
   const lan = lanAddr(w);
   const row = (label, value) => `<div class="join"><span class="label">${label}</span>
        <span class="addr">${h(value)}</span>
