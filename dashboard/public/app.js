@@ -276,11 +276,17 @@ async function player(btn, action, name) {
   setTimeout(renderTab, 500); // files on disk update a moment after the command
 }
 
+// Collapsible lists in the Mods tab; which ones are closed survives re-renders and reloads.
+const closedSections = new Set(JSON.parse(localStorage.closedSections || '[]'));
+const section = (key, title, count, body) => `<details class="sec" data-sec="${key}" ${closedSections.has(key) ? '' : 'open'}>
+  <summary><h3>${title}</h3><span class="count">${count}</span></summary>${body}</details>`;
 const EXTRA = { shader: 'Shader', resourcepack: 'Ressourcenpaket', datapack: 'Datenpaket' };
 function tabMods(w) {
   const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
     ${client ? `<span class="tag">${client}</span>` : ''}
     <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`;
+  const friends = [...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))];
+  const extras = (w.extras ?? []);
   $('#tab-body').innerHTML = `
     <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
     <h3>Mods suchen (Modrinth)</h3>
@@ -291,29 +297,33 @@ function tabMods(w) {
     </form>
     <ul class="list" id="results" style="margin-top:10px" hidden></ul>
 
-    <h3>Server-Mods</h3>
-    <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>
+    ${section('server', 'Server-Mods', w.mods.length, `
+      <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>`)}
 
-    <h3>Mods für Freunde</h3>
-    <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
-    <ul class="list">${[...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))].join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>
-    ${friendsPack(w)}
+    ${section('friends', 'Mods für Freunde', friends.length, `
+      <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
+      <ul class="list">${friends.join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>
+      ${friendsPack(w)}`)}
 
-    <h3>Shader, Ressourcen- und Datenpakete</h3>
-    <p class="hint">Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</p>
-    <ul class="list">${(w.extras ?? []).map(e => modItem(e, EXTRA[e.type])).join('') || '<li class="none">Keine</li>'}</ul>
+    ${section('extras', 'Shader, Ressourcen- und Datenpakete', extras.length, `
+      <p class="hint">Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</p>
+      <ul class="list">${extras.map(e => modItem(e, EXTRA[e.type])).join('') || '<li class="none">Keine</li>'}</ul>`)}
 
-    <h3>Eigene .jar-Dateien</h3>
-    <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
-      <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`).join('') || '<li class="none">Keine</li>'}</ul>
-    <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>
+    ${section('jars', 'Eigene .jar-Dateien', w.jars.length, `
+      <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
+        <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`).join('') || '<li class="none">Keine</li>'}</ul>
+      <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>`)}
 
-    <h3>Modpack</h3>
-    ${w.modpack
-      ? `<ul class="list"><li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}</span>
-          <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}}), 'Modpack entfernt').then(renderTab)">Entfernen</button></li></ul>`
-      : '<p class="hint">Kein Modpack. Such oben nach „Modpacks“ oder lade eine .mrpack-Datei hoch. Ein Modpack legt die Minecraft-Version selbst fest.</p>'}
-    <label class="btn small" style="display:inline-flex;margin-top:8px">.mrpack hochladen<input type="file" accept=".mrpack" hidden id="mrpack-input"></label>`;
+    ${section('modpack', 'Modpack', w.modpack ? 1 : 0, `
+      ${w.modpack
+        ? `<ul class="list"><li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}</span>
+            <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}}), 'Modpack entfernt').then(renderTab)">Entfernen</button></li></ul>`
+        : '<p class="hint">Kein Modpack. Such oben nach „Modpacks“ oder lade eine .mrpack-Datei hoch. Ein Modpack legt die Minecraft-Version selbst fest.</p>'}
+      <label class="btn small" style="display:inline-flex;margin-top:8px">.mrpack hochladen<input type="file" accept=".mrpack" hidden id="mrpack-input"></label>`)}`;
+  document.querySelectorAll('details.sec').forEach(d => d.ontoggle = () => {
+    d.open ? closedSections.delete(d.dataset.sec) : closedSections.add(d.dataset.sec);
+    localStorage.closedSections = JSON.stringify([...closedSections]);
+  });
 
   $('#search-form').onsubmit = async e => {
     e.preventDefault();
