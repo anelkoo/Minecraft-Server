@@ -1,14 +1,14 @@
 # McServer
 
-Minecraft-Java-Server (Fabric) für dich und deine Freunde, gesteuert über ein Web-Dashboard. Mehrere Welten, Mods von Modrinth, automatische Backups und Zugang von außen über playit.gg, ohne Router-Einstellungen.
+Ein Minecraft-Java-Server mit Fabric für dich und deine Freunde. Du steuerst ihn über ein Web-Dashboard: Welten anlegen und starten, Mods von Modrinth holen, Backups zurückspielen. Freunde von außerhalb kommen über playit.gg rein, am Router musst du nichts einstellen.
 
-Läuft auf Windows und Linux, alles in Docker.
+Das Ganze läuft in Docker, auf Windows genauso wie auf Linux.
 
 ## Schnellstart
 
-Einen Block komplett kopieren und einfügen. Er installiert Git und Docker, falls sie fehlen, lädt das Projekt nach `Minecraft-Server` in deinem Benutzerordner und startet alles. Fragen kommen nur zu Lizenzen: die [Minecraft-EULA](https://aka.ms/MinecraftEULA) und beim ersten Start von Docker Desktop dessen Nutzungsbedingungen.
+Kopier den Block für dein System und füg ihn komplett ein. Er installiert Git und Docker, wenn sie noch fehlen, klont das Projekt nach `Minecraft-Server` in deinem Benutzerordner und startet alles. Zustimmen musst du nur der [Minecraft-EULA](https://aka.ms/MinecraftEULA) und beim ersten Start von Docker Desktop dessen Nutzungsbedingungen.
 
-**Windows** (PowerShell):
+Windows (PowerShell):
 ```powershell
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements }
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { winget install -e --id Docker.DockerDesktop --accept-source-agreements --accept-package-agreements }
@@ -17,9 +17,9 @@ if (-not (Test-Path "$HOME\Minecraft-Server")) { git clone https://github.com/an
 Set-Location "$HOME\Minecraft-Server"
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
-Wurde Docker Desktop gerade neu installiert, verlangt Windows eventuell einen Neustart (für WSL). Danach den Block einfach noch einmal ausführen.
+Wenn Docker Desktop gerade frisch installiert wurde, will Windows wegen WSL eventuell neu starten. Danach führst du den Block einfach noch einmal aus.
 
-**Linux Mint / Ubuntu** (Terminal):
+Linux Mint / Ubuntu (Terminal):
 ```bash
 sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2
 sudo systemctl enable --now docker
@@ -27,11 +27,11 @@ sudo usermod -aG docker "$USER"
 [ -d ~/Minecraft-Server ] || git clone https://github.com/anelkoo/Minecraft-Server.git ~/Minecraft-Server
 cd ~/Minecraft-Server && sg docker -c "bash scripts/install.sh"
 ```
-`sg docker` sorgt dafür, dass es ohne Ab- und Anmelden klappt. Ab der nächsten Anmeldung geht `docker` auch ohne.
+Mit `sg docker` klappt es sofort, ohne dass du dich ab- und wieder anmelden musst. Nach der nächsten Anmeldung funktioniert `docker` auch so.
 
-Ist das Repo privat, fragt `git clone` einmal nach deinem GitHub-Login.
+Solange das Repo privat ist, fragt `git clone` einmal nach deinem GitHub-Login.
 
-Am Ende öffnet sich das Dashboard auf http://localhost:8080.
+Zum Schluss öffnet sich das Dashboard unter http://localhost:8080.
 
 ## Alltag
 
@@ -41,13 +41,13 @@ Am Ende öffnet sich das Dashboard auf http://localhost:8080.
 | Alles stoppen (mit Backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
 | Aktualisieren | `scripts\update.ps1` | `./scripts/update.sh` |
 
-Falls PowerShell die Skripte blockiert: `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
+Blockiert PowerShell die Skripte, nimm `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
 
-Nach einem Neustart des Rechners läuft das Dashboard von selbst wieder, die Welten bleiben aus. Dafür muss Docker beim Anmelden starten:
-- Windows: Docker Desktop → Settings → General → „Start Docker Desktop when you sign in“
+Nach einem Neustart des Rechners ist das Dashboard von selbst wieder da, die Welten bleiben aus. Dafür muss Docker beim Anmelden mitstarten:
+- Windows: Docker Desktop, Settings, General, „Start Docker Desktop when you sign in“
 - Linux: `sudo systemctl enable docker`
 
-**RAM unter Windows:** Docker Desktop gibt Containern nur einen Teil deines Arbeitsspeichers. Laufen mehrere Welten gleichzeitig (je 3 GB), kann eine abstürzen. Dann in `%UserProfile%\.wslconfig` eintragen und Docker Desktop neu starten:
+Unter Windows bekommt Docker Desktop nur einen Teil deines Arbeitsspeichers. Laufen mehrere Welten mit je 3 GB gleichzeitig, kann eine abstürzen. Trag dann Folgendes in `%UserProfile%\.wslconfig` ein und starte Docker Desktop neu:
 ```ini
 [wsl2]
 memory=10GB
@@ -55,28 +55,25 @@ memory=10GB
 
 ## Freunde einladen
 
-1. Im Dashboard links unten auf **playit.gg verbinden** klicken, mit einem kostenlosen playit.gg-Konto anmelden und bestätigen.
-2. Jede neue Welt bekommt automatisch eine eigene Adresse (z.B. `xyz.joinmc.link`). Die steht oben in der Welt mit einem Kopieren-Knopf.
-3. Optional: Im Tab **Spieler** die Whitelist einschalten, dann kommen nur eingetragene Spieler rein. Standardmäßig ist sie aus.
+1. Klick im Dashboard auf „Für Freunde freigeben …“, melde dich mit einem kostenlosen playit.gg-Konto an und bestätige.
+2. Jede Welt bekommt danach ihre eigene Adresse, zum Beispiel `xyz.joinmc.link`. Sie steht oben bei der Welt unter „Internet“, mit Knopf zum Kopieren. Diese Adresse schickst du deinen Freunden.
+3. Wenn du willst, schaltest du im Tab Spieler die Whitelist ein. Dann kommen nur eingetragene Spieler rein. Am Anfang ist sie aus.
 
-Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Den Port zeigt das Dashboard.
+Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
 
-Hat das automatische Anlegen nicht geklappt (die playit-API ist nicht offiziell dokumentiert und kann sich ändern), leg auf playit.gg selbst einen Tunnel vom Typ „Minecraft Java“ an: Ziel `mc-<welt-id>`, Port `25565`. Die Adresse trägst du dann unter **Einstellungen → Adresse für Freunde** ein. Der kostenlose playit-Tarif erlaubt nur eine begrenzte Zahl Tunnel.
+Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP der Welt (`172.28.1.<Port minus 25555>`, also `172.28.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
 
 ## Mods
 
-- **Modrinth-Suche** im Tab **Mods**. Gezeigt werden nur Fabric-Mods für die Version der Welt.
-- **Nur Client**: Mods wie Sodium oder Minimaps laufen nicht auf dem Server. Das Dashboard legt sie in die Liste „Mods für Freunde“. Diese Liste kannst du weitergeben, jeder installiert die Mods selbst.
-- **Eigene .jar-Dateien** hochladen.
-- **Modpacks**: von Modrinth wählen oder eine `.mrpack`-Datei hochladen. Das Modpack bestimmt dann die Minecraft-Version.
+Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Fabric-Mods, die zur Version der Welt passen. Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
 
-Änderungen wirken beim nächsten Start der Welt.
+Eigene `.jar`-Dateien lädst du im selben Tab hoch. Ein Modpack wählst du entweder auf Modrinth aus oder lädst eine `.mrpack`-Datei hoch. Die Minecraft-Version gibt dann das Modpack vor.
+
+Änderungen greifen beim nächsten Start der Welt.
 
 ## Backups
 
-- automatisch beim Stoppen einer Welt und alle 6 Stunden, solange sie läuft
-- die letzten 10 pro Welt bleiben erhalten, im Ordner `backups/` neben diesem README
-- Wiederherstellen im Tab **Backups**, nur bei gestoppter Welt; der aktuelle Stand wird vorher noch gesichert
+Ein Backup entsteht automatisch, wenn du eine Welt stoppst, und alle 6 Stunden, solange sie läuft. Pro Welt bleiben die letzten 10 erhalten, im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestoppter Welt. Den aktuellen Stand sichert das Dashboard vorher noch einmal.
 
 ## Wie es aufgebaut ist
 
@@ -87,18 +84,20 @@ docker compose
 └─ mc-<welt-id>     eine itzg/minecraft-server-Instanz pro laufender Welt
 ```
 
-- Weltdaten liegen im Docker-Volume `mcserver-data`, Backups im Ordner `backups/`.
-- Das Dashboard hat keinen Login und ist deshalb nur vom eigenen Rechner aus erreichbar. Es hat Zugriff auf Docker; gib Port 8080 nicht nach außen frei.
-- Code: `dashboard/src` (Server, TypeScript ohne Build-Schritt), `dashboard/public` (Oberfläche, reines HTML/JS). Tests: `cd dashboard && npm test`.
+Die Weltdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
 
-Alles löschen, auch alle Welten: erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)`, dann `docker compose down -v`. Die Backups in `backups/` bleiben.
+Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei.
+
+Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt), die Oberfläche in `dashboard/public` (reines HTML und JS). Die Tests startest du mit `cd dashboard && npm test`.
+
+Um alles zu löschen, auch alle Welten, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
 
 ## Fehlersuche
 
 | Was | Befehl |
 |---|---|
-| Server-Log einer Welt | im Dashboard Tab **Konsole**, oder `docker logs -f mc-<welt-id>` |
+| Server-Log einer Welt | im Dashboard Tab Konsole, oder `docker logs -f mc-<welt-id>` |
 | playit-Tunnel (Freunde kommen nicht rein) | `docker logs -f mcserver-playit` |
 | Dashboard | `docker compose logs -f dashboard` |
 
-Die Welt-ID steht unter **Einstellungen** bei „Adresse für Freunde“ (`mc-…`). Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel die Welt nicht: Welt im Dashboard neu starten.
+Die Container-Namen der laufenden Welten (`mc-…`) zeigt `docker ps --filter label=mcserver.world`. Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel die Welt nicht. Starte die Welt dann im Dashboard neu.
