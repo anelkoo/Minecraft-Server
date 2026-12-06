@@ -46,7 +46,8 @@ function applySettings(w: World, b: any) {
   if (b.name !== undefined) w.name = str(b.name, 40) || w.name;
   if (b.version) w.version = str(b.version, 20);
   if (b.memory) {
-    if (!/^\d{1,2}G$/.test(b.memory)) throw bad('RAM z.B. als 3G angeben');
+    const gb = /^(\d{1,2})G$/.exec(b.memory)?.[1];
+    if (!gb || +gb < 1 || +gb > 64) throw bad('RAM muss zwischen 1 und 64 GB liegen');
     w.memory = b.memory;
   }
   if ('address' in b) w.address = str(b.address, 120);

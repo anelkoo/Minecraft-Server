@@ -9,7 +9,7 @@
 <body>
   <aside class="sidebar">
     <header class="brand">
-      <span class="logo" aria-hidden="true"></span>
+      <span class="block logo" aria-hidden="true"></span>
       <h1>McServer</h1>
     </header>
     <button id="new-world" class="btn primary wide">Neue Welt</button>
@@ -64,7 +64,7 @@
         </label>
       </div>
       <div class="row">
-        <label>RAM <select name="memory"><option>2G</option><option selected>3G</option><option>4G</option><option>6G</option><option>8G</option></select></label>
+        <label>RAM in GB <input name="memory" type="number" min="1" max="64" step="1" value="3" required></label>
         <label>Seed (optional) <input name="seed" maxlength="40"></label>
       </div>
       <label class="check"><input type="checkbox" name="whitelist"> Whitelist: nur eingetragene Spieler dürfen rein</label>

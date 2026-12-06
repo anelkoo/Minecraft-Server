@@ -64,7 +64,7 @@ function renderSidebar() {
   $('#eula-warning').hidden = data.eula !== false;
   $('#world-list').innerHTML = data.worlds.map(w => `
     <li><button data-id="${h(w.id)}" aria-current="${w.id === current}">
-      <span class="dot ${h(w.status)}" aria-hidden="true"></span>${h(w.name)}
+      <span class="block ${h(w.status)}" aria-hidden="true"></span><span class="name">${h(w.name)}</span>
       <span class="sub">${STATUS[w.status]}</span>
     </button></li>`).join('');
   const p = data.playit;
@@ -92,7 +92,7 @@ function renderHeader() {
   if (!w) return;
   $('#w-name').textContent = w.name;
   $('#w-meta').innerHTML = `
-    <span class="pill"><span class="dot ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
+    <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
     <span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span>
     <span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span>
     <span>${h(w.memory)} RAM</span>`;
@@ -365,7 +365,7 @@ async function tabSettings(w) {
       <label>Name <input name="name" value="${h(w.name)}" maxlength="40" required></label>
       <div class="row">
         <label>Minecraft-Version <select name="version" ${w.modpack ? 'disabled' : ''}>${versions.map(v => `<option ${v === w.version ? 'selected' : ''}>${h(v)}</option>`).join('')}</select></label>
-        <label>RAM <select name="memory">${['2G', '3G', '4G', '6G', '8G', '10G', '12G'].map(m => `<option ${m === w.memory ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+        <label>RAM in GB <input name="memory" type="number" min="1" max="64" step="1" required value="${parseInt(w.memory)}"></label>
       </div>
       </fieldset>
       <fieldset><legend>Spiel</legend>
@@ -396,7 +396,7 @@ async function tabSettings(w) {
     e.preventDefault();
     const f = new FormData(e.target);
     const body = {
-      name: f.get('name'), memory: f.get('memory'), address: f.get('address'),
+      name: f.get('name'), memory: `${f.get('memory')}G`, address: f.get('address'),
       settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), maxPlayers: f.get('maxPlayers'), motd: f.get('motd'), seed: f.get('seed'),
         whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode') },
     };
@@ -432,7 +432,7 @@ $('#create-form').onsubmit = async e => {
   btn.disabled = true;
   try {
     const { world: w, tunnelError } = await api('/api/worlds', { body: {
-      name: f.get('name'), version: f.get('version'), memory: f.get('memory'),
+      name: f.get('name'), version: f.get('version'), memory: `${f.get('memory')}G`,
       settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
     } });
     $('#create-dialog').close();
