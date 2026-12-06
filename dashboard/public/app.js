@@ -86,15 +86,16 @@ function renderHeader() {
     : `<button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/restart', {body:{}}), 'Neustart läuft')" ${busy ? 'disabled' : ''}>Neu starten</button>
        <button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/stop', {body:{}}), 'Welt wird gestoppt und gesichert')" ${busy ? 'disabled' : ''}>Stoppen</button>`;
   const lan = `${data.hostIp || 'IP-deines-PCs'}:${w.port}`;
-  $('#w-address').innerHTML = w.address
-    ? `<span class="label">Adresse für Freunde</span><span class="addr">${h(w.address)}</span>
-       <button class="btn small" data-v="${h(w.address)}" onclick="copy(this.dataset.v)">Kopieren</button>
-       <span class="hint">Im LAN: <code>${h(lan)}</code></span>`
-    : `<span class="label">Adresse für Freunde</span>
+  const row = (label, value) => `<div class="join"><span class="label">${label}</span>
+       <span class="addr">${h(value)}</span>
+       <button class="btn small" data-v="${h(value)}" onclick="copy(this.dataset.v)">Kopieren</button></div>`;
+  $('#w-address').innerHTML = row('Im gleichen WLAN/LAN', lan) + (w.address
+    ? row('Freunde von außerhalb (Internet)', w.address)
+    : `<div class="join"><span class="label">Freunde von außerhalb (Internet)</span>
        <span>${data.playit.connected
          ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …' : `Noch kein Tunnel. <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/tunnel', {body:{}}), 'Tunnel angelegt')">Tunnel anlegen</button>`)
-         : 'Verbinde playit.gg (links unten) oder trage die Adresse unter Einstellungen ein.'}</span>
-       <span class="hint">Im LAN: <code>${h(lan)}</code></span>`;
+         : 'Verbinde playit.gg (links unten) oder trage die Adresse unter Einstellungen ein.'}</span></div>`)
+    + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>`;
   $('#w-error').hidden = !w.error;
   $('#w-error').textContent = w.error ? `Letzter Fehler: ${w.error}` : '';
 }

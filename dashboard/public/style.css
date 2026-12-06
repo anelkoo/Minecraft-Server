@@ -75,9 +75,12 @@ main { padding: 28px 32px; max-width: 1000px; width: 100%; }
 .world-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 .meta { color: var(--muted); margin: 4px 0 0; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
 .actions { display: flex; gap: 8px; }
-.address-row { margin: 18px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.address-row .addr { font-family: ui-monospace, Consolas, monospace; font-size: 16px; font-weight: 600; }
-.address-row .label { color: var(--muted); font-size: 13px; width: 100%; }
+.address-row { margin: 18px 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: 10px; }
+.address-row .join { display: grid; grid-template-columns: 230px 1fr auto; gap: 12px; align-items: center; }
+.address-row .addr { font-family: ui-monospace, Consolas, monospace; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.address-row .label { color: var(--muted); font-size: 13px; }
+.address-row .hint { margin: 0; }
+@media (max-width: 760px) { .address-row .join { grid-template-columns: 1fr auto; } .address-row .join .label { grid-column: 1 / -1; } }
 
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; }
 .tabs button { all: unset; padding: 10px 14px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
