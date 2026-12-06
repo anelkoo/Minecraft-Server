@@ -19,19 +19,34 @@ async function api(path, opts = {}) {
   return j;
 }
 
-function toast(msg) {
+function toast(msg, isError = false) {
   const t = $('#toast');
   t.textContent = msg;
+  t.classList.toggle('error', isError);
+  t.setAttribute('role', isError ? 'alert' : 'status');
   t.classList.add('show');
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove('show'), 3500);
+  toast.timer = setTimeout(() => t.classList.remove('show'), isError ? 8000 : 3500);
+}
+
+/** Confirmation dialog with a specific action title. Resolves true only for the action button. */
+function ask({ title, text, ok, danger = false }) {
+  const d = $('#ask-dialog');
+  $('#ask-title').textContent = title;
+  $('#ask-text').textContent = text;
+  $('#ask-ok').textContent = ok;
+  $('#ask-ok').className = `btn ${danger ? 'destructive' : 'primary'}`;
+  d.returnValue = '';
+  d.showModal();
+  (danger ? $('#ask-cancel') : $('#ask-ok')).focus(); // destructive actions never default
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
 }
 
 /** Wraps a click handler: disables the button while running, shows errors as toast. */
 async function act(btn, fn, done) {
   if (btn) btn.disabled = true;
   try { await fn(); if (done) toast(done); await refresh(); }
-  catch (e) { toast(e.message); }
+  catch (e) { toast(e.message, true); }
   finally { if (btn) btn.disabled = false; }
 }
 
@@ -54,12 +69,13 @@ function renderSidebar() {
     </button></li>`).join('');
   const p = data.playit;
   $('#playit').innerHTML = p.connected
-    ? `<strong>playit.gg verbunden</strong><br>Neue Welten bekommen automatisch eine Adresse für Freunde.`
+    ? `<span class="pill"><span class="dot running" aria-hidden="true"></span>Internet-Zugang aktiv (playit.gg)</span>`
     : p.claim?.status === 'waiting'
-      ? `<strong>Warte auf Bestätigung …</strong><br>Öffne <a href="${h(p.claim.url)}" target="_blank" rel="noopener">diesen Link</a>, melde dich an und bestätige.`
-      : `<strong>Freunde von außerhalb</strong><br>Verbinde playit.gg, damit Freunde ohne Router-Einstellungen mitspielen können.
+      ? `<span class="pill"><span class="dot starting" aria-hidden="true"></span>Warte auf Bestätigung</span>
+         <p>Öffne <a href="${h(p.claim.url)}" target="_blank" rel="noopener">den Bestätigungslink</a>, melde dich an und bestätige.</p>`
+      : `<span class="pill"><span class="dot" aria-hidden="true"></span>Nur im LAN erreichbar</span>
          ${p.claim?.error ? `<p class="error">${h(p.claim.error)}</p>` : ''}
-         <button class="btn small" style="margin-top:8px" onclick="connectPlayit(this)">playit.gg verbinden</button>`;
+         <button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`;
 }
 
 async function connectPlayit(btn) {
@@ -94,7 +110,7 @@ function renderHeader() {
     : `<div class="join"><span class="label">Freunde von außerhalb (Internet)</span>
        <span>${data.playit.connected
          ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …' : `Noch kein Tunnel. <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/tunnel', {body:{}}), 'Tunnel angelegt')">Tunnel anlegen</button>`)
-         : 'Verbinde playit.gg (links unten) oder trage die Adresse unter Einstellungen ein.'}</span></div>`)
+         : `<button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`}</span></div>`)
     + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>`;
   $('#w-error').hidden = !w.error;
   $('#w-error').textContent = w.error ? `Letzter Fehler: ${w.error}` : '';
@@ -110,17 +126,36 @@ $('#world-list').addEventListener('click', e => {
   renderSidebar(); renderHeader(); renderTab();
 });
 
-$('#tabs').addEventListener('click', e => {
-  const b = e.target.closest('[data-tab]');
-  if (!b) return;
-  tab = b.dataset.tab;
+function selectTab(name, focus = false) {
+  tab = name;
   localStorage.setItem('tab', tab);
   renderTab();
+  if (focus) document.querySelector(`#tabs [data-tab="${name}"]`).focus();
+}
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (b) selectTab(b.dataset.tab);
+});
+// Arrow keys move between tabs, as in a native tab view.
+$('#tabs').addEventListener('keydown', e => {
+  const tabs = [...document.querySelectorAll('#tabs [data-tab]')];
+  const i = tabs.findIndex(b => b.dataset.tab === tab);
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  selectTab(tabs[(next + tabs.length) % tabs.length].dataset.tab, true);
 });
 
 // ---------- tabs ----------
 function renderTab() {
-  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+    b.id = `tab-${b.dataset.tab}`;
+    b.setAttribute('aria-controls', 'tab-body');
+  });
+  $('#tab-body').setAttribute('aria-labelledby', `tab-${tab}`);
   if (socket) { socket.closedByUs = true; socket.close(); socket = null; }
   const w = world();
   if (!w) return;
@@ -187,8 +222,10 @@ async function tabPlayers(w) {
     ? names.map(n => `<li><span class="grow">${h(n)}</span>${remove && running ? `<button class="btn small" onclick="player(this,'${remove}','${h(n)}')">Entfernen</button>` : ''}</li>`).join('')
     : '<li class="none">Niemand</li>';
   body.innerHTML = `
-    <label class="check" style="margin-bottom:14px"><input type="checkbox" id="wl-toggle" ${w.settings.whitelist ? 'checked' : ''}>
-      Whitelist an: nur eingetragene Spieler dürfen rein</label>
+    <div class="setting-row">
+      <div><strong>Whitelist</strong><div class="desc">Nur eingetragene Spieler dürfen rein. Wirkt sofort.</div></div>
+      <input type="checkbox" role="switch" class="switch" id="wl-toggle" aria-label="Whitelist" ${w.settings.whitelist ? 'checked' : ''}>
+    </div>
     ${running ? '' : '<p class="notice warn">Starte die Welt, um Spieler hinzuzufügen oder zu ändern.</p>'}
     <form class="inline" id="player-form">
       <input id="player-name" placeholder="Minecraft-Name" pattern="\\w{3,16}" required aria-label="Minecraft-Name" ${running ? '' : 'disabled'}>
@@ -305,14 +342,14 @@ async function tabBackups(w) {
       <button class="btn small danger" onclick="delBackup(this,'${h(b.file)}')">Löschen</button></li>`).join('') || '<li class="none">Noch keine Backups</li>'}</ul>`;
 }
 
-function restore(btn, file) {
-  if (world().status !== 'stopped') return toast('Stoppe die Welt zuerst');
-  if (!confirm('Die Welt auf diesen Stand zurücksetzen? Der aktuelle Stand wird vorher als Backup gesichert.')) return;
+async function restore(btn, file) {
+  if (world().status !== 'stopped') return toast('Stoppe die Welt zuerst, dann kannst du ein Backup wiederherstellen.', true);
+  if (!await ask({ title: 'Backup wiederherstellen?', text: 'Die Welt wird auf diesen Stand zurückgesetzt. Der aktuelle Stand wird vorher als Backup gesichert.', ok: 'Wiederherstellen' })) return;
   act(btn, () => api(`/api/worlds/${current}/backups/${file}/restore`, { body: {} }), 'Wird wiederhergestellt').then(() => setTimeout(renderTab, 3000));
 }
 
-function delBackup(btn, file) {
-  if (!confirm('Dieses Backup endgültig löschen?')) return;
+async function delBackup(btn, file) {
+  if (!await ask({ title: 'Backup löschen?', text: 'Das Backup wird endgültig gelöscht.', ok: 'Löschen', danger: true })) return;
   act(btn, () => api(`/api/worlds/${current}/backups/${file}`, { method: 'DELETE' }), 'Gelöscht').then(renderTab);
 }
 
@@ -324,11 +361,14 @@ async function tabSettings(w) {
   $('#tab-body').innerHTML = `
     <form class="form" id="settings-form">
       <p class="hint">Änderungen wirken beim nächsten Start der Welt.</p>
+      <fieldset><legend>Allgemein</legend>
       <label>Name <input name="name" value="${h(w.name)}" maxlength="40" required></label>
       <div class="row">
         <label>Minecraft-Version <select name="version" ${w.modpack ? 'disabled' : ''}>${versions.map(v => `<option ${v === w.version ? 'selected' : ''}>${h(v)}</option>`).join('')}</select></label>
         <label>RAM <select name="memory">${['2G', '3G', '4G', '6G', '8G', '10G', '12G'].map(m => `<option ${m === w.memory ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       </div>
+      </fieldset>
+      <fieldset><legend>Spiel</legend>
       <div class="row">
         <label>Spielmodus <select name="mode">${opt(MODES, s.mode)}</select></label>
         <label>Schwierigkeit <select name="difficulty">${opt({ peaceful: 'Friedlich', easy: 'Leicht', normal: 'Normal', hard: 'Schwer' }, s.difficulty)}</select></label>
@@ -338,16 +378,20 @@ async function tabSettings(w) {
         <label>Beschreibung (MOTD) <input name="motd" value="${h(s.motd)}" maxlength="60"></label>
       </div>
       <label>Seed <input name="seed" value="${h(s.seed)}" maxlength="40"><span class="hint">Wirkt nur, solange die Welt noch nie gestartet wurde.</span></label>
-      <label class="check"><input type="checkbox" name="whitelist" ${s.whitelist ? 'checked' : ''}> Whitelist (nur eingetragene Spieler)</label>
       <label class="check"><input type="checkbox" name="pvp" ${s.pvp ? 'checked' : ''}> PvP</label>
+      </fieldset>
+      <fieldset><legend>Zugang</legend>
+      <label class="check"><input type="checkbox" name="whitelist" ${s.whitelist ? 'checked' : ''}> Whitelist (nur eingetragene Spieler)</label>
       <label class="check"><input type="checkbox" name="onlineMode" ${s.onlineMode ? 'checked' : ''}> Nur gekaufte Accounts (online-mode)</label>
       <label>Adresse für Freunde <input name="address" value="${h(w.address)}" placeholder="z.B. abc-xyz.gl.joinmc.link">
         <span class="hint">Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code>mc-${h(w.id)}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: ${w.port}.</span></label>
-      <div><button class="btn primary">Speichern</button></div>
+      </fieldset>
+      <div><button class="btn primary">Änderungen speichern</button></div>
     </form>
-    <h3>Welt löschen</h3>
-    <p class="hint">Löscht die Welt und ihren playit-Tunnel. Die Backups im Ordner <code>backups/</code> bleiben erhalten.</p>
-    <button class="btn danger" id="delete-world">Welt löschen …</button>`;
+    <fieldset class="danger-zone"><legend>Welt löschen</legend>
+      <p class="hint">Löscht die Welt und ihren playit-Tunnel. Die Backups im Ordner <code>backups/</code> bleiben erhalten.</p>
+      <div><button class="btn danger" id="delete-world">Welt löschen …</button></div>
+    </fieldset>`;
   $('#settings-form').onsubmit = e => {
     e.preventDefault();
     const f = new FormData(e.target);
@@ -359,9 +403,8 @@ async function tabSettings(w) {
     if (f.get('version')) body.version = f.get('version');
     act(e.submitter, () => api(`/api/worlds/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? 'Gespeichert' : 'Gespeichert. Neu starten, damit es wirkt.');
   };
-  $('#delete-world').onclick = e => {
-    const name = prompt(`Zum Löschen den Namen der Welt eintippen: ${w.name}`);
-    if (name !== w.name) return name !== null && toast('Name stimmt nicht, nichts gelöscht');
+  $('#delete-world').onclick = async e => {
+    if (!await ask({ title: `„${w.name}“ löschen?`, text: 'Die Welt wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Welt löschen', danger: true })) return;
     act(e.target, () => api(`/api/worlds/${w.id}`, { method: 'DELETE' }), 'Welt gelöscht').then(renderTab);
   };
 }

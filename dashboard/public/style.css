@@ -9,7 +9,8 @@
   --accent: #2e7d32;         /* white text 5.1:1 */
   --accent-text: #ffffff;
   --accent-soft: #e3f0e1;
-  --danger: #b3261e;
+  --danger: #b3261e;         /* white text 6.3:1 */
+  --on-danger: #ffffff;
   --warn-bg: #fff4d6;
   --warn-text: #5c4400;
   --ok: #2e7d32;
@@ -31,7 +32,8 @@
     --accent: #66bb6a;       /* dark text 8.6:1 */
     --accent-text: #0d1a0e;
     --accent-soft: #23331f;
-    --danger: #f2827a;
+    --danger: #f2827a;       /* dark text 7.9:1 */
+    --on-danger: #2a0b08;
     --warn-bg: #3a3014;
     --warn-text: #f5dc9a;
     --ok: #66bb6a;
@@ -59,8 +61,9 @@ a { color: var(--accent); }
 .world-list button[aria-current="true"] { background: var(--accent-soft); font-weight: 600; }
 .world-list button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .world-list .sub { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
-.playit-box { margin-top: auto; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
-.playit-box strong { color: var(--text); }
+.playit-box { font-size: 13px; color: var(--muted); display: grid; gap: 8px; justify-items: start; }
+.playit-box p { margin: 0; }
+.section-label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 10px 4px; }
 
 /* Status dot + label: never color alone */
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--off); }
@@ -95,6 +98,7 @@ main { padding: 28px 32px; max-width: 1000px; width: 100%; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
 .btn.danger { color: var(--danger); border-color: currentColor; background: transparent; }
+.btn.destructive { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 600; }
 .btn.small { padding: 4px 10px; min-height: 28px; font-size: 13px; }
 .btn.wide { width: 100%; }
 input, select { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); min-height: 36px; width: 100%; }
@@ -106,7 +110,21 @@ label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--t
 .inline { display: flex; gap: 8px; align-items: center; }
 .inline input { flex: 1; }
 .inline select { width: auto; }
-.form { display: grid; gap: 14px; max-width: 560px; }
+.form { display: grid; gap: 18px; max-width: 600px; }
+fieldset { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 14px 16px 16px; margin: 0; display: grid; gap: 14px; }
+legend { font-weight: 600; padding: 0 6px; margin-left: -6px; }
+.danger-zone { max-width: 600px; margin-top: 24px; }
+.danger-zone .hint { margin: 0; }
+.ask-text { margin: 0; color: var(--muted); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 14px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.setting-row .desc { color: var(--muted); font-size: 13px; }
+/* Switch: a checkbox with role="switch", for the setting worth emphasizing. */
+.switch { appearance: none; width: 42px !important; height: 24px !important; min-height: 0; padding: 0; border-radius: 99px; background: var(--off); border: 0; position: relative; cursor: pointer; flex: none; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+.switch:checked { background: var(--accent); }
+.switch:checked::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 .hint { color: var(--muted); font-size: 13px; margin: 6px 0; }
 .error { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
 .notice { padding: 10px 14px; border-radius: var(--radius); margin-bottom: 16px; }
@@ -131,6 +149,7 @@ dialog::backdrop { background: rgba(0,0,0,.4); }
 dialog form { display: grid; gap: 14px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 8px; }
 
+.toast.error { background: var(--danger); color: var(--on-danger); }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
 .toast.show { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
