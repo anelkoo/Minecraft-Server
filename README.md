@@ -6,25 +6,32 @@ Läuft auf Windows und Linux, alles in Docker.
 
 ## Schnellstart
 
-**Voraussetzung:** Docker
-- Windows: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (`winget install Docker.DockerDesktop`)
-- Linux Mint / Ubuntu: `sudo apt install docker.io docker-compose-v2`, dann `sudo usermod -aG docker $USER` und neu anmelden
+Einen Block komplett kopieren und einfügen. Er installiert Git und Docker, falls sie fehlen, lädt das Projekt nach `Minecraft-Server` in deinem Benutzerordner und startet alles. Fragen kommen nur zu Lizenzen: die [Minecraft-EULA](https://aka.ms/MinecraftEULA) und beim ersten Start von Docker Desktop dessen Nutzungsbedingungen.
 
-**Windows (PowerShell):**
+**Windows** (PowerShell):
 ```powershell
-git clone https://github.com/anelkoo/Minecraft-Server.git McServer
-cd McServer
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements }
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { winget install -e --id Docker.DockerDesktop --accept-source-agreements --accept-package-agreements }
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not (Test-Path "$HOME\Minecraft-Server")) { git clone https://github.com/anelkoo/Minecraft-Server.git "$HOME\Minecraft-Server" }
+Set-Location "$HOME\Minecraft-Server"
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
+Wurde Docker Desktop gerade neu installiert, verlangt Windows eventuell einen Neustart (für WSL). Danach den Block einfach noch einmal ausführen.
 
-**Linux:**
+**Linux Mint / Ubuntu** (Terminal):
 ```bash
-git clone https://github.com/anelkoo/Minecraft-Server.git McServer
-cd McServer
-./scripts/install.sh
+sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+[ -d ~/Minecraft-Server ] || git clone https://github.com/anelkoo/Minecraft-Server.git ~/Minecraft-Server
+cd ~/Minecraft-Server && sg docker -c ./scripts/install.sh
 ```
+`sg docker` sorgt dafür, dass es ohne Ab- und Anmelden klappt. Ab der nächsten Anmeldung geht `docker` auch ohne.
 
-Das Install-Skript fragt einmal nach der [Minecraft-EULA](https://aka.ms/MinecraftEULA), baut das Dashboard und öffnet http://localhost:8080.
+Ist das Repo privat, fragt `git clone` einmal nach deinem GitHub-Login.
+
+Am Ende öffnet sich das Dashboard auf http://localhost:8080.
 
 ## Alltag
 
