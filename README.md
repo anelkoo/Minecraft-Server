@@ -71,6 +71,8 @@ Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Fabric-Mods, di
 
 Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Unter der Liste gibt es dafür den Knopf „Modpack für Freunde laden“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
 
+Über das Auswahlfeld neben der Suche findest du auch Shader, Ressourcenpakete und Datenpakete. Shader und Ressourcenpakete landen im Modpack für Freunde, bei Shadern kommt Iris automatisch mit. Datenpakete wie Terralith installiert der Server selbst.
+
 Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Ein Modpack wählst du entweder auf Modrinth aus oder lädst eine `.mrpack`-Datei hoch. Die Minecraft-Version gibt dann das Modpack vor.
 
 Änderungen greifen beim nächsten Start der Welt.
