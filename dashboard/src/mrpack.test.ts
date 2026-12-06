@@ -33,6 +33,13 @@ test('shaders bring iris, packs land in their folders, datapacks stay on the ser
     ['mods/iris.jar', 'shaderpacks/bsl.zip', 'resourcepacks/fresh.zip', 'mods/sodium.jar', 'mods/fabric-api.jar']);
 });
 
+test('mods-only export leaves out shaders, resource packs and iris', async () => {
+  const w: any = { name: 'T', version: '1.21.1', mods: [{ slug: 'create', clientToo: true }], clientMods: [],
+    extras: [{ slug: 'bsl', type: 'shader' }, { slug: 'fresh', type: 'resourcepack' }] };
+  const idx = await buildIndex(w, get, true);
+  assert.deepStrictEqual(idx.files.map(f => f.path), ['mods/create.jar', 'mods/fabric-api.jar']);
+});
+
 test('no friend mods is an error', async () => {
   await assert.rejects(buildIndex({ mods: [{ slug: 'lithium' }], clientMods: [] } as any, get));
 });

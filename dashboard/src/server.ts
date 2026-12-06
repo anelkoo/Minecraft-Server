@@ -250,7 +250,8 @@ app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
 // Modpack for friends: the uploaded pack itself, or one built from the mods they need.
 app.get('/api/worlds/:id/friends.mrpack', async (req, res) => {
   const w = getWorld(req.params.id);
-  const file = `${w.name.replace(/[^\w-]+/g, '_') || w.id}.mrpack`;
+  const modsOnly = req.query.only === 'mods';
+  const file = `${w.name.replace(/[^\w-]+/g, '_') || w.id}${modsOnly ? '-mods' : ''}.mrpack`;
   if (w.modpack === '/data/modpack.mrpack') return res.attachment(file).sendFile(`${worldDir(w.id)}/modpack.mrpack`);
   if (w.modpack) throw bad('Freunde installieren dasselbe Modpack von Modrinth');
   const get = async (url: string) => {
@@ -258,7 +259,7 @@ app.get('/api/worlds/:id/friends.mrpack', async (req, res) => {
     if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
     return r.json();
   };
-  const index = await buildIndex(w, get).catch(e => { throw e.status ? e : bad(e.message); });
+  const index = await buildIndex(w, get, modsOnly).catch(e => { throw e.status ? e : bad(e.message); });
   res.attachment(file).type('application/x-modrinth-modpack+zip').send(zipOne('modrinth.index.json', Buffer.from(JSON.stringify(index, null, 2))));
 });
 

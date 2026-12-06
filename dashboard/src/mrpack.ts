@@ -15,9 +15,9 @@ async function resolve(idOrSlug: string, mc: string, get: GetJson, loader = 'fab
   return v;
 }
 
-export async function buildIndex(w: World, get: GetJson) {
+export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
   // Required mods for friends, then optional client-only mods; dependencies follow their parent's env.
-  const extras = (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
+  const extras = modsOnly ? [] : (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
   const queue = [
     ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: 'fabric' })),
     ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: 'fabric' })),

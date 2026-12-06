@@ -390,14 +390,20 @@ function tabMods(w) {
 function friendsPack(w) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack')
     return `<p class="hint">Deine Freunde installieren dasselbe Modpack: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</p>`;
-  if (!w.modpack && !w.mods.some(m => m.clientToo) && !w.clientMods.length && !(w.extras ?? []).some(e => e.type !== 'datapack')) return '';
-  return `<div class="pack-row"><button class="btn small" onclick="downloadPack(this, '${w.id}')">Modpack für Freunde laden (.mrpack)</button>
+  const mods = w.mods.some(m => m.clientToo) || w.clientMods.length > 0;
+  const extras = (w.extras ?? []).some(e => e.type !== 'datapack');
+  if (!w.modpack && !mods && !extras) return '';
+  const buttons = w.modpack || !extras
+    ? `<button class="btn small" onclick="downloadPack(this, '${w.id}')">Modpack für Freunde laden (.mrpack)</button>`
+    : `${mods ? `<button class="btn small" onclick="downloadPack(this, '${w.id}', true)">Nur Mods exportieren</button>` : ''}
+       <button class="btn small" onclick="downloadPack(this, '${w.id}')">Alles exportieren (mit Shadern und Ressourcenpaketen)</button>`;
+  return `<div class="pack-row">${buttons}
     <span class="hint">Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span></div>`;
 }
 
-async function downloadPack(btn, id) {
+async function downloadPack(btn, id, modsOnly) {
   await act(btn, async () => {
-    const r = await fetch(`/api/worlds/${id}/friends.mrpack`);
+    const r = await fetch(`/api/worlds/${id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`);
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`);
     const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'welt.mrpack';
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name });
