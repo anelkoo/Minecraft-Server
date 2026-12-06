@@ -27,6 +27,7 @@ app.get('/api/status', async (_req, res) => {
   await playit.refreshAddresses(state.worlds);
   res.json({
     eula: process.env.EULA?.toUpperCase() === 'TRUE',
+    hostIp: process.env.HOST_IP || '',
     playit: { connected: !!playit.secret(), claim: playit.claim },
     worlds: await Promise.all(state.worlds.map(view)),
   });

@@ -14,6 +14,7 @@ if (-not (Test-Path .env) -or -not (Select-String -Path .env -Pattern '^EULA=TRU
 }
 
 New-Item -ItemType Directory -Force backups | Out-Null
+Set-HostIp
 docker compose up -d --build
 if ($LASTEXITCODE -ne 0) { throw "docker compose ist fehlgeschlagen" }
 Write-Host "`nFertig. Dashboard: http://localhost:8080"

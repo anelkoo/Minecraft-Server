@@ -18,3 +18,10 @@
     Write-Host "Docker ist nach 3 Minuten nicht bereit. Docker Desktop prüfen und erneut versuchen."
     exit 1
 }
+
+# LAN-IP dieses PCs, damit das Dashboard die Adresse fürs Heimnetz anzeigen kann.
+function Set-HostIp {
+    $ip = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+        Select-Object -First 1 | ForEach-Object { $_.IPv4Address.IPAddress } | Select-Object -First 1
+    $env:HOST_IP = "$ip"
+}

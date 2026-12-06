@@ -85,7 +85,7 @@ function renderHeader() {
     ? `<button class="btn primary" onclick="act(this, () => api('/api/worlds/${w.id}/start', {body:{}}), 'Welt startet. Der erste Start dauert ein paar Minuten.')" ${busy ? 'disabled' : ''}>Starten</button>`
     : `<button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/restart', {body:{}}), 'Neustart läuft')" ${busy ? 'disabled' : ''}>Neu starten</button>
        <button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/stop', {body:{}}), 'Welt wird gestoppt und gesichert')" ${busy ? 'disabled' : ''}>Stoppen</button>`;
-  const lan = `${location.hostname === 'localhost' ? 'Deine-LAN-IP' : location.hostname}:${w.port}`;
+  const lan = `${data.hostIp || 'IP-deines-PCs'}:${w.port}`;
   $('#w-address').innerHTML = w.address
     ? `<span class="label">Adresse für Freunde</span><span class="addr">${h(w.address)}</span>
        <button class="btn small" data-v="${h(w.address)}" onclick="copy(this.dataset.v)">Kopieren</button>

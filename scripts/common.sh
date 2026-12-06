@@ -16,3 +16,7 @@ assert_docker() {
 }
 
 open_browser() { xdg-open "http://localhost:8080" >/dev/null 2>&1 || true; }
+
+# LAN-IP dieses PCs, damit das Dashboard die Adresse fürs Heimnetz anzeigen kann.
+HOST_IP="$(ip route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
+export HOST_IP
