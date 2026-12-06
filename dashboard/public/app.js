@@ -308,6 +308,7 @@ function tabMods(w) {
   const friends = [...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))];
   const extras = (w.extras ?? []);
   $('#tab-body').innerHTML = `
+    ${friendsPack(w)}
     <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
     <h3>Mods suchen (Modrinth)</h3>
     <form class="inline" id="search-form">
@@ -322,8 +323,7 @@ function tabMods(w) {
 
     ${section('friends', 'Mods für Freunde', friends.length, `
       <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
-      <ul class="list">${friends.join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>
-      ${friendsPack(w)}`)}
+      <ul class="list">${friends.join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>`)}
 
     ${section('extras', 'Shader, Ressourcen- und Datenpakete', extras.length, `
       <p class="hint">Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</p>
