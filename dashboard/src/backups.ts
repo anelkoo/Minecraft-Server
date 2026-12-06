@@ -31,7 +31,9 @@ export async function backup(w: World, running: boolean) {
   const file = `${new Date().toISOString().replace(/[:.]/g, '-')}.tar.gz`;
   if (running) { await rcon(w.id, 'save-off'); await rcon(w.id, 'save-all flush'); }
   try {
-    await run('tar', ['-czf', `${dir(w.id)}/${file}`, '-C', worldDir(w.id), '.']);
+    // Server jars and libraries are re-downloaded on start, so leave them out (~140 MB less).
+    const skip = ['./libraries', './versions', './.fabric', './.cache'].map(p => `--exclude=${p}`);
+    await run('tar', ['-czf', `${dir(w.id)}/${file}`, ...skip, '-C', worldDir(w.id), '.']);
   } finally {
     if (running) await rcon(w.id, 'save-on');
   }
