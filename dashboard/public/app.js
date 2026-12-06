@@ -319,11 +319,14 @@ function tabMods(w) {
     try {
       const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
       const hits = await api(`/api/modrinth/search?${params}`);
+      const cur = world();
+      const added = m => type === 'modpack' ? cur.modpack === m.slug : [...cur.mods, ...cur.clientMods].some(x => x.slug === m.slug);
       res.innerHTML = hits.map((m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
         ${m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
-        <button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button></li>`).join('')
+        ${added(m) ? `<button class="btn small" disabled>${type === 'modpack' ? 'Aktiv' : 'Hinzugefügt'}</button>`
+          : `<button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button>`}</li>`).join('')
         || `<li class="none">Nichts gefunden für Fabric ${h(w.version)}.</li>`;
       res.onclick = ev => {
         const b = ev.target.closest('button[data-i]');
