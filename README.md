@@ -50,7 +50,7 @@ memory=10GB
 
 1. Im Dashboard links unten auf **playit.gg verbinden** klicken, mit einem kostenlosen playit.gg-Konto anmelden und bestätigen.
 2. Jede neue Welt bekommt automatisch eine eigene Adresse (z.B. `xyz.joinmc.link`). Die steht oben in der Welt mit einem Kopieren-Knopf.
-3. Die Whitelist ist an. Starte die Welt und trag im Tab **Spieler** die Minecraft-Namen deiner Freunde ein.
+3. Optional: Im Tab **Spieler** die Whitelist einschalten, dann kommen nur eingetragene Spieler rein. Standardmäßig ist sie aus.
 
 Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Den Port zeigt das Dashboard.
 

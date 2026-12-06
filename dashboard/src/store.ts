@@ -39,5 +39,6 @@ export function freePort(): number {
   const used = new Set(state.worlds.map(w => w.port));
   let p = 25565;
   while (used.has(p)) p++;
+  if (p > 25800) throw new Error('Zu viele Welten'); // keeps the fixed IP (port - 25555) valid
   return p;
 }

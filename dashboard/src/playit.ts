@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { DATA, save, type World } from './store.ts';
-import { docker, inspect, ensureImage, NETWORK, cname } from './docker.ts';
+import { docker, inspect, ensureImage, NETWORK, cname, worldIp } from './docker.ts';
 
 const API = 'https://api.playit.gg';
 const SECRET_FILE = `${DATA}/playit.secret`;
@@ -60,8 +60,10 @@ async function pollClaim(code: string) {
 export async function ensureAgent() {
   const key = secret();
   if (!key) return;
-  const i = await inspect(AGENT);
-  if (i?.State.Running) return;
+  let i = await inspect(AGENT);
+  const onNet = !!i?.NetworkSettings.Networks[NETWORK];
+  if (i?.State.Running && onNet) return;
+  if (i && !onNet) { await docker.getContainer(AGENT).remove({ force: true }); i = null; } // created on an older network
   if (!i) {
     await ensureImage(IMAGE);
     await docker.createContainer({
@@ -74,13 +76,12 @@ export async function ensureAgent() {
 
 export async function createTunnel(w: World) {
   const run = await call('/v1/agents/rundata', {});
-  const { id } = await call('/v1/tunnels/create', {
-    ports: { type: 'tunnel-type', details: 'minecraft-java' },
-    origin: { type: 'agent', data: { agent_id: run.agent_id, config: { fields: [
-      { name: 'local_ip', value: cname(w.id) },  // Docker DNS name on the mcnet network
-      { name: 'local_port', value: '25565' },
-    ] } } },
-    enabled: true, alloc: null, name: cname(w.id), firewall_id: null,
+  // The v1 create endpoint rejects the body its own client generates ("failed to parse body"),
+  // the older /tunnels/create works but needs a plain IP, hence fixed IPs on mcnet.
+  const { id } = await call('/tunnels/create', {
+    name: cname(w.id), tunnel_type: 'minecraft-java', port_type: 'tcp', port_count: 1,
+    origin: { type: 'agent', data: { agent_id: run.agent_id, local_ip: worldIp(w), local_port: 25565 } },
+    enabled: true, alloc: null, firewall_id: null, proxy_protocol: null,
   });
   w.tunnelId = id;
   save();
@@ -91,12 +92,15 @@ let cache: { at: number; tunnels: any[] } = { at: 0, tunnels: [] };
 export async function refreshAddresses(worlds: World[]) {
   if (!secret() || !worlds.some(w => w.tunnelId)) return;
   if (Date.now() - cache.at > 30_000) {
-    try { cache = { at: Date.now(), tunnels: (await call('/v1/agents/rundata', {})).tunnels }; } catch { return; }
+    try { cache = { at: Date.now(), tunnels: (await call('/v1/tunnels/list', {})).tunnels }; } catch { return; }
   }
   let changed = false;
   for (const w of worlds) {
-    const t = cache.tunnels.find(t => t.id === w.tunnelId);
-    if (t?.display_address && t.display_address !== w.address) { w.address = t.display_address; changed = true; }
+    const addrs: string[] = (cache.tunnels.find(t => t.id === w.tunnelId)?.connect_addresses ?? [])
+      .filter((a: any) => a.type === 'auto').map((a: any) => a.value.address);
+    // host:port works in every Minecraft client; the port-less name relies on an SRV record.
+    const address = addrs.find(a => a.includes(':')) ?? addrs[0];
+    if (address && address !== w.address) { w.address = address; changed = true; }
   }
   if (changed) save();
 }

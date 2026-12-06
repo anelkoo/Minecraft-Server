@@ -63,7 +63,7 @@ function applySettings(w: World, b: any) {
 app.post('/api/worlds', async (req, res) => {
   const w: World = {
     id: randomBytes(3).toString('hex'), name: 'Neue Welt', version: '', memory: '3G', port: freePort(),
-    settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: true, onlineMode: true },
+    settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: false, onlineMode: true },
     mods: [], clientMods: [], jars: [], lastBackup: Date.now(),
   };
   applySettings(w, req.body);
@@ -79,8 +79,11 @@ app.post('/api/worlds', async (req, res) => {
 
 app.patch('/api/worlds/:id', async (req, res) => {
   const w = getWorld(req.params.id);
+  const before = w.settings.whitelist;
   applySettings(w, req.body);
   save();
+  // Whitelist can switch without a restart; the env var keeps it that way on the next start.
+  if (w.settings.whitelist !== before && (await status(w.id)) === 'running') await rcon(w.id, `whitelist ${w.settings.whitelist ? 'on' : 'off'}`);
   res.json(await view(w));
 });
 

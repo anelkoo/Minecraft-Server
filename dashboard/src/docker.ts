@@ -5,8 +5,10 @@ import { worldDir, type World } from './store.ts';
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 export const MC_IMAGE = 'itzg/minecraft-server:latest';
 export const VOLUME = 'mcserver-data';
-export const NETWORK = 'mcnet';
+export const NETWORK = 'mcserver-net';
 export const cname = (id: string) => `mc-${id}`;
+/** Fixed IP per world on mcnet (172.28.1.10 for port 25565, ...), so playit tunnels keep their target. */
+export const worldIp = (w: World) => `172.28.1.${w.port - 25555}`;
 
 export async function inspect(name: string) {
   try { return await docker.getContainer(name).inspect(); } catch { return null; }
@@ -71,6 +73,7 @@ export async function startWorld(w: World) {
       NetworkMode: NETWORK,
       RestartPolicy: { Name: 'no' },
     },
+    NetworkingConfig: { EndpointsConfig: { [NETWORK]: { IPAMConfig: { IPv4Address: worldIp(w) } } } },
   });
   await c.start();
 }

@@ -120,7 +120,7 @@ $('#tabs').addEventListener('click', e => {
 // ---------- tabs ----------
 function renderTab() {
   document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
-  socket?.close();
+  if (socket) { socket.closedByUs = true; socket.close(); socket = null; }
   const w = world();
   if (!w) return;
   ({ console: tabConsole, players: tabPlayers, mods: tabMods, backups: tabBackups, settings: tabSettings })[tab](w);
@@ -135,22 +135,42 @@ function tabConsole(w) {
     </form>
     <p class="hint">Befehle ohne / eingeben. Geht nur, wenn die Welt läuft.</p>`;
   const log = $('#log');
-  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/console/${w.id}`);
-  socket.onmessage = e => {
-    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
-    log.textContent += e.data.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
-    if (log.textContent.length > 200_000) log.textContent = log.textContent.slice(-150_000);
-    if (stick) log.scrollTop = log.scrollHeight;
+  // Reconnects on its own: the stream ends when the world stops or restarts (new container).
+  const connect = () => {
+    const ws = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/console/${w.id}`);
+    let fresh = true;
+    ws.onmessage = e => {
+      if (fresh) { log.textContent = ''; fresh = false; } // server resends the last 300 lines
+      const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+      log.textContent += e.data.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
+      if (log.textContent.length > 200_000) log.textContent = log.textContent.slice(-150_000);
+      if (stick) log.scrollTop = log.scrollHeight;
+    };
+    ws.onclose = () => { if (socket === ws && !ws.closedByUs) setTimeout(() => socket === ws && connect(), 3000); };
+  };
+  connect();
+  // Command history like a terminal: arrow up/down, kept across reloads.
+  const history = JSON.parse(localStorage.getItem('cmdHistory') || '[]');
+  let pos = history.length;
+  $('#cmd').onkeydown = e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    pos = Math.max(0, Math.min(history.length, pos + (e.key === 'ArrowUp' ? -1 : 1)));
+    $('#cmd').value = history[pos] ?? '';
   };
   $('#cmd-form').onsubmit = async e => {
     e.preventDefault();
     const command = $('#cmd').value.trim();
     if (!command) return;
+    if (history.at(-1) !== command) history.push(command);
+    if (history.length > 50) history.shift();
+    localStorage.setItem('cmdHistory', JSON.stringify(history));
+    pos = history.length;
+    $('#cmd').value = '';
     try {
       const { output } = await api(`/api/worlds/${w.id}/command`, { body: { command } });
       log.textContent += `> ${command}\n${output ? output + '\n' : ''}`;
       log.scrollTop = log.scrollHeight;
-      $('#cmd').value = '';
     } catch (err) { toast(err.message); }
   };
 }
@@ -166,6 +186,8 @@ async function tabPlayers(w) {
     ? names.map(n => `<li><span class="grow">${h(n)}</span>${remove && running ? `<button class="btn small" onclick="player(this,'${remove}','${h(n)}')">Entfernen</button>` : ''}</li>`).join('')
     : '<li class="none">Niemand</li>';
   body.innerHTML = `
+    <label class="check" style="margin-bottom:14px"><input type="checkbox" id="wl-toggle" ${w.settings.whitelist ? 'checked' : ''}>
+      Whitelist an: nur eingetragene Spieler dürfen rein</label>
     ${running ? '' : '<p class="notice warn">Starte die Welt, um Spieler hinzuzufügen oder zu ändern.</p>'}
     <form class="inline" id="player-form">
       <input id="player-name" placeholder="Minecraft-Name" pattern="\\w{3,16}" required aria-label="Minecraft-Name" ${running ? '' : 'disabled'}>
@@ -181,6 +203,10 @@ async function tabPlayers(w) {
       <div><h3>Whitelist ${w.settings.whitelist ? '' : '(aus)'}</h3><ul class="list">${list(p.whitelist, 'whitelist remove')}</ul></div>
     </div>
     <h3>Operatoren</h3><ul class="list">${list(p.ops, 'deop')}</ul>`;
+  $('#wl-toggle').onchange = e => {
+    const on = e.target.checked;
+    act(e.target, () => api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { settings: { whitelist: on } } }), on ? 'Whitelist an' : 'Whitelist aus').then(renderTab);
+  };
   $('#player-form').onsubmit = e => {
     e.preventDefault();
     player(e.submitter, $('#player-action').value, $('#player-name').value.trim());
@@ -363,7 +389,7 @@ $('#create-form').onsubmit = async e => {
   try {
     const { world: w, tunnelError } = await api('/api/worlds', { body: {
       name: f.get('name'), version: f.get('version'), memory: f.get('memory'),
-      settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed') },
+      settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
     } });
     $('#create-dialog').close();
     current = w.id;

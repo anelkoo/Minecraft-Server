@@ -64,7 +64,8 @@
         <label>RAM <select name="memory"><option>2G</option><option selected>3G</option><option>4G</option><option>6G</option><option>8G</option></select></label>
         <label>Seed (optional) <input name="seed" maxlength="40"></label>
       </div>
-      <p class="hint">Whitelist ist an: Füge im Tab „Spieler“ deine Freunde hinzu, sobald die Welt läuft.</p>
+      <label class="check"><input type="checkbox" name="whitelist"> Whitelist: nur eingetragene Spieler dürfen rein</label>
+      <p class="hint">Kannst du jederzeit im Tab „Spieler“ umschalten.</p>
       <p class="error" id="create-error" role="alert"></p>
       <footer>
         <button type="button" class="btn" onclick="this.closest('dialog').close()">Abbrechen</button>

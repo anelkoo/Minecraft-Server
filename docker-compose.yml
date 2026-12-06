@@ -15,12 +15,17 @@ services:
       - mcdata:/data
       - ./backups:/backups
     networks:
-      - mcnet
+      - mcserver-net
 
 volumes:
   mcdata:
     name: mcserver-data
 
 networks:
-  mcnet:
-    name: mcnet
+  mcserver-net:
+    name: mcserver-net
+    ipam:
+      config:
+        # Worlds get fixed IPs from 172.28.1.x (for playit), everything else 172.28.0.x.
+        - subnet: 172.28.0.0/16
+          ip_range: 172.28.0.0/24
