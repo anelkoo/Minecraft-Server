@@ -298,10 +298,13 @@ const closedSections = new Set(JSON.parse(localStorage.closedSections || '[]'));
 const section = (key, title, count, body) => `<details class="sec" data-sec="${key}" ${closedSections.has(key) ? '' : 'open'}>
   <summary><h3>${title}</h3><span class="count">${count}</span></summary>${body}</details>`;
 const EXTRA = { shader: 'Shader', resourcepack: 'Ressourcenpaket', datapack: 'Datenpaket' };
+const hasSlug = (w, slug) => [...w.mods, ...w.clientMods, ...(w.extras ?? [])].some(x => x.slug === slug);
+// "Entfernen" button: runs the given api(...) call, then redraws the tab.
+const removeBtn = call => `<button class="btn small" onclick="act(this, () => ${call}, 'Entfernt').then(renderTab)">Entfernen</button>`;
 function tabMods(w) {
   const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
     ${client ? `<span class="tag">${client}</span>` : ''}
-    <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`;
+    ${removeBtn(`api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'})`)}</li>`;
   const friends = [...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))];
   const extras = (w.extras ?? []);
   $('#tab-body').innerHTML = `
@@ -328,13 +331,13 @@ function tabMods(w) {
 
     ${section('jars', 'Eigene .jar-Dateien', w.jars.length, `
       <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
-        <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`).join('') || '<li class="none">Keine</li>'}</ul>
+        ${removeBtn(`api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'})`)}</li>`).join('') || '<li class="none">Keine</li>'}</ul>
       <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>`)}
 
     ${section('modpack', 'Modpack', w.modpack ? 1 : 0, `
       ${w.modpack
         ? `<ul class="list"><li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}</span>
-            <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}}), 'Modpack entfernt').then(renderTab)">Entfernen</button></li></ul>`
+            ${removeBtn(`api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}})`)}</li></ul>`
         : '<p class="hint">Kein Modpack. Such oben nach „Modpacks“ oder lade eine .mrpack-Datei hoch. Ein Modpack legt die Minecraft-Version selbst fest.</p>'}
       <label class="btn small" style="display:inline-flex;margin-top:8px">.mrpack hochladen<input type="file" accept=".mrpack" hidden id="mrpack-input"></label>`)}`;
   document.querySelectorAll('details.sec').forEach(d => d.ontoggle = () => {
@@ -350,8 +353,7 @@ function tabMods(w) {
     res.innerHTML = '<li class="none">Suche …</li>';
     try {
       const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
-      const cur = world();
-      const added = m => type === 'modpack' ? cur.modpack === m.slug : [...cur.mods, ...cur.clientMods, ...(cur.extras ?? [])].some(x => x.slug === m.slug);
+      const added = m => type === 'modpack' ? world().modpack === m.slug : hasSlug(world(), m.slug);
       const item = (m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
@@ -378,15 +380,14 @@ function tabMods(w) {
         const m = hits[b.dataset.i];
         const call = type === 'modpack'
           ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
-          : api(`/api/worlds/${w.id}/mods`, { body: type === 'mod' ? { slug: m.slug, title: m.title, clientOnly: m.clientOnly, clientToo: m.clientToo } : { slug: m.slug, title: m.title, type } });
+          : api(`/api/worlds/${w.id}/mods`, { body: { ...m, type } });
         act(b, () => call, type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
           if (type === 'modpack') return renderTab();
           // Keep the search open so several mods can be added in a row.
           const q = $('#q').value;
           renderTab();
           $('#results').replaceWith(res); $('#q').value = q; $('#q-type').value = type;
-          const w2 = world();
-          if (w2 && [...w2.mods, ...w2.clientMods, ...(w2.extras ?? [])].some(x => x.slug === m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
+          if (world() && hasSlug(world(), m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
         });
       };
     } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }

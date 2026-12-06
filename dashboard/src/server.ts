@@ -115,22 +115,17 @@ const stopAndBackup = async (w: World) => {
   if (wasRunning) await backups.backup(w, false);
 };
 
-app.post('/api/worlds/:id/start', (req, res) => {
+const POWER: Record<string, [string, (w: World) => Promise<unknown>]> = {
+  start: ['starting', w => startWorld(w)],
+  stop: ['stopping', w => stopAndBackup(w)],
+  restart: ['starting', async w => { await stopAndBackup(w); await startWorld(w); }],
+};
+app.post('/api/worlds/:id/:action', (req, res, next) => {
+  const p = POWER[req.params.action];
+  if (!p) return next();
   const w = getWorld(req.params.id);
-  if (process.env.EULA?.toUpperCase() !== 'TRUE') throw bad('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
-  track(w, 'starting', () => startWorld(w));
-  res.json({ ok: true });
-});
-
-app.post('/api/worlds/:id/stop', (req, res) => {
-  const w = getWorld(req.params.id);
-  track(w, 'stopping', () => stopAndBackup(w));
-  res.json({ ok: true });
-});
-
-app.post('/api/worlds/:id/restart', (req, res) => {
-  const w = getWorld(req.params.id);
-  track(w, 'starting', async () => { await stopAndBackup(w); await startWorld(w); });
+  if (req.params.action !== 'stop' && process.env.EULA?.toUpperCase() !== 'TRUE') throw bad('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
+  track(w, p[0], () => p[1](w));
   res.json({ ok: true });
 });
 
@@ -150,16 +145,13 @@ app.post('/api/worlds/:id/command', async (req, res) => {
 });
 
 const readJson = (file: string) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; } };
+/** Names of players online, from rcon "There are 2 of a max of 20 players online: A, B". */
+const onlineNames = async (w: World) => (await rcon(w.id, 'list').catch(() => '')).split(':')[1]?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
 
 app.get('/api/worlds/:id/players', async (req, res) => {
   const w = getWorld(req.params.id);
-  let online: string[] = [];
-  if ((await status(w.id)) === 'running') {
-    const out = await rcon(w.id, 'list').catch(() => '');
-    online = out.split(':')[1]?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
-  }
   res.json({
-    online,
+    online: (await status(w.id)) === 'running' ? await onlineNames(w) : [],
     whitelist: readJson(`${worldDir(w.id)}/whitelist.json`).map((p: any) => p.name),
     ops: readJson(`${worldDir(w.id)}/ops.json`).map((p: any) => p.name),
   });
@@ -197,14 +189,9 @@ app.post('/api/worlds/:id/mods', async (req, res) => {
   const mod = { slug: str(req.body.slug, 80), title: str(req.body.title, 80), clientToo: !!req.body.clientToo };
   if (!/^[\w.-]+$/.test(mod.slug)) throw bad('Ungültiger Mod');
   const type = req.body.type;
-  if (['shader', 'resourcepack', 'datapack'].includes(type)) {
-    w.extras ??= [];
-    if (!w.extras.some(e => e.slug === mod.slug)) w.extras.push({ slug: mod.slug, title: mod.title, type });
-    save();
-    return res.json(await view(w));
-  }
-  const list = req.body.clientOnly ? w.clientMods : w.mods;
-  if (!list.some(m => m.slug === mod.slug)) list.push(mod);
+  const extra = ['shader', 'resourcepack', 'datapack'].includes(type);
+  const list: { slug: string }[] = extra ? (w.extras ??= []) : req.body.clientOnly ? w.clientMods : w.mods;
+  if (!list.some(m => m.slug === mod.slug)) list.push(extra ? { slug: mod.slug, title: mod.title, type } : mod);
   save();
   res.json(await view(w));
 });
@@ -322,9 +309,8 @@ wss.on('connection', async (ws, req) => {
 // Player counts for the overview cards; rcon-cli is an exec per world, so not on every 3 s poll.
 setInterval(async () => {
   for (const w of state.worlds) {
-    if ((await status(w.id)) !== 'running') { online.delete(w.id); continue; }
-    const n = (await rcon(w.id, 'list').catch(() => '')).match(/There are (\d+)/)?.[1];
-    if (n) online.set(w.id, +n); else online.delete(w.id);
+    if ((await status(w.id)) === 'running') online.set(w.id, (await onlineNames(w)).length);
+    else online.delete(w.id);
   }
 }, 10_000);
 
