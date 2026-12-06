@@ -60,15 +60,20 @@ async function pollClaim(code: string) {
 export async function ensureAgent() {
   const key = secret();
   if (!key) return;
+  // On Linux playit recommends host networking: behind Docker's NAT its UDP control channel
+  // registers unreliably and joins never reach the agent. The host still routes to the world IPs.
+  // Docker Desktop's "host" is its VM, so there the agent stays on our network.
+  const desktop = String((await docker.info()).OperatingSystem).includes('Docker Desktop');
+  const net = desktop ? NETWORK : 'host';
   let i = await inspect(AGENT);
-  const onNet = !!i?.NetworkSettings.Networks[NETWORK];
+  const onNet = !!i?.NetworkSettings.Networks[net];
   if (i?.State.Running && onNet) return;
-  if (i && !onNet) { await docker.getContainer(AGENT).remove({ force: true }); i = null; } // created on an older network
+  if (i && !onNet) { await docker.getContainer(AGENT).remove({ force: true }); i = null; } // created with an older network setup
   if (!i) {
     await ensureImage(IMAGE);
     await docker.createContainer({
       name: AGENT, Image: IMAGE, Env: [`SECRET_KEY=${key}`],
-      HostConfig: { NetworkMode: NETWORK, RestartPolicy: { Name: 'unless-stopped' } },
+      HostConfig: { NetworkMode: net, RestartPolicy: { Name: 'unless-stopped' } },
     });
   }
   await docker.getContainer(AGENT).start();
