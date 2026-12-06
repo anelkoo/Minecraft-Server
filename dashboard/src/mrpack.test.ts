@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { crc32 } from 'node:zlib';
-import { buildIndex, zipOne } from './mrpack.ts';
+import { buildIndex, zipOne, unzip, sortPack } from './mrpack.ts';
 
 const file = (name: string) => ({ primary: true, filename: name, url: `https://cdn.modrinth.com/${name}`, size: 1, hashes: { sha1: 'a', sha512: 'b' } });
 const versions: Record<string, any> = {
@@ -52,4 +52,31 @@ test('zip entry is readable', () => {
   assert.equal(z.subarray(30, 49).toString(), 'modrinth.index.json');
   assert.equal(z.subarray(49, 56).toString(), '{"a":1}');
   assert.equal(z.readUInt32LE(z.length - 22), 0x06054b50);
+});
+
+test('unzip reads stored and deflated entries', () => {
+  assert.equal(unzip(zipOne('a.json', Buffer.from('{"x":1}'))).get('a.json')!().toString(), '{"x":1}');
+  // made with Python zipfile, ZIP_DEFLATED
+  const z = unzip(Buffer.from('UEsDBBQAAAAIAEsGh12FdVioHwAAAE4AAAATAAAAbW9kcmludGguaW5kZXguanNvbqtWykvMTVWyUgpJLS5R0lFKy8xJLVayio6trSZDBgBQSwMEFAAAAAgASwaHXeBx4kEJAAAABwAAABgAAABvdmVycmlkZXMvbW9kcy9leHRyYS5qYXLzcgxycQxxBABQSwECFAAUAAAACABLBoddhXVYqB8AAABOAAAAEwAAAAAAAAAAAAAAgAEAAAAAbW9kcmludGguaW5kZXguanNvblBLAQIUABQAAAAIAEsGh13gceJBCQAAAAcAAAAYAAAAAAAAAAAAAACAAVAAAABvdmVycmlkZXMvbW9kcy9leHRyYS5qYXJQSwUGAAAAAAIAAgCHAAAAjwAAAAAA', 'base64'));
+  assert.deepStrictEqual([...z.keys()], ['modrinth.index.json', 'overrides/mods/extra.jar']);
+  assert.equal(z.get('overrides/mods/extra.jar')!().toString(), 'JARDATA');
+  assert.equal(JSON.parse(z.get('modrinth.index.json')!().toString().slice(0, 26)).name, 'Test');
+});
+
+test('pack files land in the right lists', async () => {
+  const f = (path: string, sha1: string, env?: any) => ({ path, hashes: { sha1 }, env, downloads: [`https://x/${path}`] });
+  const index = { files: [
+    f('mods/bop.jar', 'h1'), f('mods/sodium.jar', 'h2', { client: 'required', server: 'unsupported' }),
+    f('mods/lithium.jar', 'h3', { client: 'optional', server: 'required' }), f('shaderpacks/bsl.zip', 'h4'),
+    f('resourcepacks/fresh.zip', 'h5'), f('mods/private.jar', 'none'), f('resourcepacks/own.zip', 'none'),
+  ] };
+  const api = async (url: string) => url.includes('version_files')
+    ? Object.fromEntries(['h1', 'h2', 'h3', 'h4', 'h5'].map((h, i) => [h, { project_id: `P${i}` }]))
+    : ['bop', 'sodium', 'lithium', 'bsl', 'fresh'].map((s, i) => ({ id: `P${i}`, slug: s, title: s.toUpperCase() }));
+  const r = await sortPack(index, api);
+  assert.deepStrictEqual(r.mods.map(m => [m.slug, m.clientToo]), [['bop', true], ['lithium', false]]);
+  assert.deepStrictEqual(r.clientMods.map(m => m.slug), ['sodium']);
+  assert.deepStrictEqual(r.extras.map(e => [e.slug, e.type]), [['bsl', 'shader'], ['fresh', 'resourcepack']]);
+  assert.deepStrictEqual(r.jars, [{ name: 'private.jar', url: 'https://x/mods/private.jar' }]);
+  assert.deepStrictEqual(r.skipped, ['resourcepacks/own.zip']);
 });

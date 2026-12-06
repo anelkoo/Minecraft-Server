@@ -334,11 +334,12 @@ function tabMods(w) {
         ${removeBtn(`api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'})`)}</li>`).join('') || '<li class="none">Keine</li>'}</ul>
       <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>`)}
 
-    ${section('modpack', 'Modpack', w.modpack ? 1 : 0, `
-      ${w.modpack
-        ? `<ul class="list"><li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}</span>
-            ${removeBtn(`api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}})`)}</li></ul>`
-        : '<p class="hint">Kein Modpack. Such oben nach „Modpacks“ oder lade eine .mrpack-Datei hoch. Ein Modpack legt die Minecraft-Version selbst fest.</p>'}
+    ${section('modpack', 'Modpacks', (w.packs ?? []).length + (w.modpack ? 1 : 0), `
+      <p class="hint">Eine hochgeladene .mrpack-Datei wird ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben.</p>
+      <ul class="list">${(w.packs ?? []).map(p => `<li><span class="grow">${h(p.name)}<div class="desc">Minecraft ${h(p.mc)} · ${p.count} Einträge · hochgeladen am ${new Date(p.date).toLocaleDateString('de-DE')}</div></span></li>`).join('')}
+        ${w.modpack ? `<li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}<div class="desc">Ganzes Modpack, legt die Minecraft-Version fest</div></span>
+            ${removeBtn(`api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}})`)}</li>` : ''}
+        ${(w.packs ?? []).length || w.modpack ? '' : '<li class="none">Noch keine</li>'}</ul>
       <label class="btn small" style="display:inline-flex;margin-top:8px">.mrpack hochladen<input type="file" accept=".mrpack" hidden id="mrpack-input"></label>`)}`;
   document.querySelectorAll('details.sec').forEach(d => d.ontoggle = () => {
     d.open ? closedSections.delete(d.dataset.sec) : closedSections.add(d.dataset.sec);
@@ -400,7 +401,13 @@ function tabMods(w) {
   };
   $('#mrpack-input').onchange = async e => {
     const f = e.target.files[0];
-    if (f) await act(null, () => api(`/api/worlds/${w.id}/mrpack`, { raw: f }), 'Modpack hochgeladen');
+    if (f) await act(null, async () => {
+      toast(`${f.name} wird ausgepackt …`);
+      const r = await api(`/api/worlds/${w.id}/mrpack`, { raw: f });
+      const notes = [r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
+        r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : ''].filter(Boolean);
+      toast(`Modpack ausgepackt. ${notes.join(' ')}`, notes.length > 0);
+    });
     renderTab();
   };
 }

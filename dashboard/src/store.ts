@@ -15,6 +15,7 @@ export type World = {
   clientMods: { slug: string; title: string }[];  // client-only, shown to friends
   extras?: { slug: string; title: string; type: Extra }[]; // shaders/resource packs for friends, datapacks for the server
   jars: string[];                                  // uploaded .jar files
+  packs?: { name: string; mc: string; count: number; date: number }[]; // uploaded .mrpack files, unpacked into the lists above
   modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
   tunnelId?: string; address?: string; lastBackup?: number;
 };

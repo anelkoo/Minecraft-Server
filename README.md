@@ -73,7 +73,7 @@ Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Ser
 
 Über das Auswahlfeld neben der Suche findest du auch Shader, Ressourcenpakete und Datenpakete. Shader und Ressourcenpakete landen im Modpack für Freunde, bei Shadern kommt Iris automatisch mit. Datenpakete wie Terralith installiert der Server selbst.
 
-Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Ein Modpack wählst du entweder auf Modrinth aus oder lädst eine `.mrpack`-Datei hoch. Die Minecraft-Version gibt dann das Modpack vor.
+Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Eine hochgeladene `.mrpack`-Datei packt das Dashboard aus: Mods, Shader und Ressourcenpakete landen einzeln in den Listen, eigene `.jar`-Dateien aus dem Pack bei den hochgeladenen Dateien. Ganz unten im Tab steht, welche Modpacks du hochgeladen hast. Konfigurationsdateien aus dem Pack werden nicht übernommen. Wählst du dagegen auf Modrinth ein Modpack aus, läuft die Welt mit dem ganzen Pack, und dessen Minecraft-Version gilt.
 
 Änderungen greifen beim nächsten Start der Welt.
 

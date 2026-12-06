@@ -8,7 +8,7 @@ import { state, save, getWorld, freePort, worldDir, type World } from './store.t
 import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname, ensureWorldNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as playit from './playit.ts';
-import { buildIndex, zipOne } from './mrpack.ts';
+import { buildIndex, zipOne, unzip, sortPack } from './mrpack.ts';
 
 const app = express();
 app.use(express.json());
@@ -19,6 +19,12 @@ const busy = new Map<string, string>(); // world id -> 'starting' | 'stopping' |
 const errors = new Map<string, string>(); // world id -> last background error, shown in the UI
 const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
 const str = (v: unknown, max = 100) => String(v ?? '').slice(0, max);
+/** GET (or POST with a JSON body) to Modrinth; errors become a 400 the UI can show. */
+async function modrinth(url: string, body?: unknown) {
+  const r = await fetch(url, body === undefined ? { headers: UA } : { method: 'POST', headers: { ...UA, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
+  return r.json();
+}
 
 const online = new Map<string, number>(); // players online per running world, refreshed in the background
 async function view(w: World) {
@@ -175,8 +181,7 @@ app.get('/api/modrinth/search', async (req, res) => {
   if (type === 'shader') facets.push(['categories:iris']); // friends load shaders with Iris
   if (req.query.version) facets.push([`versions:${str(req.query.version, 20)}`]);
   const url = `https://api.modrinth.com/v2/search?limit=15&offset=${Math.max(0, Number(req.query.offset) || 0)}&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
-  const r = await fetch(url, { headers: UA });
-  const j: any = await r.json();
+  const j: any = await modrinth(url);
   res.json(j.hits.map((h: any) => ({
     slug: h.slug, title: h.title, description: h.description, icon: h.icon_url, downloads: h.downloads,
     clientOnly: h.server_side === 'unsupported',
@@ -226,12 +231,34 @@ app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
   res.json(await view(w));
 });
 
+// An uploaded .mrpack is unpacked: each mod, shader and resource pack goes into its own list.
 app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
   const w = getWorld(req.params.id);
-  fs.writeFileSync(`${worldDir(w.id)}/modpack.mrpack`, req.body);
-  w.modpack = '/data/modpack.mrpack';
+  let zip, index;
+  try { zip = unzip(req.body); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
+  const p = await sortPack(index, modrinth);
+  const merge = (list: { slug: string }[], items: { slug: string }[]) => { for (const i of items) if (!list.some(x => x.slug === i.slug)) list.push(i); };
+  merge(w.mods, p.mods);
+  merge(w.clientMods, p.clientMods);
+  merge(w.extras ??= [], p.extras);
+  // Mods that aren't on Modrinth: downloaded or bundled jars go to the uploads.
+  let jars = 0;
+  fs.mkdirSync(`${worldDir(w.id)}/uploads`, { recursive: true });
+  const saveJar = (name: string, data: Buffer) => {
+    if (!/^[\w.+-]+\.jar$/.test(name)) return p.skipped.push(name);
+    fs.writeFileSync(`${worldDir(w.id)}/uploads/${name}`, data);
+    if (!w.jars.includes(name)) w.jars.push(name);
+    jars++;
+  };
+  for (const j of p.jars) {
+    const r = j.url.startsWith('https://') ? await fetch(j.url, { headers: UA }).catch(() => null) : null;
+    if (r?.ok) saveJar(j.name, Buffer.from(await r.arrayBuffer())); else p.skipped.push(j.name);
+  }
+  for (const [name, read] of zip) if (/^(server-)?overrides\/mods\/[^/]+\.jar$/.test(name)) saveJar(path.basename(name), read());
+  const mc = str(index.dependencies?.minecraft, 20);
+  (w.packs ??= []).push({ name: str(index.name, 80) || 'Modpack', mc, count: p.mods.length + p.clientMods.length + p.extras.length + jars, date: Date.now() });
   save();
-  res.json(await view(w));
+  res.json({ world: await view(w), skipped: p.skipped, mc });
 });
 
 // Modpack for friends: the uploaded pack itself, or one built from the mods they need.
@@ -241,12 +268,7 @@ app.get('/api/worlds/:id/friends.mrpack', async (req, res) => {
   const file = `${w.name.replace(/[^\w-]+/g, '_') || w.id}${modsOnly ? '-mods' : ''}.mrpack`;
   if (w.modpack === '/data/modpack.mrpack') return res.attachment(file).sendFile(`${worldDir(w.id)}/modpack.mrpack`);
   if (w.modpack) throw bad('Freunde installieren dasselbe Modpack von Modrinth');
-  const get = async (url: string) => {
-    const r = await fetch(url, { headers: UA });
-    if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
-    return r.json();
-  };
-  const index = await buildIndex(w, get, modsOnly).catch(e => { throw e.status ? e : bad(e.message); });
+  const index = await buildIndex(w, modrinth, modsOnly).catch(e => { throw e.status ? e : bad(e.message); });
   res.attachment(file).type('application/x-modrinth-modpack+zip').send(zipOne('modrinth.index.json', Buffer.from(JSON.stringify(index, null, 2))));
 });
 

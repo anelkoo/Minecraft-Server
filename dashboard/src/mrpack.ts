@@ -1,6 +1,6 @@
 // Builds a client .mrpack (Modrinth modpack) with the mods friends need for a world.
 // Format: https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack
-import { crc32 } from 'node:zlib';
+import { crc32, inflateRawSync } from 'node:zlib';
 import type { World } from './store.ts';
 
 type GetJson = (url: string) => Promise<any>;
@@ -66,4 +66,49 @@ export function zipOne(name: string, data: Buffer) {
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
   end.writeUInt32LE(46 + n.length, 12); end.writeUInt32LE(30 + n.length + data.length, 16);
   return Buffer.concat([local, n, data, central, n, end]);
+}
+
+/** All entries of a zip (stored or deflated), read from its central directory. */
+export function unzip(zip: Buffer): Map<string, () => Buffer> {
+  const entries = new Map<string, () => Buffer>();
+  const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (eocd < 0) throw new Error('Keine gültige .mrpack-Datei');
+  let p = zip.readUInt32LE(eocd + 16);
+  for (let i = zip.readUInt16LE(eocd + 10); i > 0; i--) {
+    const method = zip.readUInt16LE(p + 10), size = zip.readUInt32LE(p + 20), local = zip.readUInt32LE(p + 42);
+    const nlen = zip.readUInt16LE(p + 28);
+    entries.set(zip.toString('utf8', p + 46, p + 46 + nlen), () => {
+      const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      const data = zip.subarray(start, start + size);
+      return method === 8 ? inflateRawSync(data) : data;
+    });
+    p += 46 + nlen + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
+  }
+  return entries;
+}
+
+type PostJson = (url: string, body?: unknown) => Promise<any>;
+type Item = { slug: string; title: string };
+
+/** Sorts the files of a modpack index into the world's lists, looked up on Modrinth by hash. */
+export async function sortPack(index: any, api: PostJson) {
+  const files: any[] = index.files ?? [];
+  const byHash = await api(`${API}/version_files`, { hashes: files.map(f => f.hashes.sha1), algorithm: 'sha1' });
+  const ids = [...new Set(Object.values(byHash).map((v: any) => v.project_id))];
+  const projects: any[] = ids.length ? await api(`${API}/projects?ids=${encodeURIComponent(JSON.stringify(ids))}`) : [];
+  const project = new Map(projects.map(p => [p.id, { slug: p.slug, title: p.title }]));
+  const out = { mods: [] as (Item & { clientToo: boolean })[], clientMods: [] as Item[], extras: [] as (Item & { type: string })[],
+    jars: [] as { name: string; url: string }[], skipped: [] as string[] };
+  for (const f of files) {
+    const p = project.get(byHash[f.hashes.sha1]?.project_id);
+    const dir = f.path.split('/')[0];
+    const client = f.env?.client ?? 'required', server = f.env?.server ?? 'required';
+    const type = { shaderpacks: 'shader', resourcepacks: 'resourcepack', datapacks: 'datapack' }[dir as string];
+    if (dir === 'mods' && !p && f.downloads?.[0]) out.jars.push({ name: f.path.split('/').pop(), url: f.downloads[0] });
+    else if (!p) out.skipped.push(f.path);
+    else if (type) out.extras.push({ ...p, type });
+    else if (server === 'unsupported') out.clientMods.push(p);
+    else out.mods.push({ ...p, clientToo: client === 'required' });
+  }
+  return out;
 }
