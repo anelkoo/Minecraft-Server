@@ -35,6 +35,8 @@ Zum Schluss öffnet sich das Dashboard unter http://localhost:8080.
 
 ## Alltag
 
+Die Startseite des Dashboards zeigt alle Welten als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet die Welt mit Konsole, Spielern, Mods, Backups und Einstellungen.
+
 | Was | Windows | Linux |
 |---|---|---|
 | Starten | `scripts\start.ps1` | `./scripts/start.sh` |
@@ -67,7 +69,9 @@ Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt da
 
 Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Fabric-Mods, die zur Version der Welt passen. Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
 
-Eigene `.jar`-Dateien lädst du im selben Tab hoch. Ein Modpack wählst du entweder auf Modrinth aus oder lädst eine `.mrpack`-Datei hoch. Die Minecraft-Version gibt dann das Modpack vor.
+Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Unter der Liste gibt es dafür den Knopf „Modpack für Freunde laden“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
+
+Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Ein Modpack wählst du entweder auf Modrinth aus oder lädst eine `.mrpack`-Datei hoch. Die Minecraft-Version gibt dann das Modpack vor.
 
 Änderungen greifen beim nächsten Start der Welt.
 

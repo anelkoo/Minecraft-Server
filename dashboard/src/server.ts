@@ -8,6 +8,7 @@ import { state, save, getWorld, freePort, worldDir, type World } from './store.t
 import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname, ensureWorldNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as playit from './playit.ts';
+import { buildIndex, zipOne } from './mrpack.ts';
 
 const app = express();
 app.use(express.json());
@@ -232,6 +233,21 @@ app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
   w.modpack = '/data/modpack.mrpack';
   save();
   res.json(await view(w));
+});
+
+// Modpack for friends: the uploaded pack itself, or one built from the mods they need.
+app.get('/api/worlds/:id/friends.mrpack', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const file = `${w.name.replace(/[^\w-]+/g, '_') || w.id}.mrpack`;
+  if (w.modpack === '/data/modpack.mrpack') return res.attachment(file).sendFile(`${worldDir(w.id)}/modpack.mrpack`);
+  if (w.modpack) throw bad('Freunde installieren dasselbe Modpack von Modrinth');
+  const get = async (url: string) => {
+    const r = await fetch(url, { headers: UA });
+    if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
+    return r.json();
+  };
+  const index = await buildIndex(w, get).catch(e => { throw e.status ? e : bad(e.message); });
+  res.attachment(file).type('application/x-modrinth-modpack+zip').send(zipOne('modrinth.index.json', Buffer.from(JSON.stringify(index, null, 2))));
 });
 
 // ---- Backups ----

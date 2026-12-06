@@ -7,29 +7,30 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <header class="brand">
-      <span class="block logo" aria-hidden="true"></span>
-      <h1>McServer</h1>
-    </header>
-    <button id="new-world" class="btn primary wide">Neue Welt</button>
+  <header class="topbar">
+    <a class="brand" href="#/"><span class="block logo" aria-hidden="true"></span><h1>McServer</h1></a>
     <section id="playit" class="playit-box" aria-live="polite"></section>
-    <nav aria-label="Welten">
-      <h2 class="section-label" id="worlds-label">Welten</h2>
-      <ul id="world-list" class="world-list" aria-labelledby="worlds-label"></ul>
-    </nav>
-  </aside>
+    <button id="new-world" class="btn primary">Neue Welt</button>
+  </header>
 
   <main id="main">
     <div id="eula-warning" class="notice warn" hidden>
       Die Minecraft-EULA ist nicht akzeptiert. Führe <code>scripts/install</code> erneut aus, sonst starten keine Welten.
     </div>
-    <div id="empty" class="empty">
-      <h2>Noch keine Welt</h2>
-      <p>Leg deine erste Welt an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.</p>
-      <button class="btn primary" onclick="openCreate()">Neue Welt anlegen</button>
-    </div>
+    <section id="overview" aria-labelledby="ov-title">
+      <header class="overview-head">
+        <h2 id="ov-title">Welten</h2>
+        <p class="meta" id="ov-summary"></p>
+      </header>
+      <ul id="world-grid" class="world-grid"></ul>
+      <div id="empty" class="empty" hidden>
+        <h2>Noch keine Welt</h2>
+        <p>Leg deine erste Welt an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.</p>
+        <button class="btn primary" onclick="openCreate()">Neue Welt anlegen</button>
+      </div>
+    </section>
     <div id="detail" hidden>
+      <a class="back" href="#/">‹ Alle Welten</a>
       <header class="world-head">
         <div>
           <h2 id="w-name"></h2>

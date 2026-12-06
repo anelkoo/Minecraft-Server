@@ -5,7 +5,8 @@ const STATUS = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft'
 const MODES = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' };
 
 let data = { worlds: [], playit: {} };
-let current = localStorage.getItem('world');
+const routeId = () => location.hash.match(/^#\/welt\/(\w+)/)?.[1] ?? null;
+let current = routeId(); // null = overview
 let tab = localStorage.getItem('tab') || 'console';
 let socket;
 
@@ -52,21 +53,25 @@ async function act(btn, fn, done) {
 
 const world = () => data.worlds.find(w => w.id === current);
 
-// ---------- polling + sidebar/header ----------
+// ---------- routing: #/ = overview, #/welt/<id> = world detail ----------
+window.addEventListener('hashchange', () => { current = routeId(); render(); renderTab(); scrollTo(0, 0); });
+
 async function refresh() {
   try { data = await api('/api/status'); } catch { return; }
-  if (!world()) current = data.worlds[0]?.id;
-  renderSidebar();
-  renderHeader();
+  if (current && !world()) { location.hash = '#/'; return; } // world deleted or bad link
+  render();
 }
 
-function renderSidebar() {
+function render() {
+  renderTopbar();
+  $('#overview').hidden = !!current;
+  $('#detail').hidden = !current;
+  document.title = world() ? `${world().name} · McServer` : 'McServer';
+  if (current) renderHeader(); else renderOverview();
+}
+
+function renderTopbar() {
   $('#eula-warning').hidden = data.eula !== false;
-  $('#world-list').innerHTML = data.worlds.map(w => `
-    <li><button data-id="${h(w.id)}" aria-current="${w.id === current}">
-      <span class="block ${h(w.status)}" aria-hidden="true"></span><span class="name">${h(w.name)}</span>
-      <span class="sub">${STATUS[w.status]}</span>
-    </button></li>`).join('');
   const p = data.playit;
   $('#playit').innerHTML = p.connected
     ? `<span class="pill"><span class="dot running" aria-hidden="true"></span>Internet-Zugang aktiv (playit.gg)</span>`
@@ -85,23 +90,46 @@ async function connectPlayit(btn) {
   });
 }
 
+const lanAddr = w => `${data.hostIp || 'IP-deines-PCs'}:${w.port}`;
+
+function powerButtons(w) {
+  const busy = !['stopped', 'running', 'starting'].includes(w.status) ? 'disabled' : '';
+  return w.status === 'stopped'
+    ? `<button class="btn primary" onclick="act(this, () => api('/api/worlds/${w.id}/start', {body:{}}), 'Welt startet. Der erste Start dauert ein paar Minuten.')" ${busy}>Starten</button>`
+    : `<button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/restart', {body:{}}), 'Neustart läuft')" ${busy}>Neu starten</button>
+       <button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/stop', {body:{}}), 'Welt wird gestoppt und gesichert')" ${busy}>Stoppen</button>`;
+}
+
+function renderOverview() {
+  const ws = data.worlds;
+  const running = ws.filter(w => w.status === 'running').length;
+  $('#ov-summary').textContent = ws.length ? `${running} von ${ws.length} ${ws.length === 1 ? 'Welt läuft' : 'Welten laufen'}` : '';
+  $('#empty').hidden = ws.length > 0;
+  $('#world-grid').hidden = !ws.length;
+  $('#world-grid').innerHTML = ws.map(w => {
+    const [label, addr] = w.address ? ['Internet', w.address] : ['LAN', lanAddr(w)];
+    return `<li class="card">
+      <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
+      <h3><a href="#/welt/${w.id}">${h(w.name)}</a></h3>
+      <p class="meta"><span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span></p>
+      <div class="join-mini"><span class="label">${label}</span><span class="addr">${h(addr)}</span>
+        <button class="btn small" data-v="${h(addr)}" onclick="copy(this.dataset.v)" aria-label="${label}-Adresse kopieren">Kopieren</button></div>
+      ${w.error ? `<p class="error">${h(w.error)}</p>` : ''}
+      <div class="card-actions">${powerButtons(w)}</div>
+    </li>`;
+  }).join('');
+}
+
 function renderHeader() {
   const w = world();
-  $('#empty').hidden = !!w;
-  $('#detail').hidden = !w;
-  if (!w) return;
   $('#w-name').textContent = w.name;
   $('#w-meta').innerHTML = `
     <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
     <span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span>
     <span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span>
     <span>${h(w.memory)} RAM</span>`;
-  const busy = !['stopped', 'running', 'starting'].includes(w.status);
-  $('#w-actions').innerHTML = w.status === 'stopped'
-    ? `<button class="btn primary" onclick="act(this, () => api('/api/worlds/${w.id}/start', {body:{}}), 'Welt startet. Der erste Start dauert ein paar Minuten.')" ${busy ? 'disabled' : ''}>Starten</button>`
-    : `<button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/restart', {body:{}}), 'Neustart läuft')" ${busy ? 'disabled' : ''}>Neu starten</button>
-       <button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/stop', {body:{}}), 'Welt wird gestoppt und gesichert')" ${busy ? 'disabled' : ''}>Stoppen</button>`;
-  const lan = `${data.hostIp || 'IP-deines-PCs'}:${w.port}`;
+  $('#w-actions').innerHTML = powerButtons(w);
+  const lan = lanAddr(w);
   const row = (label, value) => `<div class="join"><span class="label">${label}</span>
        <span class="addr">${h(value)}</span>
        <button class="btn small" data-v="${h(value)}" onclick="copy(this.dataset.v)">Kopieren</button></div>`;
@@ -117,14 +145,6 @@ function renderHeader() {
 }
 
 function copy(text) { navigator.clipboard.writeText(text).then(() => toast('Kopiert')); }
-
-$('#world-list').addEventListener('click', e => {
-  const b = e.target.closest('button[data-id]');
-  if (!b) return;
-  current = b.dataset.id;
-  localStorage.setItem('world', current);
-  renderSidebar(); renderHeader(); renderTab();
-});
 
 function selectTab(name, focus = false) {
   tab = name;
@@ -273,9 +293,10 @@ function tabMods(w) {
     <h3>Server-Mods</h3>
     <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>
 
-    <h3>Mods für Freunde (nur Client)</h3>
-    <p class="hint">Diese Mods installiert jeder bei sich selbst. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server. Schick deinen Freunden diese Liste.</p>
-    <ul class="list">${[...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))].join('') || '<li class="none">Keine</li>'}</ul>
+    <h3>Mods für Freunde</h3>
+    <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
+    <ul class="list">${[...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))].join('') || '<li class="none">Keine. Deine Freunde joinen mit normalem Minecraft.</li>'}</ul>
+    ${friendsPack(w)}
 
     <h3>Eigene .jar-Dateien</h3>
     <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
@@ -326,6 +347,25 @@ function tabMods(w) {
     if (f) await act(null, () => api(`/api/worlds/${w.id}/mrpack`, { raw: f }), 'Modpack hochgeladen');
     renderTab();
   };
+}
+
+function friendsPack(w) {
+  if (w.modpack && w.modpack !== '/data/modpack.mrpack')
+    return `<p class="hint">Deine Freunde installieren dasselbe Modpack: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</p>`;
+  if (!w.modpack && !w.mods.some(m => m.clientToo) && !w.clientMods.length) return '';
+  return `<div class="pack-row"><button class="btn small" onclick="downloadPack(this, '${w.id}')">Modpack für Freunde laden (.mrpack)</button>
+    <span class="hint">Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span></div>`;
+}
+
+async function downloadPack(btn, id) {
+  await act(btn, async () => {
+    const r = await fetch(`/api/worlds/${id}/friends.mrpack`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`);
+    const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'welt.mrpack';
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }, 'Modpack heruntergeladen');
 }
 
 async function tabBackups(w) {
@@ -405,7 +445,7 @@ async function tabSettings(w) {
   };
   $('#delete-world').onclick = async e => {
     if (!await ask({ title: `„${w.name}“ löschen?`, text: 'Die Welt wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Welt löschen', danger: true })) return;
-    act(e.target, () => api(`/api/worlds/${w.id}`, { method: 'DELETE' }), 'Welt gelöscht').then(renderTab);
+    act(e.target, () => api(`/api/worlds/${w.id}`, { method: 'DELETE' }), 'Welt gelöscht').then(() => { location.hash = '#/'; });
   };
 }
 
@@ -436,11 +476,9 @@ $('#create-form').onsubmit = async e => {
       settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
     } });
     $('#create-dialog').close();
-    current = w.id;
-    localStorage.setItem('world', current);
     toast(tunnelError ? `Welt angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}` : 'Welt angelegt. Jetzt starten!');
     await refresh();
-    renderTab();
+    location.hash = `#/welt/${w.id}`;
   } catch (err) {
     $('#create-error').textContent = err.message;
   } finally { btn.disabled = false; }
