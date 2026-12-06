@@ -92,3 +92,13 @@ docker compose
 - Code: `dashboard/src` (Server, TypeScript ohne Build-Schritt), `dashboard/public` (Oberfläche, reines HTML/JS). Tests: `cd dashboard && npm test`.
 
 Alles löschen, auch alle Welten: erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)`, dann `docker compose down -v`. Die Backups in `backups/` bleiben.
+
+## Fehlersuche
+
+| Was | Befehl |
+|---|---|
+| Server-Log einer Welt | im Dashboard Tab **Konsole**, oder `docker logs -f mc-<welt-id>` |
+| playit-Tunnel (Freunde kommen nicht rein) | `docker logs -f mcserver-playit` |
+| Dashboard | `docker compose logs -f dashboard` |
+
+Die Welt-ID steht unter **Einstellungen** bei „Adresse für Freunde“ (`mc-…`). Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel die Welt nicht: Welt im Dashboard neu starten.

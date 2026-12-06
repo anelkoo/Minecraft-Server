@@ -78,6 +78,13 @@ export async function startWorld(w: World) {
   await c.start();
 }
 
+/** A world started before an update may sit on an older network; attach it so its playit tunnel reaches it. */
+export async function ensureWorldNetwork(w: World) {
+  const i = await inspect(cname(w.id));
+  if (!i?.State.Running || i.NetworkSettings.Networks[NETWORK]) return;
+  await docker.getNetwork(NETWORK).connect({ Container: cname(w.id), EndpointConfig: { IPAMConfig: { IPv4Address: worldIp(w) } } });
+}
+
 export async function stopWorld(id: string) {
   const i = await inspect(cname(id));
   if (i?.State.Running) await docker.getContainer(cname(id)).stop({ t: 60 });

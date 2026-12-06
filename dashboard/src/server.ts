@@ -5,7 +5,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { state, save, getWorld, freePort, worldDir, type World } from './store.ts';
-import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname } from './docker.ts';
+import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname, ensureWorldNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as playit from './playit.ts';
 
@@ -299,4 +299,5 @@ setInterval(async () => {
 }, 10 * 60_000);
 
 playit.ensureAgent().catch(e => console.error('playit agent:', e.message));
+for (const w of state.worlds) ensureWorldNetwork(w).catch(e => console.error(`[${w.id}] network:`, e.message));
 server.listen(8080, () => console.log('Dashboard läuft auf http://localhost:8080'));
