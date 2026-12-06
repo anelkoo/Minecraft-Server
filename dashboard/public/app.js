@@ -111,7 +111,7 @@ function renderOverview() {
     return `<li class="card">
       <span class="pill"><span class="block ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
       <h3><a href="#/welt/${w.id}">${h(w.name)}</a></h3>
-      <p class="meta"><span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span></p>
+      <p class="meta"><span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span>${w.online != null ? `<span>${w.online} Spieler online</span>` : ''}</p>
       <div class="join-mini"><span class="label">${label}</span><span class="addr">${h(addr)}</span>
         <button class="btn small" data-v="${h(addr)}" onclick="copy(this.dataset.v)" aria-label="${label}-Adresse kopieren">Kopieren</button></div>
       ${w.error ? `<p class="error">${h(w.error)}</p>` : ''}
@@ -332,7 +332,15 @@ function tabMods(w) {
         const call = type === 'modpack'
           ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
           : api(`/api/worlds/${w.id}/mods`, { body: { slug: m.slug, title: m.title, clientOnly: m.clientOnly, clientToo: m.clientToo } });
-        act(b, () => call, m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(renderTab);
+        act(b, () => call, m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
+          if (type === 'modpack') return renderTab();
+          // Keep the search open so several mods can be added in a row.
+          const q = $('#q').value;
+          renderTab();
+          $('#results').replaceWith(res); $('#q').value = q; $('#q-type').value = type;
+          const w2 = world();
+          if (w2 && [...w2.mods, ...w2.clientMods].some(x => x.slug === m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
+        });
       };
     } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }
   };

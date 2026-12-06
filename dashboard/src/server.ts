@@ -20,8 +20,10 @@ const errors = new Map<string, string>(); // world id -> last background error, 
 const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
 const str = (v: unknown, max = 100) => String(v ?? '').slice(0, max);
 
+const online = new Map<string, number>(); // players online per running world, refreshed in the background
 async function view(w: World) {
-  return { ...w, status: busy.get(w.id) ?? await status(w.id), backups: backups.list(w.id).length, error: errors.get(w.id) };
+  const s = busy.get(w.id) ?? await status(w.id);
+  return { ...w, status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: backups.list(w.id).length, error: errors.get(w.id) };
 }
 
 app.get('/api/status', async (_req, res) => {
@@ -305,6 +307,15 @@ wss.on('connection', async (ws, req) => {
     ws.close();
   }
 });
+
+// Player counts for the overview cards; rcon-cli is an exec per world, so not on every 3 s poll.
+setInterval(async () => {
+  for (const w of state.worlds) {
+    if ((await status(w.id)) !== 'running') { online.delete(w.id); continue; }
+    const n = (await rcon(w.id, 'list').catch(() => '')).match(/There are (\d+)/)?.[1];
+    if (n) online.set(w.id, +n); else online.delete(w.id);
+  }
+}, 10_000);
 
 // Backup running worlds every 6 hours.
 setInterval(async () => {
