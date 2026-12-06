@@ -40,6 +40,12 @@ Nach einem Neustart des Rechners läuft das Dashboard von selbst wieder, die Wel
 - Windows: Docker Desktop → Settings → General → „Start Docker Desktop when you sign in“
 - Linux: `sudo systemctl enable docker`
 
+**RAM unter Windows:** Docker Desktop gibt Containern nur einen Teil deines Arbeitsspeichers. Laufen mehrere Welten gleichzeitig (je 3 GB), kann eine abstürzen. Dann in `%UserProfile%\.wslconfig` eintragen und Docker Desktop neu starten:
+```ini
+[wsl2]
+memory=10GB
+```
+
 ## Freunde einladen
 
 1. Im Dashboard links unten auf **playit.gg verbinden** klicken, mit einem kostenlosen playit.gg-Konto anmelden und bestätigen.

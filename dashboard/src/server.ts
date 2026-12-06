@@ -178,12 +178,13 @@ app.get('/api/modrinth/search', async (req, res) => {
   res.json(j.hits.map((h: any) => ({
     slug: h.slug, title: h.title, description: h.description, icon: h.icon_url, downloads: h.downloads,
     clientOnly: h.server_side === 'unsupported',
+    clientToo: h.client_side === 'required', // friends need it installed as well
   })));
 });
 
 app.post('/api/worlds/:id/mods', async (req, res) => {
   const w = getWorld(req.params.id);
-  const mod = { slug: str(req.body.slug, 80), title: str(req.body.title, 80) };
+  const mod = { slug: str(req.body.slug, 80), title: str(req.body.title, 80), clientToo: !!req.body.clientToo };
   if (!/^[\w.-]+$/.test(mod.slug)) throw bad('Ungültiger Mod');
   const list = req.body.clientOnly ? w.clientMods : w.mods;
   if (!list.some(m => m.slug === mod.slug)) list.push(mod);

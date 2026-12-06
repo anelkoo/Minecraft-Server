@@ -90,6 +90,7 @@ export async function rcon(id: string, command: string): Promise<string> {
   const stream = await ex.start({ hijack: true, stdin: false, Tty: true });
   let out = '';
   stream.on('data', (d: Buffer) => { out += d.toString(); });
-  await new Promise(res => stream.on('end', res));
+  // Hijacked streams don't always emit 'end'; never let a stuck exec block backups.
+  await new Promise(res => { stream.on('end', res); stream.on('close', res); setTimeout(() => { stream.destroy(); res(null); }, 15_000); });
   return out.replace(/\x1b\[[0-9;]*m/g, '').trim();
 }

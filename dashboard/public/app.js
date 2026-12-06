@@ -194,7 +194,7 @@ async function player(btn, action, name) {
 
 function tabMods(w) {
   const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
-    ${client ? '<span class="tag">nur Client</span>' : ''}
+    ${client ? `<span class="tag">${client}</span>` : ''}
     <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`;
   $('#tab-body').innerHTML = `
     <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
@@ -210,8 +210,8 @@ function tabMods(w) {
     <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>
 
     <h3>Mods für Freunde (nur Client)</h3>
-    <p class="hint">Diese Mods installiert jeder bei sich selbst, z.B. Sodium oder eine Minimap. Schick deinen Freunden diese Liste.</p>
-    <ul class="list">${w.clientMods.map(m => modItem(m, true)).join('') || '<li class="none">Keine</li>'}</ul>
+    <p class="hint">Diese Mods installiert jeder bei sich selbst. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server. Schick deinen Freunden diese Liste.</p>
+    <ul class="list">${[...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))].join('') || '<li class="none">Keine</li>'}</ul>
 
     <h3>Eigene .jar-Dateien</h3>
     <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
@@ -237,7 +237,7 @@ function tabMods(w) {
       res.innerHTML = hits.map((m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
-        ${m.clientOnly ? '<span class="tag">nur Client</span>' : ''}
+        ${m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
         <button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button></li>`).join('')
         || `<li class="none">Nichts gefunden für Fabric ${h(w.version)}.</li>`;
       res.onclick = ev => {
@@ -246,7 +246,7 @@ function tabMods(w) {
         const m = hits[b.dataset.i];
         const call = type === 'modpack'
           ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
-          : api(`/api/worlds/${w.id}/mods`, { body: { slug: m.slug, title: m.title, clientOnly: m.clientOnly } });
+          : api(`/api/worlds/${w.id}/mods`, { body: { slug: m.slug, title: m.title, clientOnly: m.clientOnly, clientToo: m.clientToo } });
         act(b, () => call, m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(renderTab);
       };
     } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }

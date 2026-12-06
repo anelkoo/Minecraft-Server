@@ -10,7 +10,7 @@ export type Settings = {
 export type World = {
   id: string; name: string; version: string; memory: string; port: number;
   settings: Settings;
-  mods: { slug: string; title: string }[];        // server mods from Modrinth
+  mods: { slug: string; title: string; clientToo?: boolean }[]; // server mods from Modrinth
   clientMods: { slug: string; title: string }[];  // client-only, shown to friends
   jars: string[];                                  // uploaded .jar files
   modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
