@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+
+export const DATA = process.env.DATA_DIR || '/data';
+const FILE = `${DATA}/worlds.json`;
+
+export type Settings = {
+  difficulty: string; mode: string; seed: string; motd: string;
+  maxPlayers: number; pvp: boolean; whitelist: boolean; onlineMode: boolean;
+};
+export type World = {
+  id: string; name: string; version: string; memory: string; port: number;
+  settings: Settings;
+  mods: { slug: string; title: string }[];        // server mods from Modrinth
+  clientMods: { slug: string; title: string }[];  // client-only, shown to friends
+  jars: string[];                                  // uploaded .jar files
+  modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
+  tunnelId?: string; address?: string; lastBackup?: number;
+};
+
+export const state: { worlds: World[] } = fs.existsSync(FILE)
+  ? JSON.parse(fs.readFileSync(FILE, 'utf8'))
+  : { worlds: [] };
+
+export function save() {
+  fs.mkdirSync(DATA, { recursive: true });
+  fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(state, null, 2));
+  fs.renameSync(`${FILE}.tmp`, FILE);
+}
+
+export const worldDir = (id: string) => `${DATA}/worlds/${id}`;
+
+export function getWorld(id: string): World {
+  const w = state.worlds.find(w => w.id === id);
+  if (!w) throw Object.assign(new Error('Welt nicht gefunden'), { status: 404 });
+  return w;
+}
+
+export function freePort(): number {
+  const used = new Set(state.worlds.map(w => w.port));
+  let p = 25565;
+  while (used.has(p)) p++;
+  return p;
+}

@@ -1,0 +1,296 @@
+import express from 'express';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { WebSocketServer } from 'ws';
+import { state, save, getWorld, freePort, worldDir, type World } from './store.ts';
+import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname } from './docker.ts';
+import * as backups from './backups.ts';
+import * as playit from './playit.ts';
+
+const app = express();
+app.use(express.json());
+app.use(express.static(path.join(import.meta.dirname, '../public')));
+
+const UA = { 'user-agent': 'mcserver-dashboard/1.0' };
+const busy = new Map<string, string>(); // world id -> 'starting' | 'stopping' | 'backup'
+const errors = new Map<string, string>(); // world id -> last background error, shown in the UI
+const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
+const str = (v: unknown, max = 100) => String(v ?? '').slice(0, max);
+
+async function view(w: World) {
+  return { ...w, status: busy.get(w.id) ?? await status(w.id), backups: backups.list(w.id).length, error: errors.get(w.id) };
+}
+
+app.get('/api/status', async (_req, res) => {
+  await playit.refreshAddresses(state.worlds);
+  res.json({
+    eula: process.env.EULA?.toUpperCase() === 'TRUE',
+    playit: { connected: !!playit.secret(), claim: playit.claim },
+    worlds: await Promise.all(state.worlds.map(view)),
+  });
+});
+
+let versions: string[] = [];
+app.get('/api/versions', async (_req, res) => {
+  if (!versions.length) {
+    const r = await fetch('https://meta.fabricmc.net/v2/versions/game', { headers: UA });
+    versions = (await r.json() as any[]).filter(v => v.stable).map(v => v.version);
+  }
+  res.json(versions);
+});
+
+function applySettings(w: World, b: any) {
+  if (b.name !== undefined) w.name = str(b.name, 40) || w.name;
+  if (b.version) w.version = str(b.version, 20);
+  if (b.memory) {
+    if (!/^\d{1,2}G$/.test(b.memory)) throw bad('RAM z.B. als 3G angeben');
+    w.memory = b.memory;
+  }
+  if ('address' in b) w.address = str(b.address, 120);
+  if ('modpack' in b) w.modpack = b.modpack ? str(b.modpack, 120) : undefined;
+  const s = b.settings ?? {};
+  if (s.difficulty) w.settings.difficulty = ['peaceful', 'easy', 'normal', 'hard'].includes(s.difficulty) ? s.difficulty : 'normal';
+  if (s.mode) w.settings.mode = ['survival', 'creative', 'adventure', 'spectator'].includes(s.mode) ? s.mode : 'survival';
+  if ('seed' in s) w.settings.seed = str(s.seed, 40);
+  if ('motd' in s) w.settings.motd = str(s.motd, 60);
+  if (s.maxPlayers) w.settings.maxPlayers = Math.min(100, Math.max(1, Number(s.maxPlayers) || 10));
+  for (const k of ['pvp', 'whitelist', 'onlineMode'] as const) if (k in s) w.settings[k] = !!s[k];
+}
+
+app.post('/api/worlds', async (req, res) => {
+  const w: World = {
+    id: randomBytes(3).toString('hex'), name: 'Neue Welt', version: '', memory: '3G', port: freePort(),
+    settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: true, onlineMode: true },
+    mods: [], clientMods: [], jars: [], lastBackup: Date.now(),
+  };
+  applySettings(w, req.body);
+  if (!w.version && !w.modpack) throw bad('Version fehlt');
+  w.settings.motd ||= w.name;
+  fs.mkdirSync(worldDir(w.id), { recursive: true });
+  state.worlds.push(w);
+  save();
+  let tunnelError: string | undefined;
+  if (playit.secret()) await playit.createTunnel(w).catch(e => { tunnelError = e.message; });
+  res.json({ world: await view(w), tunnelError });
+});
+
+app.patch('/api/worlds/:id', async (req, res) => {
+  const w = getWorld(req.params.id);
+  applySettings(w, req.body);
+  save();
+  res.json(await view(w));
+});
+
+app.delete('/api/worlds/:id', async (req, res) => {
+  const w = getWorld(req.params.id);
+  await removeWorldContainer(w.id);
+  await playit.deleteTunnel(w);
+  fs.rmSync(worldDir(w.id), { recursive: true, force: true });
+  state.worlds = state.worlds.filter(x => x !== w);
+  save();
+  res.json({ ok: true }); // backups are kept on purpose
+});
+
+/** Runs a long action in the background and shows it as the world's status. */
+function track(w: World, label: string, fn: () => Promise<unknown>) {
+  if (busy.has(w.id)) throw bad(`Welt ist gerade beschäftigt (${busy.get(w.id)})`);
+  busy.set(w.id, label);
+  errors.delete(w.id);
+  fn().catch(e => { console.error(`[${w.id}] ${label}:`, e); errors.set(w.id, e.message ?? String(e)); }).finally(() => busy.delete(w.id));
+}
+
+const stopAndBackup = async (w: World) => {
+  const wasRunning = (await status(w.id)) !== 'stopped';
+  await stopWorld(w.id);
+  if (wasRunning) await backups.backup(w, false);
+};
+
+app.post('/api/worlds/:id/start', (req, res) => {
+  const w = getWorld(req.params.id);
+  if (process.env.EULA?.toUpperCase() !== 'TRUE') throw bad('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
+  track(w, 'starting', () => startWorld(w));
+  res.json({ ok: true });
+});
+
+app.post('/api/worlds/:id/stop', (req, res) => {
+  const w = getWorld(req.params.id);
+  track(w, 'stopping', () => stopAndBackup(w));
+  res.json({ ok: true });
+});
+
+app.post('/api/worlds/:id/restart', (req, res) => {
+  const w = getWorld(req.params.id);
+  track(w, 'starting', async () => { await stopAndBackup(w); await startWorld(w); });
+  res.json({ ok: true });
+});
+
+app.post('/api/stop-all', async (_req, res) => {
+  await Promise.all(state.worlds.map(w => stopAndBackup(w).catch(e => console.error(e))));
+  res.json({ ok: true });
+});
+
+const requireRunning = async (w: World) => {
+  if ((await status(w.id)) === 'stopped') throw bad('Welt läuft nicht');
+};
+
+app.post('/api/worlds/:id/command', async (req, res) => {
+  const w = getWorld(req.params.id);
+  await requireRunning(w);
+  res.json({ output: await rcon(w.id, str(req.body.command, 500).replace(/^\//, '')) });
+});
+
+const readJson = (file: string) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; } };
+
+app.get('/api/worlds/:id/players', async (req, res) => {
+  const w = getWorld(req.params.id);
+  let online: string[] = [];
+  if ((await status(w.id)) === 'running') {
+    const out = await rcon(w.id, 'list').catch(() => '');
+    online = out.split(':')[1]?.split(',').map(s => s.trim()).filter(Boolean) ?? [];
+  }
+  res.json({
+    online,
+    whitelist: readJson(`${worldDir(w.id)}/whitelist.json`).map((p: any) => p.name),
+    ops: readJson(`${worldDir(w.id)}/ops.json`).map((p: any) => p.name),
+  });
+});
+
+const PLAYER_ACTIONS = ['whitelist add', 'whitelist remove', 'op', 'deop', 'kick', 'ban', 'pardon'];
+app.post('/api/worlds/:id/players', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const { action, name } = req.body;
+  if (!PLAYER_ACTIONS.includes(action)) throw bad('Unbekannte Aktion');
+  if (!/^\w{3,16}$/.test(name ?? '')) throw bad('Ungültiger Spielername');
+  await requireRunning(w);
+  res.json({ output: await rcon(w.id, `${action} ${name}`) });
+});
+
+// ---- Mods ----
+app.get('/api/modrinth/search', async (req, res) => {
+  const type = req.query.type === 'modpack' ? 'modpack' : 'mod';
+  const facets = [['categories:fabric'], [`project_type:${type}`]];
+  if (req.query.version) facets.push([`versions:${str(req.query.version, 20)}`]);
+  const url = `https://api.modrinth.com/v2/search?limit=20&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
+  const r = await fetch(url, { headers: UA });
+  const j: any = await r.json();
+  res.json(j.hits.map((h: any) => ({
+    slug: h.slug, title: h.title, description: h.description, icon: h.icon_url, downloads: h.downloads,
+    clientOnly: h.server_side === 'unsupported',
+  })));
+});
+
+app.post('/api/worlds/:id/mods', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const mod = { slug: str(req.body.slug, 80), title: str(req.body.title, 80) };
+  if (!/^[\w.-]+$/.test(mod.slug)) throw bad('Ungültiger Mod');
+  const list = req.body.clientOnly ? w.clientMods : w.mods;
+  if (!list.some(m => m.slug === mod.slug)) list.push(mod);
+  save();
+  res.json(await view(w));
+});
+
+app.delete('/api/worlds/:id/mods/:slug', async (req, res) => {
+  const w = getWorld(req.params.id);
+  w.mods = w.mods.filter(m => m.slug !== req.params.slug);
+  w.clientMods = w.clientMods.filter(m => m.slug !== req.params.slug);
+  save();
+  res.json(await view(w));
+});
+
+const upload = express.raw({ type: '*/*', limit: '500mb' });
+app.post('/api/worlds/:id/jars', upload, async (req, res) => {
+  const w = getWorld(req.params.id);
+  const name = path.basename(str(req.query.name, 120));
+  if (!/^[\w.+-]+\.jar$/.test(name)) throw bad('Nur .jar-Dateien (Name ohne Leerzeichen)');
+  fs.mkdirSync(`${worldDir(w.id)}/uploads`, { recursive: true });
+  fs.writeFileSync(`${worldDir(w.id)}/uploads/${name}`, req.body);
+  if (!w.jars.includes(name)) w.jars.push(name);
+  save();
+  res.json(await view(w));
+});
+
+app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const name = path.basename(req.params.name);
+  w.jars = w.jars.filter(j => j !== name);
+  fs.rmSync(`${worldDir(w.id)}/uploads/${name}`, { force: true });
+  save();
+  res.json(await view(w));
+});
+
+app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
+  const w = getWorld(req.params.id);
+  fs.writeFileSync(`${worldDir(w.id)}/modpack.mrpack`, req.body);
+  w.modpack = '/data/modpack.mrpack';
+  save();
+  res.json(await view(w));
+});
+
+// ---- Backups ----
+app.get('/api/worlds/:id/backups', (req, res) => { res.json(backups.list(getWorld(req.params.id).id)); });
+
+app.post('/api/worlds/:id/backups', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const running = (await status(w.id)) === 'running';
+  track(w, 'backup', () => backups.backup(w, running));
+  res.json({ ok: true });
+});
+
+app.post('/api/worlds/:id/backups/:file/restore', async (req, res) => {
+  const w = getWorld(req.params.id);
+  if ((await status(w.id)) !== 'stopped' || busy.has(w.id)) throw bad('Welt zuerst stoppen');
+  backups.checkFile(req.params.file);
+  // Safety copy of the current state first, so a wrong restore can be undone.
+  track(w, 'backup', async () => { await backups.backup(w, false); await backups.restore(w, req.params.file); });
+  res.json({ ok: true });
+});
+
+app.delete('/api/worlds/:id/backups/:file', (req, res) => {
+  backups.remove(getWorld(req.params.id), req.params.file);
+  res.json({ ok: true });
+});
+
+// ---- playit ----
+app.post('/api/playit/claim', (_req, res) => { res.json(playit.startClaim()); });
+
+app.post('/api/worlds/:id/tunnel', async (req, res) => {
+  const w = getWorld(req.params.id);
+  if (!playit.secret()) throw bad('playit.gg ist noch nicht verbunden');
+  await playit.createTunnel(w);
+  res.json(await view(w));
+});
+
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (!err.status) console.error(err);
+  res.status(err.status ?? 500).json({ error: err.message ?? String(err) });
+});
+
+// ---- Live console over WebSocket: /ws/console/<id> ----
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server });
+wss.on('connection', async (ws, req) => {
+  const id = req.url?.match(/^\/ws\/console\/(\w+)$/)?.[1];
+  if (!id || !state.worlds.some(w => w.id === id)) return ws.close();
+  try {
+    const stream: any = await docker.getContainer(cname(id)).logs({ follow: true, stdout: true, stderr: true, tail: 300 });
+    stream.on('data', (d: Buffer) => ws.send(d.toString()));
+    stream.on('end', () => ws.close());
+    ws.on('close', () => stream.destroy());
+  } catch {
+    ws.send('Welt läuft nicht.\n');
+    ws.close();
+  }
+});
+
+// Backup running worlds every 6 hours.
+setInterval(async () => {
+  for (const w of state.worlds) {
+    if (busy.has(w.id) || Date.now() - (w.lastBackup ?? 0) < 6 * 3600_000) continue;
+    if ((await status(w.id)) === 'running') track(w, 'backup', () => backups.backup(w, true));
+  }
+}, 10 * 60_000);
+
+playit.ensureAgent().catch(e => console.error('playit agent:', e.message));
+server.listen(8080, () => console.log('Dashboard läuft auf http://localhost:8080'));

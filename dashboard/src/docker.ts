@@ -1,0 +1,95 @@
+import Docker from 'dockerode';
+import fs from 'node:fs';
+import { worldDir, type World } from './store.ts';
+
+export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
+export const MC_IMAGE = 'itzg/minecraft-server:latest';
+export const VOLUME = 'mcserver-data';
+export const NETWORK = 'mcnet';
+export const cname = (id: string) => `mc-${id}`;
+
+export async function inspect(name: string) {
+  try { return await docker.getContainer(name).inspect(); } catch { return null; }
+}
+
+export async function ensureImage(image: string) {
+  try { await docker.getImage(image).inspect(); return; } catch { /* pull below */ }
+  const stream = await docker.pull(image);
+  await new Promise((res, rej) => docker.modem.followProgress(stream, (e: unknown) => e ? rej(e) : res(null)));
+}
+
+export type Status = 'stopped' | 'starting' | 'running';
+export async function status(id: string): Promise<Status> {
+  const i = await inspect(cname(id));
+  if (!i?.State.Running) return 'stopped';
+  return i.State.Health?.Status === 'healthy' ? 'running' : 'starting';
+}
+
+export function envFor(w: World): string[] {
+  const s = w.settings;
+  const env: Record<string, string> = {
+    EULA: 'TRUE',
+    TYPE: w.modpack ? 'MODRINTH' : 'FABRIC',
+    MEMORY: w.memory,
+    DIFFICULTY: s.difficulty,
+    MODE: s.mode,
+    MOTD: s.motd,
+    MAX_PLAYERS: String(s.maxPlayers),
+    PVP: String(s.pvp),
+    ENABLE_WHITELIST: String(s.whitelist),
+    ENFORCE_WHITELIST: String(s.whitelist),
+    ONLINE_MODE: String(s.onlineMode),
+    STOP_DURATION: '60',
+    MODRINTH_DOWNLOAD_DEPENDENCIES: 'required',
+    MODRINTH_PROJECTS: w.mods.map(m => m.slug).join(','),
+    MODS: w.jars.map(j => `/data/uploads/${j}`).join(','),
+  };
+  if (w.modpack) env.MODRINTH_MODPACK = w.modpack;
+  else env.VERSION = w.version;
+  if (s.seed) env.SEED = s.seed;
+  return Object.entries(env).filter(([, v]) => v !== '').map(([k, v]) => `${k}=${v}`);
+}
+
+export async function startWorld(w: World) {
+  if (process.env.EULA?.toUpperCase() !== 'TRUE') throw new Error('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
+  await ensureImage(MC_IMAGE);
+  fs.mkdirSync(worldDir(w.id), { recursive: true });
+  // Recreate every start so changed settings/mods land in the env.
+  try { await docker.getContainer(cname(w.id)).remove({ force: true }); } catch { /* not there */ }
+  const c = await docker.createContainer({
+    name: cname(w.id),
+    Image: MC_IMAGE,
+    Tty: true,
+    OpenStdin: true,
+    Env: envFor(w),
+    Labels: { 'mcserver.world': w.id },
+    StopTimeout: 60,
+    ExposedPorts: { '25565/tcp': {} },
+    HostConfig: {
+      Mounts: [{ Type: 'volume', Source: VOLUME, Target: '/data', VolumeOptions: { Subpath: `worlds/${w.id}` } } as any],
+      PortBindings: { '25565/tcp': [{ HostPort: String(w.port) }] },
+      NetworkMode: NETWORK,
+      RestartPolicy: { Name: 'no' },
+    },
+  });
+  await c.start();
+}
+
+export async function stopWorld(id: string) {
+  const i = await inspect(cname(id));
+  if (i?.State.Running) await docker.getContainer(cname(id)).stop({ t: 60 });
+}
+
+export async function removeWorldContainer(id: string) {
+  try { await docker.getContainer(cname(id)).remove({ force: true }); } catch { /* not there */ }
+}
+
+/** Runs a console command through itzg's rcon-cli and returns its output. */
+export async function rcon(id: string, command: string): Promise<string> {
+  const ex = await docker.getContainer(cname(id)).exec({ Cmd: ['rcon-cli', command], AttachStdout: true, AttachStderr: true, Tty: true });
+  const stream = await ex.start({ hijack: true, stdin: false, Tty: true });
+  let out = '';
+  stream.on('data', (d: Buffer) => { out += d.toString(); });
+  await new Promise(res => stream.on('end', res));
+  return out.replace(/\x1b\[[0-9;]*m/g, '').trim();
+}

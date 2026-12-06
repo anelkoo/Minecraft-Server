@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>McServer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <header class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1>McServer</h1>
+    </header>
+    <button id="new-world" class="btn primary wide">Neue Welt</button>
+    <nav aria-label="Welten"><ul id="world-list" class="world-list"></ul></nav>
+    <section id="playit" class="playit-box" aria-live="polite"></section>
+  </aside>
+
+  <main id="main">
+    <div id="eula-warning" class="notice warn" hidden>
+      Die Minecraft-EULA ist nicht akzeptiert. Führe <code>scripts/install</code> erneut aus, sonst starten keine Welten.
+    </div>
+    <div id="empty" class="empty">
+      <h2>Noch keine Welt</h2>
+      <p>Leg deine erste Welt an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.</p>
+      <button class="btn primary" onclick="openCreate()">Neue Welt anlegen</button>
+    </div>
+    <div id="detail" hidden>
+      <header class="world-head">
+        <div>
+          <h2 id="w-name"></h2>
+          <p class="meta" id="w-meta"></p>
+        </div>
+        <div class="actions" id="w-actions"></div>
+      </header>
+      <p class="notice warn" id="w-error" role="alert" hidden></p>
+      <div class="address-row" id="w-address"></div>
+      <div role="tablist" class="tabs" id="tabs">
+        <button role="tab" data-tab="console">Konsole</button>
+        <button role="tab" data-tab="players">Spieler</button>
+        <button role="tab" data-tab="mods">Mods</button>
+        <button role="tab" data-tab="backups">Backups</button>
+        <button role="tab" data-tab="settings">Einstellungen</button>
+      </div>
+      <section id="tab-body" class="tab-body" role="tabpanel"></section>
+    </div>
+  </main>
+
+  <dialog id="create-dialog">
+    <form id="create-form" method="dialog">
+      <h2>Neue Welt</h2>
+      <label>Name <input name="name" required maxlength="40" placeholder="z.B. Survival mit Freunden"></label>
+      <label>Minecraft-Version <select name="version" id="version-select"></select></label>
+      <div class="row">
+        <label>Spielmodus
+          <select name="mode"><option value="survival">Überleben</option><option value="creative">Kreativ</option><option value="adventure">Abenteuer</option></select>
+        </label>
+        <label>Schwierigkeit
+          <select name="difficulty"><option value="peaceful">Friedlich</option><option value="easy">Leicht</option><option value="normal" selected>Normal</option><option value="hard">Schwer</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <label>RAM <select name="memory"><option>2G</option><option selected>3G</option><option>4G</option><option>6G</option><option>8G</option></select></label>
+        <label>Seed (optional) <input name="seed" maxlength="40"></label>
+      </div>
+      <p class="hint">Whitelist ist an: Füge im Tab „Spieler“ deine Freunde hinzu, sobald die Welt läuft.</p>
+      <p class="error" id="create-error" role="alert"></p>
+      <footer>
+        <button type="button" class="btn" onclick="this.closest('dialog').close()">Abbrechen</button>
+        <button type="submit" class="btn primary" value="ok">Welt anlegen</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

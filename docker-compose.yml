@@ -1,0 +1,25 @@
+name: mcserver
+
+services:
+  dashboard:
+    build: ./dashboard
+    restart: unless-stopped
+    # Only reachable from this computer: the dashboard controls Docker and has no login.
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - EULA=${EULA:-FALSE}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mcdata:/data
+      - ./backups:/backups
+    networks:
+      - mcnet
+
+volumes:
+  mcdata:
+    name: mcserver-data
+
+networks:
+  mcnet:
+    name: mcnet

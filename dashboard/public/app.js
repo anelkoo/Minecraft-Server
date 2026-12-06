@@ -1,0 +1,380 @@
+// McServer dashboard frontend. Plain JS, no build step.
+const $ = s => document.querySelector(s);
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const STATUS = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' };
+const MODES = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' };
+
+let data = { worlds: [], playit: {} };
+let current = localStorage.getItem('world');
+let tab = localStorage.getItem('tab') || 'console';
+let socket;
+
+async function api(path, opts = {}) {
+  const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'), headers: {} };
+  if (opts.raw) { init.body = opts.raw; init.method = 'POST'; init.headers['content-type'] = 'application/octet-stream'; }
+  else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers['content-type'] = 'application/json'; }
+  const r = await fetch(path, init);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`);
+  return j;
+}
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+/** Wraps a click handler: disables the button while running, shows errors as toast. */
+async function act(btn, fn, done) {
+  if (btn) btn.disabled = true;
+  try { await fn(); if (done) toast(done); await refresh(); }
+  catch (e) { toast(e.message); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+const world = () => data.worlds.find(w => w.id === current);
+
+// ---------- polling + sidebar/header ----------
+async function refresh() {
+  try { data = await api('/api/status'); } catch { return; }
+  if (!world()) current = data.worlds[0]?.id;
+  renderSidebar();
+  renderHeader();
+}
+
+function renderSidebar() {
+  $('#eula-warning').hidden = data.eula !== false;
+  $('#world-list').innerHTML = data.worlds.map(w => `
+    <li><button data-id="${h(w.id)}" aria-current="${w.id === current}">
+      <span class="dot ${h(w.status)}" aria-hidden="true"></span>${h(w.name)}
+      <span class="sub">${STATUS[w.status]}</span>
+    </button></li>`).join('');
+  const p = data.playit;
+  $('#playit').innerHTML = p.connected
+    ? `<strong>playit.gg verbunden</strong><br>Neue Welten bekommen automatisch eine Adresse für Freunde.`
+    : p.claim?.status === 'waiting'
+      ? `<strong>Warte auf Bestätigung …</strong><br>Öffne <a href="${h(p.claim.url)}" target="_blank" rel="noopener">diesen Link</a>, melde dich an und bestätige.`
+      : `<strong>Freunde von außerhalb</strong><br>Verbinde playit.gg, damit Freunde ohne Router-Einstellungen mitspielen können.
+         ${p.claim?.error ? `<p class="error">${h(p.claim.error)}</p>` : ''}
+         <button class="btn small" style="margin-top:8px" onclick="connectPlayit(this)">playit.gg verbinden</button>`;
+}
+
+async function connectPlayit(btn) {
+  await act(btn, async () => {
+    const c = await api('/api/playit/claim', { body: {} });
+    window.open(c.url, '_blank', 'noopener');
+  });
+}
+
+function renderHeader() {
+  const w = world();
+  $('#empty').hidden = !!w;
+  $('#detail').hidden = !w;
+  if (!w) return;
+  $('#w-name').textContent = w.name;
+  $('#w-meta').innerHTML = `
+    <span class="pill"><span class="dot ${h(w.status)}" aria-hidden="true"></span>${STATUS[w.status]}</span>
+    <span>${w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`}</span>
+    <span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span>
+    <span>${h(w.memory)} RAM</span>`;
+  const busy = !['stopped', 'running', 'starting'].includes(w.status);
+  $('#w-actions').innerHTML = w.status === 'stopped'
+    ? `<button class="btn primary" onclick="act(this, () => api('/api/worlds/${w.id}/start', {body:{}}), 'Welt startet. Der erste Start dauert ein paar Minuten.')" ${busy ? 'disabled' : ''}>Starten</button>`
+    : `<button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/restart', {body:{}}), 'Neustart läuft')" ${busy ? 'disabled' : ''}>Neu starten</button>
+       <button class="btn" onclick="act(this, () => api('/api/worlds/${w.id}/stop', {body:{}}), 'Welt wird gestoppt und gesichert')" ${busy ? 'disabled' : ''}>Stoppen</button>`;
+  const lan = `${location.hostname === 'localhost' ? 'Deine-LAN-IP' : location.hostname}:${w.port}`;
+  $('#w-address').innerHTML = w.address
+    ? `<span class="label">Adresse für Freunde</span><span class="addr">${h(w.address)}</span>
+       <button class="btn small" data-v="${h(w.address)}" onclick="copy(this.dataset.v)">Kopieren</button>
+       <span class="hint">Im LAN: <code>${h(lan)}</code></span>`
+    : `<span class="label">Adresse für Freunde</span>
+       <span>${data.playit.connected
+         ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …' : `Noch kein Tunnel. <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/tunnel', {body:{}}), 'Tunnel angelegt')">Tunnel anlegen</button>`)
+         : 'Verbinde playit.gg (links unten) oder trage die Adresse unter Einstellungen ein.'}</span>
+       <span class="hint">Im LAN: <code>${h(lan)}</code></span>`;
+  $('#w-error').hidden = !w.error;
+  $('#w-error').textContent = w.error ? `Letzter Fehler: ${w.error}` : '';
+}
+
+function copy(text) { navigator.clipboard.writeText(text).then(() => toast('Kopiert')); }
+
+$('#world-list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  current = b.dataset.id;
+  localStorage.setItem('world', current);
+  renderSidebar(); renderHeader(); renderTab();
+});
+
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  tab = b.dataset.tab;
+  localStorage.setItem('tab', tab);
+  renderTab();
+});
+
+// ---------- tabs ----------
+function renderTab() {
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  socket?.close();
+  const w = world();
+  if (!w) return;
+  ({ console: tabConsole, players: tabPlayers, mods: tabMods, backups: tabBackups, settings: tabSettings })[tab](w);
+}
+
+function tabConsole(w) {
+  $('#tab-body').innerHTML = `
+    <pre class="console" id="log" aria-label="Server-Log" tabindex="0"></pre>
+    <form class="inline" id="cmd-form">
+      <input id="cmd" placeholder="Befehl, z.B. time set day" autocomplete="off" aria-label="Befehl">
+      <button class="btn primary">Senden</button>
+    </form>
+    <p class="hint">Befehle ohne / eingeben. Geht nur, wenn die Welt läuft.</p>`;
+  const log = $('#log');
+  socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/console/${w.id}`);
+  socket.onmessage = e => {
+    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+    log.textContent += e.data.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '');
+    if (log.textContent.length > 200_000) log.textContent = log.textContent.slice(-150_000);
+    if (stick) log.scrollTop = log.scrollHeight;
+  };
+  $('#cmd-form').onsubmit = async e => {
+    e.preventDefault();
+    const command = $('#cmd').value.trim();
+    if (!command) return;
+    try {
+      const { output } = await api(`/api/worlds/${w.id}/command`, { body: { command } });
+      log.textContent += `> ${command}\n${output ? output + '\n' : ''}`;
+      log.scrollTop = log.scrollHeight;
+      $('#cmd').value = '';
+    } catch (err) { toast(err.message); }
+  };
+}
+
+async function tabPlayers(w) {
+  const body = $('#tab-body');
+  body.innerHTML = '<p class="hint">Lade …</p>';
+  const p = await api(`/api/worlds/${w.id}/players`).catch(e => ({ error: e.message }));
+  if (current !== w.id || tab !== 'players') return;
+  if (p.error) { body.innerHTML = `<p class="error">${h(p.error)}</p>`; return; }
+  const running = w.status === 'running';
+  const list = (names, remove) => names.length
+    ? names.map(n => `<li><span class="grow">${h(n)}</span>${remove && running ? `<button class="btn small" onclick="player(this,'${remove}','${h(n)}')">Entfernen</button>` : ''}</li>`).join('')
+    : '<li class="none">Niemand</li>';
+  body.innerHTML = `
+    ${running ? '' : '<p class="notice warn">Starte die Welt, um Spieler hinzuzufügen oder zu ändern.</p>'}
+    <form class="inline" id="player-form">
+      <input id="player-name" placeholder="Minecraft-Name" pattern="\\w{3,16}" required aria-label="Minecraft-Name" ${running ? '' : 'disabled'}>
+      <select id="player-action" aria-label="Aktion" ${running ? '' : 'disabled'}>
+        <option value="whitelist add">Zur Whitelist</option><option value="op">Zum OP machen</option>
+        <option value="deop">OP entfernen</option><option value="kick">Kicken</option>
+        <option value="ban">Bannen</option><option value="pardon">Entbannen</option>
+      </select>
+      <button class="btn primary" ${running ? '' : 'disabled'}>Ausführen</button>
+    </form>
+    <div class="cols">
+      <div><h3>Online (${p.online.length})</h3><ul class="list">${list(p.online)}</ul></div>
+      <div><h3>Whitelist ${w.settings.whitelist ? '' : '(aus)'}</h3><ul class="list">${list(p.whitelist, 'whitelist remove')}</ul></div>
+    </div>
+    <h3>Operatoren</h3><ul class="list">${list(p.ops, 'deop')}</ul>`;
+  $('#player-form').onsubmit = e => {
+    e.preventDefault();
+    player(e.submitter, $('#player-action').value, $('#player-name').value.trim());
+  };
+}
+
+async function player(btn, action, name) {
+  await act(btn, () => api(`/api/worlds/${current}/players`, { body: { action, name } }), 'Erledigt');
+  setTimeout(renderTab, 500); // files on disk update a moment after the command
+}
+
+function tabMods(w) {
+  const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
+    ${client ? '<span class="tag">nur Client</span>' : ''}
+    <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`;
+  $('#tab-body').innerHTML = `
+    <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
+    <h3>Mods suchen (Modrinth)</h3>
+    <form class="inline" id="search-form">
+      <input id="q" placeholder="z.B. lithium, chunky, terralith" aria-label="Suche">
+      <select id="q-type" aria-label="Typ"><option value="mod">Mods</option><option value="modpack">Modpacks</option></select>
+      <button class="btn primary">Suchen</button>
+    </form>
+    <ul class="list" id="results" style="margin-top:10px" hidden></ul>
+
+    <h3>Server-Mods</h3>
+    <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>
+
+    <h3>Mods für Freunde (nur Client)</h3>
+    <p class="hint">Diese Mods installiert jeder bei sich selbst, z.B. Sodium oder eine Minimap. Schick deinen Freunden diese Liste.</p>
+    <ul class="list">${w.clientMods.map(m => modItem(m, true)).join('') || '<li class="none">Keine</li>'}</ul>
+
+    <h3>Eigene .jar-Dateien</h3>
+    <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
+      <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'}), 'Entfernt').then(renderTab)">Entfernen</button></li>`).join('') || '<li class="none">Keine</li>'}</ul>
+    <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>
+
+    <h3>Modpack</h3>
+    ${w.modpack
+      ? `<ul class="list"><li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}</span>
+          <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}}), 'Modpack entfernt').then(renderTab)">Entfernen</button></li></ul>`
+      : '<p class="hint">Kein Modpack. Such oben nach „Modpacks“ oder lade eine .mrpack-Datei hoch. Ein Modpack legt die Minecraft-Version selbst fest.</p>'}
+    <label class="btn small" style="display:inline-flex;margin-top:8px">.mrpack hochladen<input type="file" accept=".mrpack" hidden id="mrpack-input"></label>`;
+
+  $('#search-form').onsubmit = async e => {
+    e.preventDefault();
+    const type = $('#q-type').value;
+    const res = $('#results');
+    res.hidden = false;
+    res.innerHTML = '<li class="none">Suche …</li>';
+    try {
+      const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
+      const hits = await api(`/api/modrinth/search?${params}`);
+      res.innerHTML = hits.map((m, i) => `<li>
+        ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
+        <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
+        ${m.clientOnly ? '<span class="tag">nur Client</span>' : ''}
+        <button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button></li>`).join('')
+        || `<li class="none">Nichts gefunden für Fabric ${h(w.version)}.</li>`;
+      res.onclick = ev => {
+        const b = ev.target.closest('button[data-i]');
+        if (!b) return;
+        const m = hits[b.dataset.i];
+        const call = type === 'modpack'
+          ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
+          : api(`/api/worlds/${w.id}/mods`, { body: { slug: m.slug, title: m.title, clientOnly: m.clientOnly } });
+        act(b, () => call, m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(renderTab);
+      };
+    } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }
+  };
+  $('#jar-input').onchange = async e => {
+    for (const f of e.target.files) {
+      await act(null, () => api(`/api/worlds/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), `${f.name} hochgeladen`);
+    }
+    renderTab();
+  };
+  $('#mrpack-input').onchange = async e => {
+    const f = e.target.files[0];
+    if (f) await act(null, () => api(`/api/worlds/${w.id}/mrpack`, { raw: f }), 'Modpack hochgeladen');
+    renderTab();
+  };
+}
+
+async function tabBackups(w) {
+  const body = $('#tab-body');
+  const list = await api(`/api/worlds/${w.id}/backups`).catch(() => []);
+  if (current !== w.id || tab !== 'backups') return;
+  const size = b => b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`;
+  body.innerHTML = `
+    <p class="hint">Automatisch beim Stoppen und alle 6 Stunden, solange die Welt läuft. Die letzten 10 bleiben erhalten, im Ordner <code>backups/</code>.</p>
+    <button class="btn primary" onclick="act(this, () => api('/api/worlds/${w.id}/backups', {body:{}}), 'Backup läuft').then(() => setTimeout(renderTab, 3000))">Backup jetzt</button>
+    <ul class="list" style="margin-top:14px">${list.map(b => `<li>
+      <span class="grow">${new Date(b.time).toLocaleString('de-DE')}<div class="desc">${size(b.size)}</div></span>
+      <button class="btn small" onclick="restore(this,'${h(b.file)}')">Wiederherstellen</button>
+      <button class="btn small danger" onclick="delBackup(this,'${h(b.file)}')">Löschen</button></li>`).join('') || '<li class="none">Noch keine Backups</li>'}</ul>`;
+}
+
+function restore(btn, file) {
+  if (world().status !== 'stopped') return toast('Stoppe die Welt zuerst');
+  if (!confirm('Die Welt auf diesen Stand zurücksetzen? Der aktuelle Stand wird vorher als Backup gesichert.')) return;
+  act(btn, () => api(`/api/worlds/${current}/backups/${file}/restore`, { body: {} }), 'Wird wiederhergestellt').then(() => setTimeout(renderTab, 3000));
+}
+
+function delBackup(btn, file) {
+  if (!confirm('Dieses Backup endgültig löschen?')) return;
+  act(btn, () => api(`/api/worlds/${current}/backups/${file}`, { method: 'DELETE' }), 'Gelöscht').then(renderTab);
+}
+
+async function tabSettings(w) {
+  const versions = await loadVersions();
+  if (current !== w.id || tab !== 'settings') return;
+  const s = w.settings;
+  const opt = (obj, val) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === val ? 'selected' : ''}>${v}</option>`).join('');
+  $('#tab-body').innerHTML = `
+    <form class="form" id="settings-form">
+      <p class="hint">Änderungen wirken beim nächsten Start der Welt.</p>
+      <label>Name <input name="name" value="${h(w.name)}" maxlength="40" required></label>
+      <div class="row">
+        <label>Minecraft-Version <select name="version" ${w.modpack ? 'disabled' : ''}>${versions.map(v => `<option ${v === w.version ? 'selected' : ''}>${h(v)}</option>`).join('')}</select></label>
+        <label>RAM <select name="memory">${['2G', '3G', '4G', '6G', '8G', '10G', '12G'].map(m => `<option ${m === w.memory ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      </div>
+      <div class="row">
+        <label>Spielmodus <select name="mode">${opt(MODES, s.mode)}</select></label>
+        <label>Schwierigkeit <select name="difficulty">${opt({ peaceful: 'Friedlich', easy: 'Leicht', normal: 'Normal', hard: 'Schwer' }, s.difficulty)}</select></label>
+      </div>
+      <div class="row">
+        <label>Max. Spieler <input name="maxPlayers" type="number" min="1" max="100" value="${s.maxPlayers}"></label>
+        <label>Beschreibung (MOTD) <input name="motd" value="${h(s.motd)}" maxlength="60"></label>
+      </div>
+      <label>Seed <input name="seed" value="${h(s.seed)}" maxlength="40"><span class="hint">Wirkt nur, solange die Welt noch nie gestartet wurde.</span></label>
+      <label class="check"><input type="checkbox" name="whitelist" ${s.whitelist ? 'checked' : ''}> Whitelist (nur eingetragene Spieler)</label>
+      <label class="check"><input type="checkbox" name="pvp" ${s.pvp ? 'checked' : ''}> PvP</label>
+      <label class="check"><input type="checkbox" name="onlineMode" ${s.onlineMode ? 'checked' : ''}> Nur gekaufte Accounts (online-mode)</label>
+      <label>Adresse für Freunde <input name="address" value="${h(w.address)}" placeholder="z.B. abc-xyz.gl.joinmc.link">
+        <span class="hint">Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code>mc-${h(w.id)}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: ${w.port}.</span></label>
+      <div><button class="btn primary">Speichern</button></div>
+    </form>
+    <h3>Welt löschen</h3>
+    <p class="hint">Löscht die Welt und ihren playit-Tunnel. Die Backups im Ordner <code>backups/</code> bleiben erhalten.</p>
+    <button class="btn danger" id="delete-world">Welt löschen …</button>`;
+  $('#settings-form').onsubmit = e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const body = {
+      name: f.get('name'), memory: f.get('memory'), address: f.get('address'),
+      settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), maxPlayers: f.get('maxPlayers'), motd: f.get('motd'), seed: f.get('seed'),
+        whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode') },
+    };
+    if (f.get('version')) body.version = f.get('version');
+    act(e.submitter, () => api(`/api/worlds/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? 'Gespeichert' : 'Gespeichert. Neu starten, damit es wirkt.');
+  };
+  $('#delete-world').onclick = e => {
+    const name = prompt(`Zum Löschen den Namen der Welt eintippen: ${w.name}`);
+    if (name !== w.name) return name !== null && toast('Name stimmt nicht, nichts gelöscht');
+    act(e.target, () => api(`/api/worlds/${w.id}`, { method: 'DELETE' }), 'Welt gelöscht').then(renderTab);
+  };
+}
+
+// ---------- create ----------
+let versionCache;
+async function loadVersions() {
+  versionCache ??= await api('/api/versions').catch(() => []);
+  return versionCache;
+}
+
+async function openCreate() {
+  $('#create-error').textContent = '';
+  $('#create-form').reset();
+  const versions = await loadVersions();
+  $('#version-select').innerHTML = versions.map(v => `<option>${h(v)}</option>`).join('');
+  $('#create-dialog').showModal();
+}
+$('#new-world').onclick = openCreate;
+
+$('#create-form').onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const btn = e.submitter;
+  btn.disabled = true;
+  try {
+    const { world: w, tunnelError } = await api('/api/worlds', { body: {
+      name: f.get('name'), version: f.get('version'), memory: f.get('memory'),
+      settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed') },
+    } });
+    $('#create-dialog').close();
+    current = w.id;
+    localStorage.setItem('world', current);
+    toast(tunnelError ? `Welt angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}` : 'Welt angelegt. Jetzt starten!');
+    await refresh();
+    renderTab();
+  } catch (err) {
+    $('#create-error').textContent = err.message;
+  } finally { btn.disabled = false; }
+};
+
+refresh().then(renderTab);
+setInterval(refresh, 3000);
