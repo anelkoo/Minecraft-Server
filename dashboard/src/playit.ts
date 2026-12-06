@@ -85,6 +85,8 @@ export async function createTunnel(w: World) {
   });
   w.tunnelId = id;
   save();
+  // A running agent does not always register a tunnel created after it started; a restart makes it load it.
+  if ((await inspect(AGENT))?.State.Running) await docker.getContainer(AGENT).restart().catch(() => {});
 }
 
 let cache: { at: number; tunnels: any[] } = { at: 0, tunnels: [] };
