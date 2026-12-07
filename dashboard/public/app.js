@@ -156,7 +156,7 @@ function renderHeader() {
        <span>${data.playit.connected
          ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …' : `Noch kein Tunnel. <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/tunnel', {body:{}}), 'Tunnel angelegt')">Tunnel anlegen</button>`)
          : `<button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`}</span></div>`)
-    + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>`;
+    + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>` + friendsPack(w);
   $('#w-error').hidden = !w.error;
   $('#w-error').textContent = w.error ? `Letzter Fehler: ${w.error}` : '';
 }
@@ -308,7 +308,6 @@ function tabMods(w) {
   const friends = [...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))];
   const extras = (w.extras ?? []);
   $('#tab-body').innerHTML = `
-    ${friendsPack(w)}
     <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
     <h3>Mods suchen (Modrinth)</h3>
     <form class="inline" id="search-form">
@@ -413,19 +412,14 @@ function packDone(r) {
   toast(`Modpack ausgepackt. ${notes.join(' ')}`, notes.length > 0);
 }
 
-// Export box at the top of the Mods tab; always there, so the buttons are easy to find.
+// Export buttons in the join panel, visible on every tab of a world.
 function friendsPack(w) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack')
     return `<div class="pack-row"><span class="hint">Diese Welt läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</span></div>`;
-  const mods = w.modpack || w.mods.some(m => m.clientToo) || w.clientMods.length > 0;
-  const extras = (w.extras ?? []).some(e => e.type !== 'datapack');
-  const off = (on, why) => on ? '' : `disabled title="${why}"`;
   return `<div class="pack-row">
-    <button class="btn small" onclick="downloadPack(this, '${w.id}', true)" ${off(mods, 'Freunde brauchen keine Mods')}>Nur Mods exportieren</button>
-    <button class="btn small" onclick="downloadPack(this, '${w.id}')" ${off(mods || extras, 'Nichts für Freunde da')}>Alles exportieren (mit Shadern und Ressourcenpaketen)</button>
-    <span class="hint">${mods || extras
-      ? `Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}`
-      : 'Noch nichts zu exportieren: Deine Freunde joinen mit normalem Minecraft.'}</span></div>`;
+    <button class="btn small" onclick="downloadPack(this, '${w.id}', true)">Nur Mods exportieren</button>
+    <button class="btn small" onclick="downloadPack(this, '${w.id}')">Alles exportieren (mit Shadern und Ressourcenpaketen)</button>
+    <span class="hint">Für deine Freunde: in der Modrinth App oder im Prism Launcher öffnen.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span></div>`;
 }
 
 async function downloadPack(btn, id, modsOnly) {

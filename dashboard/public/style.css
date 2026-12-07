@@ -180,7 +180,7 @@ legend { font-weight: 600; padding: 0 6px; margin-left: -6px; }
 .list .none { color: var(--muted); }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--raised); color: var(--text-2); border: 1px solid var(--line); white-space: nowrap; }
 .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.pack-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.pack-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
 .pack-row .hint { margin: 0; }
 
 /* collapsible sections in the Mods tab */
