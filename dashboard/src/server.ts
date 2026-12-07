@@ -180,14 +180,30 @@ app.get('/api/modrinth/search', async (req, res) => {
   const facets = [[`project_type:${type}`]];
   if (type === 'mod' || type === 'modpack') facets.push(['categories:fabric']);
   if (type === 'shader') facets.push(['categories:iris']); // friends load shaders with Iris
-  if (req.query.version) facets.push([`versions:${str(req.query.version, 20)}`]);
-  const url = `https://api.modrinth.com/v2/search?limit=15&offset=${Math.max(0, Number(req.query.offset) || 0)}&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
-  const j: any = await modrinth(url);
-  res.json(j.hits.map((h: any) => ({
+  const version = str(req.query.version, 20);
+  if (version) facets.push([`versions:${version}`]);
+  // Search facets match loader and version separately (Forge for 1.21 + Fabric for 1.20 counts as a hit),
+  // so each hit is checked for a file with exactly this loader and version.
+  const loader = { mod: 'fabric', modpack: 'fabric', shader: 'iris', resourcepack: 'minecraft', datapack: 'datapack' }[type as string];
+  const fits = async (h: any) => !version || (await modrinth(`${API}/project/${h.project_id}/version?loaders=${encodeURIComponent(JSON.stringify([loader]))}&game_versions=${encodeURIComponent(JSON.stringify([version]))}`)
+    .catch(() => [])).length > 0;
+  // Up to 3 Modrinth pages, so filtered-out hits don't leave the page empty.
+  let offset = Math.max(0, Number(req.query.offset) || 0), next: number | null = null;
+  const hits: any[] = [];
+  for (let i = 0; i < 3 && hits.length < 15; i++) {
+    const url = `${API}/search?limit=15&offset=${offset}&query=${encodeURIComponent(str(req.query.q))}&facets=${encodeURIComponent(JSON.stringify(facets))}`;
+    const page: any[] = (await modrinth(url)).hits;
+    const ok = await Promise.all(page.map(fits));
+    hits.push(...page.filter((_, k) => ok[k]));
+    offset += page.length;
+    next = page.length === 15 ? offset : null;
+    if (next === null) break;
+  }
+  res.json({ next, hits: hits.map((h: any) => ({
     slug: h.slug, title: h.title, description: h.description, icon: h.icon_url, downloads: h.downloads,
     clientOnly: h.server_side === 'unsupported',
     clientToo: h.client_side === 'required', // friends need it installed as well
-  })));
+  })) });
 });
 
 app.post('/api/worlds/:id/mods', async (req, res) => {
@@ -271,16 +287,16 @@ app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
   res.json(await importPack(getWorld(req.params.id), req.body));
 });
 
-// Modrinth modpack: the newest .mrpack for the world's version (or the newest at all), unpacked the same way.
+// Modrinth modpack: the newest .mrpack for the world's version (newest at all only if the world has none), unpacked the same way.
 app.post('/api/worlds/:id/modpacks', async (req, res) => {
   const w = getWorld(req.params.id);
   const slug = str(req.body.slug, 80);
   if (!/^[\w.-]+$/.test(slug)) throw bad('Ungültiges Modpack');
   if (w.packs?.some(p => p.slug === slug)) throw bad('Dieses Modpack ist schon drin');
   const all: any[] = await modrinth(`${API}/project/${slug}/version?loaders=${encodeURIComponent('["fabric"]')}`);
-  const v = all.find(x => x.game_versions.includes(w.version)) ?? all[0];
+  const v = w.version ? all.find(x => x.game_versions.includes(w.version)) : all[0];
   const f = v?.files.find((x: any) => x.primary) ?? v?.files[0];
-  if (!f) throw bad('Keine Fabric-Version von diesem Modpack gefunden');
+  if (!f) throw bad(`Keine Fabric-Version von diesem Modpack${w.version ? ` für Minecraft ${w.version}` : ''} gefunden`);
   const r = await fetch(f.url, { headers: UA });
   if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
   res.json(await importPack(w, Buffer.from(await r.arrayBuffer()), slug));

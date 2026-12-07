@@ -371,14 +371,15 @@ function tabMods(w) {
         ${type !== 'mod' ? '' : m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
         ${added(m) ? '<button class="btn small" disabled>Hinzugefügt</button>' : `<button class="btn small" data-i="${i}">Hinzufügen</button>`}</li>`;
       const hits = [];
-      // Modrinth pages of 15; a full page means there may be more.
+      let next = 0; // Modrinth offset of the next page; null = no more
       const load = async () => {
-        const page = await api(`/api/modrinth/search?${params}&offset=${hits.length}`);
+        const { hits: page, next: n } = await api(`/api/modrinth/search?${params}&offset=${next}`);
+        next = n;
         if (!hits.length) res.innerHTML = ''; // drop "Suche …"
         res.querySelector('.more-row')?.remove();
         res.insertAdjacentHTML('beforeend', page.map((m, i) => item(m, hits.length + i)).join(''));
         hits.push(...page);
-        if (page.length === 15) res.insertAdjacentHTML('beforeend', '<li class="more-row"><button class="btn small more">Mehr laden</button></li>');
+        if (next !== null) res.insertAdjacentHTML('beforeend', '<li class="more-row"><button class="btn small more">Mehr laden</button></li>');
         if (!hits.length) res.innerHTML = `<li class="none">Nichts gefunden für ${type === 'mod' ? 'Fabric' : 'Minecraft'} ${h(w.version)}.</li>`;
       };
       await load();
