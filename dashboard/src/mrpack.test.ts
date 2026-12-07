@@ -68,14 +68,15 @@ test('pack files land in the right lists', async () => {
   const index = { files: [
     f('mods/bop.jar', 'h1'), f('mods/sodium.jar', 'h2', { client: 'required', server: 'unsupported' }),
     f('mods/lithium.jar', 'h3', { client: 'optional', server: 'required' }), f('shaderpacks/bsl.zip', 'h4'),
-    f('resourcepacks/fresh.zip', 'h5'), f('mods/private.jar', 'none'), f('resourcepacks/own.zip', 'none'),
+    f('resourcepacks/fresh.zip', 'h5'), f('mods/iris.jar', 'h6'), f('mods/private.jar', 'none'), f('resourcepacks/own.zip', 'none'),
   ] };
   const api = async (url: string) => url.includes('version_files')
-    ? Object.fromEntries(['h1', 'h2', 'h3', 'h4', 'h5'].map((h, i) => [h, { project_id: `P${i}` }]))
-    : ['bop', 'sodium', 'lithium', 'bsl', 'fresh'].map((s, i) => ({ id: `P${i}`, slug: s, title: s.toUpperCase() }));
+    ? Object.fromEntries(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((h, i) => [h, { project_id: `P${i}` }]))
+    : ['bop', 'sodium', 'lithium', 'bsl', 'fresh', 'iris'].map((s, i) => ({ id: `P${i}`, slug: s, title: s.toUpperCase(),
+      client_side: 'required', server_side: s === 'iris' ? 'unsupported' : 'required' }));
   const r = await sortPack(index, api);
   assert.deepStrictEqual(r.mods.map(m => [m.slug, m.clientToo]), [['bop', true], ['lithium', false]]);
-  assert.deepStrictEqual(r.clientMods.map(m => m.slug), ['sodium']);
+  assert.deepStrictEqual(r.clientMods.map(m => m.slug), ['sodium', 'iris']); // iris: no env in the pack, Modrinth says client-only
   assert.deepStrictEqual(r.extras.map(e => [e.slug, e.type]), [['bsl', 'shader'], ['fresh', 'resourcepack']]);
   assert.deepStrictEqual(r.jars, [{ name: 'private.jar', url: 'https://x/mods/private.jar' }]);
   assert.deepStrictEqual(r.skipped, ['resourcepacks/own.zip']);

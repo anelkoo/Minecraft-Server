@@ -335,8 +335,9 @@ function tabMods(w) {
       <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>`)}
 
     ${section('modpack', 'Modpacks', (w.packs ?? []).length + (w.modpack ? 1 : 0), `
-      <p class="hint">Eine hochgeladene .mrpack-Datei wird ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben.</p>
-      <ul class="list">${(w.packs ?? []).map(p => `<li><span class="grow">${h(p.name)}<div class="desc">Minecraft ${h(p.mc)} · ${p.count} Einträge · hochgeladen am ${new Date(p.date).toLocaleDateString('de-DE')}</div></span></li>`).join('')}
+      <p class="hint">Modpacks von Modrinth (oben suchen) und hochgeladene .mrpack-Dateien werden ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben. Entfernen nimmt genau das wieder raus, was das Modpack hinzugefügt hat.</p>
+      <ul class="list">${(w.packs ?? []).map(p => `<li><span class="grow">${h(p.name)}<div class="desc">Minecraft ${h(p.mc)} · ${p.count} hinzugefügt · ${p.slug ? 'von Modrinth' : 'hochgeladen'} am ${new Date(p.date).toLocaleDateString('de-DE')}</div></span>
+          ${removeBtn(`api('/api/worlds/${w.id}/packs/${p.date}', {method:'DELETE'})`)}</li>`).join('')}
         ${w.modpack ? `<li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}<div class="desc">Ganzes Modpack, legt die Minecraft-Version fest</div></span>
             ${removeBtn(`api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}})`)}</li>` : ''}
         ${(w.packs ?? []).length || w.modpack ? '' : '<li class="none">Noch keine</li>'}</ul>
@@ -353,14 +354,13 @@ function tabMods(w) {
     res.hidden = false;
     res.innerHTML = '<li class="none">Suche …</li>';
     try {
-      const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack || type === 'modpack' ? '' : w.version });
-      const added = m => type === 'modpack' ? world().modpack === m.slug : hasSlug(world(), m.slug);
+      const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack ? '' : w.version });
+      const added = m => type === 'modpack' ? (world().packs ?? []).some(p => p.slug === m.slug) : hasSlug(world(), m.slug);
       const item = (m, i) => `<li>
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
         ${type !== 'mod' ? '' : m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
-        ${added(m) ? `<button class="btn small" disabled>${type === 'modpack' ? 'Aktiv' : 'Hinzugefügt'}</button>`
-          : `<button class="btn small" data-i="${i}">${type === 'modpack' ? 'Als Modpack nutzen' : 'Hinzufügen'}</button>`}</li>`;
+        ${added(m) ? '<button class="btn small" disabled>Hinzugefügt</button>' : `<button class="btn small" data-i="${i}">Hinzufügen</button>`}</li>`;
       const hits = [];
       // Modrinth pages of 15; a full page means there may be more.
       const load = async () => {
@@ -380,15 +380,14 @@ function tabMods(w) {
         if (!b) return;
         const m = hits[b.dataset.i];
         const call = type === 'modpack'
-          ? api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: m.slug } })
-          : api(`/api/worlds/${w.id}/mods`, { body: { ...m, type } });
-        act(b, () => call, type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
-          if (type === 'modpack') return renderTab();
+          ? () => { toast(`${m.title} wird geladen und ausgepackt …`); return api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } }).then(packDone); }
+          : () => api(`/api/worlds/${w.id}/mods`, { body: { ...m, type } });
+        act(b, call, type === 'modpack' ? null : type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
           // Keep the search open so several mods can be added in a row.
           const q = $('#q').value;
           renderTab();
           $('#results').replaceWith(res); $('#q').value = q; $('#q-type').value = type;
-          if (world() && hasSlug(world(), m.slug)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
+          if (world() && added(m)) { b.textContent = 'Hinzugefügt'; b.disabled = true; }
         });
       };
     } catch (err) { res.innerHTML = `<li class="error">${h(err.message)}</li>`; }
@@ -401,15 +400,17 @@ function tabMods(w) {
   };
   $('#mrpack-input').onchange = async e => {
     const f = e.target.files[0];
-    if (f) await act(null, async () => {
-      toast(`${f.name} wird ausgepackt …`);
-      const r = await api(`/api/worlds/${w.id}/mrpack`, { raw: f });
-      const notes = [r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
-        r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : ''].filter(Boolean);
-      toast(`Modpack ausgepackt. ${notes.join(' ')}`, notes.length > 0);
-    });
+    if (f) await act(null, () => { toast(`${f.name} wird ausgepackt …`); return api(`/api/worlds/${w.id}/mrpack`, { raw: f }).then(packDone); });
     renderTab();
   };
+}
+
+/** Toast after a modpack was unpacked, with what didn't fit. */
+function packDone(r) {
+  const w = r.world;
+  const notes = [r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
+    r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : ''].filter(Boolean);
+  toast(`Modpack ausgepackt. ${notes.join(' ')}`, notes.length > 0);
 }
 
 function friendsPack(w) {

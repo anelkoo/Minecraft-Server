@@ -96,19 +96,20 @@ export async function sortPack(index: any, api: PostJson) {
   const byHash = await api(`${API}/version_files`, { hashes: files.map(f => f.hashes.sha1), algorithm: 'sha1' });
   const ids = [...new Set(Object.values(byHash).map((v: any) => v.project_id))];
   const projects: any[] = ids.length ? await api(`${API}/projects?ids=${encodeURIComponent(JSON.stringify(ids))}`) : [];
-  const project = new Map(projects.map(p => [p.id, { slug: p.slug, title: p.title }]));
+  const project = new Map(projects.map(p => [p.id, p]));
   const out = { mods: [] as (Item & { clientToo: boolean })[], clientMods: [] as Item[], extras: [] as (Item & { type: string })[],
     jars: [] as { name: string; url: string }[], skipped: [] as string[] };
   for (const f of files) {
-    const p = project.get(byHash[f.hashes.sha1]?.project_id);
+    const proj = project.get(byHash[f.hashes.sha1]?.project_id);
+    const p = proj && { slug: proj.slug, title: proj.title };
     const dir = f.path.split('/')[0];
-    const client = f.env?.client ?? 'required', server = f.env?.server ?? 'required';
     const type = { shaderpacks: 'shader', resourcepacks: 'resourcepack', datapacks: 'datapack' }[dir as string];
     if (dir === 'mods' && !p && f.downloads?.[0]) out.jars.push({ name: f.path.split('/').pop(), url: f.downloads[0] });
     else if (!p) out.skipped.push(f.path);
     else if (type) out.extras.push({ ...p, type });
-    else if (server === 'unsupported') out.clientMods.push(p);
-    else out.mods.push({ ...p, clientToo: client === 'required' });
+    // Packs often leave env out; the project's own sides on Modrinth decide then, like in the search.
+    else if (f.env?.server === 'unsupported' || proj.server_side === 'unsupported') out.clientMods.push(p);
+    else out.mods.push({ ...p, clientToo: (f.env?.client ?? proj.client_side) === 'required' });
   }
   return out;
 }

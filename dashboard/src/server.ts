@@ -15,6 +15,7 @@ app.use(express.json());
 app.use(express.static(path.join(import.meta.dirname, '../public')));
 
 const UA = { 'user-agent': 'mcserver-dashboard/1.0' };
+const API = 'https://api.modrinth.com/v2';
 const busy = new Map<string, string>(); // world id -> 'starting' | 'stopping' | 'backup'
 const errors = new Map<string, string>(); // world id -> last background error, shown in the UI
 const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
@@ -231,24 +232,29 @@ app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
   res.json(await view(w));
 });
 
-// An uploaded .mrpack is unpacked: each mod, shader and resource pack goes into its own list.
-app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
-  const w = getWorld(req.params.id);
+// A .mrpack is unpacked: each mod, shader and resource pack goes into its own list.
+// The pack remembers what it added, so removing it takes exactly that out again.
+async function importPack(w: World, file: Buffer, slug?: string) {
   let zip, index;
-  try { zip = unzip(req.body); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
+  try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);
-  const merge = (list: { slug: string }[], items: { slug: string }[]) => { for (const i of items) if (!list.some(x => x.slug === i.slug)) list.push(i); };
+  const added = { slugs: [] as string[], jars: [] as string[] };
+  const all = [...w.mods, ...w.clientMods, ...(w.extras ??= [])];
+  // Only what the world doesn't have in any list yet counts as added by this pack.
+  const merge = (list: { slug: string }[], items: { slug: string }[]) => {
+    for (const i of items) if (!all.some(x => x.slug === i.slug)) { list.push(i); all.push(i); added.slugs.push(i.slug); }
+  };
   merge(w.mods, p.mods);
   merge(w.clientMods, p.clientMods);
-  merge(w.extras ??= [], p.extras);
+  merge(w.extras, p.extras);
   // Mods that aren't on Modrinth: downloaded or bundled jars go to the uploads.
-  let jars = 0;
   fs.mkdirSync(`${worldDir(w.id)}/uploads`, { recursive: true });
   const saveJar = (name: string, data: Buffer) => {
     if (!/^[\w.+-]+\.jar$/.test(name)) return p.skipped.push(name);
+    if (w.jars.includes(name)) return;
     fs.writeFileSync(`${worldDir(w.id)}/uploads/${name}`, data);
-    if (!w.jars.includes(name)) w.jars.push(name);
-    jars++;
+    w.jars.push(name);
+    added.jars.push(name);
   };
   for (const j of p.jars) {
     const r = j.url.startsWith('https://') ? await fetch(j.url, { headers: UA }).catch(() => null) : null;
@@ -256,9 +262,43 @@ app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
   }
   for (const [name, read] of zip) if (/^(server-)?overrides\/mods\/[^/]+\.jar$/.test(name)) saveJar(path.basename(name), read());
   const mc = str(index.dependencies?.minecraft, 20);
-  (w.packs ??= []).push({ name: str(index.name, 80) || 'Modpack', mc, count: p.mods.length + p.clientMods.length + p.extras.length + jars, date: Date.now() });
+  (w.packs ??= []).push({ name: str(index.name, 80) || 'Modpack', mc, slug, count: added.slugs.length + added.jars.length, date: Date.now(), ...added });
   save();
-  res.json({ world: await view(w), skipped: p.skipped, mc });
+  return { world: await view(w), skipped: p.skipped, mc };
+}
+
+app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
+  res.json(await importPack(getWorld(req.params.id), req.body));
+});
+
+// Modrinth modpack: the newest .mrpack for the world's version (or the newest at all), unpacked the same way.
+app.post('/api/worlds/:id/modpacks', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const slug = str(req.body.slug, 80);
+  if (!/^[\w.-]+$/.test(slug)) throw bad('Ungültiges Modpack');
+  if (w.packs?.some(p => p.slug === slug)) throw bad('Dieses Modpack ist schon drin');
+  const all: any[] = await modrinth(`${API}/project/${slug}/version?loaders=${encodeURIComponent('["fabric"]')}`);
+  const v = all.find(x => x.game_versions.includes(w.version)) ?? all[0];
+  const f = v?.files.find((x: any) => x.primary) ?? v?.files[0];
+  if (!f) throw bad('Keine Fabric-Version von diesem Modpack gefunden');
+  const r = await fetch(f.url, { headers: UA });
+  if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
+  res.json(await importPack(w, Buffer.from(await r.arrayBuffer()), slug));
+});
+
+app.delete('/api/worlds/:id/packs/:date', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const p = w.packs?.find(x => x.date === Number(req.params.date));
+  if (!p) throw bad('Modpack nicht gefunden');
+  const gone = (x: { slug: string }) => !p.slugs?.includes(x.slug);
+  w.mods = w.mods.filter(gone);
+  w.clientMods = w.clientMods.filter(gone);
+  w.extras = w.extras?.filter(gone);
+  for (const j of p.jars ?? []) fs.rmSync(`${worldDir(w.id)}/uploads/${j}`, { force: true });
+  w.jars = w.jars.filter(j => !p.jars?.includes(j));
+  w.packs = w.packs!.filter(x => x !== p);
+  save();
+  res.json(await view(w));
 });
 
 // Modpack for friends: the uploaded pack itself, or one built from the mods they need.
