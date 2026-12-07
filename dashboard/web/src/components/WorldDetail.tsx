@@ -1,0 +1,106 @@
+import { useState } from 'react'
+import { ChevronLeft, Copy } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { BlurFade } from '@/components/ui/blur-fade'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ActButton, Stat, StatusBadge } from '@/components/bits'
+import { PowerButtons } from '@/components/Overview'
+import { connectPlayit } from '@/components/Playit'
+import { ConsoleTab } from '@/components/tabs/ConsoleTab'
+import { PlayersTab } from '@/components/tabs/PlayersTab'
+import { ModsTab } from '@/components/tabs/ModsTab'
+import { BackupsTab } from '@/components/tabs/BackupsTab'
+import { SettingsTab } from '@/components/tabs/SettingsTab'
+import { MODES, act, api, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
+
+const TABS = { console: 'Konsole', players: 'Spieler', mods: 'Mods', backups: 'Backups', settings: 'Einstellungen' }
+
+export function WorldDetail({ s, w }: { s: Status; w: World }) {
+  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS ? localStorage.getItem('tab')! : 'console')
+  const select = (t: string) => { setTab(t); localStorage.setItem('tab', t) }
+  return (
+    <BlurFade>
+      <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />Übersicht</a>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-[26px]">{w.name}</h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted-foreground">
+            <StatusBadge status={w.status} /><span>{MODES[w.settings.mode] ?? w.settings.mode}</span><span>Port {w.port}</span>
+          </p>
+        </div>
+        <div className="flex gap-2"><PowerButtons w={w} /></div>
+      </header>
+      {w.error && <p role="alert" className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">Letzter Fehler: {w.error}</p>}
+
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Spieler online" value={w.online ?? '–'} sub={`von max. ${w.settings.maxPlayers}`} />
+        <Stat label="Arbeitsspeicher" value={w.memory} />
+        <Stat label="Version" value={versionText(w)} sub={`${w.mods.length} Mods`} />
+        <Stat label="Backups" value={w.backups} sub="letzte 10 bleiben" />
+      </div>
+
+      <Addresses s={s} w={w} />
+
+      <Tabs value={tab} onValueChange={select}>
+        <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
+          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k}>{v}</TabsTrigger>)}
+        </TabsList>
+        {/* Only the open tab is mounted, so the console socket closes when you leave it. */}
+        <TabsContent value={tab} className="pt-4">
+          {tab === 'console' ? <ConsoleTab w={w} />
+            : tab === 'players' ? <PlayersTab w={w} />
+            : tab === 'mods' ? <ModsTab w={w} />
+            : tab === 'backups' ? <BackupsTab w={w} />
+            : <SettingsTab w={w} />}
+        </TabsContent>
+      </Tabs>
+    </BlurFade>
+  )
+}
+
+function Addresses({ s, w }: { s: Status; w: World }) {
+  const row = (label: string, value: React.ReactNode, copyText?: string) => (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[220px_minmax(0,1fr)_auto]">
+      <span className="col-span-2 text-[13px] text-muted-foreground md:col-span-1">{label}</span>
+      {copyText ? <span className="min-w-0 font-mono text-[17px] font-medium break-all">{value}</span> : <span className="col-span-2 text-sm">{value}</span>}
+      {copyText && <Button variant="outline" size="sm" onClick={() => copy(copyText)}><Copy />Kopieren</Button>}
+    </div>
+  )
+  const inet = 'Freunde von außerhalb (Internet)'
+  return (
+    <section className="mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card/80 px-5 py-4.5 backdrop-blur">
+      {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
+      {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
+        ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'
+          : <>Noch kein Tunnel. <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/worlds/${w.id}/tunnel`, { body: {} }), 'Tunnel angelegt')}>Tunnel anlegen</ActButton></>)
+        : <ActButton size="sm" variant="outline" run={connectPlayit}>Für Freunde freigeben …</ActButton>)}
+      <p className="text-[13px] text-muted-foreground">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>
+      <FriendsPack w={w} />
+    </section>
+  )
+}
+
+// Export buttons for friends, visible on every tab of a world.
+function FriendsPack({ w }: { w: World }) {
+  if (w.modpack && w.modpack !== '/data/modpack.mrpack') return (
+    <p className="border-t pt-3.5 text-[13px] text-muted-foreground">
+      Diese Welt läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe:{' '}
+      <a className="text-primary hover:underline" href={`https://modrinth.com/modpack/${w.modpack}`} target="_blank" rel="noopener">{w.modpack} auf Modrinth</a>.
+    </p>
+  )
+  const download = (modsOnly: boolean) => act(async () => {
+    const r = await fetch(`/api/worlds/${w.id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`)
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`)
+    const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'welt.mrpack'
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }, 'Modpack heruntergeladen')
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t pt-3.5">
+      <ActButton size="sm" variant="outline" run={() => download(true)}>Nur Mods exportieren</ActButton>
+      <ActButton size="sm" variant="outline" className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal" run={() => download(false)}>Alles exportieren (mit Shadern und Ressourcenpaketen)</ActButton>
+      <span className="text-[13px] text-muted-foreground">Für deine Freunde: in der Modrinth App oder im Prism Launcher öffnen.{w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span>
+    </div>
+  )
+}

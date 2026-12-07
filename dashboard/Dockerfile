@@ -1,3 +1,11 @@
+# New dashboard (React + Vite) is built in its own stage, only the result goes into the image.
+FROM node:24-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM node:24-alpine
 RUN apk add --no-cache tar
 WORKDIR /app
@@ -5,5 +13,6 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY src ./src
 COPY public ./public
+COPY --from=web /web/dist ./web/dist
 EXPOSE 8080
 CMD ["node", "src/server.ts"]

@@ -1,0 +1,30 @@
+// playit.gg status in the sidebar: lets friends outside the LAN join.
+import { ActButton } from '@/components/bits'
+import { act, api, type Status } from '@/lib/api'
+
+export const connectPlayit = () => act(async () => {
+  const c = await api<{ url: string }>('/api/playit/claim', { body: {} })
+  window.open(c.url, '_blank', 'noopener')
+})
+
+export function Playit({ s }: { s: Status }) {
+  const p = s.playit
+  const badge = (cls: string, dot: string, text: string) => (
+    <span className={`inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium ${cls}`}>
+      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />{text}
+    </span>
+  )
+  return (
+    <section aria-live="polite" className="order-3 flex w-full flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 text-[13px] text-muted-foreground md:order-none md:flex-col md:items-start md:p-3">
+      {p.connected ? <>{badge('bg-primary/15 text-primary', 'bg-primary', 'Internet-Zugang aktiv')}<p>über playit.gg</p></>
+        : p.claim?.status === 'waiting' ? <>
+          {badge('bg-amber/15 text-amber', 'bg-amber', 'Warte auf Bestätigung')}
+          <p>Öffne <a className="text-primary underline-offset-4 hover:underline" href={p.claim.url} target="_blank" rel="noopener">den Bestätigungslink</a>, melde dich an und bestätige.</p>
+        </> : <>
+          {badge('bg-secondary text-muted-foreground', 'bg-muted-foreground', 'Nur im LAN')}
+          {p.claim?.error && <p className="text-destructive">{p.claim.error}</p>}
+          <ActButton variant="outline" size="sm" run={connectPlayit}>Für Freunde freigeben …</ActButton>
+        </>}
+    </section>
+  )
+}

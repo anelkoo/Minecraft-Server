@@ -1,0 +1,74 @@
+// Talks to the dashboard server: same endpoints as the old dashboard in /alt.
+import { useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+
+export type Mod = { slug: string; title: string; clientToo?: boolean; type?: string }
+export type Pack = { name: string; mc: string; count: number; date: number; slug?: string }
+export type World = {
+  id: string; name: string; version: string; memory: string; port: number
+  status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
+  online?: number; backups: number; error?: string; address?: string; tunnelId?: string; modpack?: string
+  settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean }
+  mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]
+}
+export type Status = {
+  eula: boolean; hostIp: string; worlds: World[]
+  playit: { connected?: boolean; claim?: { status: string; url: string; error?: string } }
+}
+
+export const STATUS: Record<World['status'], string> = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' }
+export const MODES: Record<string, string> = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' }
+export const DIFFICULTIES: Record<string, string> = { peaceful: 'Friedlich', easy: 'Leicht', normal: 'Normal', hard: 'Schwer' }
+
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; raw?: Blob } = {}): Promise<T> {
+  const init: RequestInit = { method: opts.method || (opts.body !== undefined || opts.raw ? 'POST' : 'GET'), headers: {} }
+  if (opts.raw) { init.body = opts.raw; init.headers = { 'content-type': 'application/octet-stream' } }
+  else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers = { 'content-type': 'application/json' } }
+  const r = await fetch(path, init)
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`)
+  return j
+}
+
+// ---- status store: polled every 3 s, shared by every component ----
+let data: Status | null = null
+const subs = new Set<() => void>()
+export async function refresh() {
+  try { data = await api<Status>('/api/status') } catch { return }
+  subs.forEach(f => f())
+}
+export const useStatus = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => data)
+refresh()
+setInterval(refresh, 3000)
+
+/** Runs an action, shows a toast for success or error, then refreshes the status. */
+export async function act(fn: () => Promise<unknown>, done?: string) {
+  try {
+    await fn()
+    if (done) toast.success(done)
+    await refresh()
+    return true
+  } catch (e) {
+    toast.error((e as Error).message)
+    return false
+  }
+}
+
+let versions: Promise<string[]> | undefined
+export const loadVersions = () => (versions ??= api<string[]>('/api/versions').catch(() => []))
+
+export const lanAddr = (s: Status, w: World) => `${s.hostIp || 'IP-deines-PCs'}:${w.port}`
+export const versionText = (w: World) => (w.modpack ? 'Modpack' : `Fabric ${w.version}`)
+export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'))
+export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), 'de', { sensitivity: 'base' }))
+
+/** Toast after a modpack was unpacked, with what didn't fit. */
+export function packDone(r: { world: World; mc: string; skipped: string[] }) {
+  const w = r.world
+  const notes = [
+    r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
+    r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : '',
+  ].filter(Boolean)
+  if (notes.length) toast.warning(`Modpack ausgepackt. ${notes.join(' ')}`, { duration: 10000 })
+  else toast.success('Modpack ausgepackt.')
+}

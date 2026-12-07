@@ -12,7 +12,9 @@ import { buildIndex, zipOne, unzip, sortPack } from './mrpack.ts';
 
 const app = express();
 app.use(express.json());
-app.use(express.static(path.join(import.meta.dirname, '../public')));
+// New dashboard (built from web/) on /, the old one stays on /alt as a backup.
+app.use(express.static(path.join(import.meta.dirname, '../web/dist')));
+app.use('/alt', express.static(path.join(import.meta.dirname, '../public')));
 
 const UA = { 'user-agent': 'mcserver-dashboard/1.0' };
 const API = 'https://api.modrinth.com/v2';

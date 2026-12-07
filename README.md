@@ -94,7 +94,7 @@ Die Weltdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `ba
 
 Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei.
 
-Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt), die Oberfläche in `dashboard/public` (reines HTML und JS). Die Tests startest du mit `cd dashboard && npm test`.
+Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Das alte Dashboard aus `dashboard/public` (reines HTML und JS) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 
 Um alles zu löschen, auch alle Welten, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
 

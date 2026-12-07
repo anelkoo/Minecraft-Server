@@ -1,0 +1,85 @@
+// Small shared pieces: status badge, stat tile, action button, confirm dialog.
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { MagicCard } from '@/components/ui/magic-card'
+import { NumberTicker } from '@/components/ui/number-ticker'
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { STATUS, type World } from '@/lib/api'
+import { cn } from '@/lib/utils'
+
+export const GrassBlock = ({ className }: { className?: string }) => (
+  <span aria-hidden className={cn('block size-6 shrink-0 rounded-md bg-[linear-gradient(var(--color-grass)_0_38%,var(--color-dirt)_38%)] shadow-[inset_0_-2px_0_rgb(0_0_0/.25)]', className)} />
+)
+
+const tone = (s: World['status']) => (s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy')
+
+/** Coloured dot; pulses while the world runs. */
+export function StatusDot({ status, className }: { status: World['status']; className?: string }) {
+  const t = tone(status)
+  return (
+    <span aria-hidden className={cn('relative flex size-2 shrink-0', className)}>
+      {t === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />}
+      <span className={cn('relative inline-flex size-2 rounded-full', t === 'ok' ? 'bg-primary' : t === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
+    </span>
+  )
+}
+
+export function StatusBadge({ status }: { status: World['status'] }) {
+  const t = tone(status)
+  return (
+    <span className={cn('inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium whitespace-nowrap',
+      t === 'ok' ? 'bg-primary/15 text-primary' : t === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
+      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{STATUS[status]}
+    </span>
+  )
+}
+
+/** Stat tile with a spotlight; numbers count to their new value. */
+export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
+  return (
+    <MagicCard className="rounded-xl" gradientColor="oklch(0.723 0.192 149.6 / .08)" gradientFrom="oklch(0.723 0.192 149.6)" gradientTo="oklch(0.6 0.15 160)">
+      <div className="grid gap-1 px-4.5 py-4">
+        <span className="text-[13px] text-muted-foreground">{label}</span>
+        <span className="text-2xl font-semibold tracking-tight tabular-nums">
+          {typeof value === 'number' ? <NumberTicker value={value} className="text-foreground" /> : value}
+        </span>
+        {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+      </div>
+    </MagicCard>
+  )
+}
+
+/** Button that disables itself while its async action runs. */
+export function ActButton({ run, ...props }: Omit<ComponentProps<typeof Button>, 'onClick'> & { run: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false)
+  return <Button {...props} disabled={busy || props.disabled} onClick={async () => { setBusy(true); try { await run() } finally { setBusy(false) } }} />
+}
+
+// ---- confirm(): a promise-based dialog, rendered once by <ConfirmHost /> ----
+type Ask = { title: string; text: string; ok: string; danger?: boolean }
+let show: ((a: Ask & { resolve: (v: boolean) => void }) => void) | undefined
+export const confirm = (a: Ask) => new Promise<boolean>(resolve => show?.({ ...a, resolve }))
+
+export function ConfirmHost() {
+  const [ask, setAsk] = useState<(Ask & { resolve: (v: boolean) => void }) | null>(null)
+  show = setAsk
+  const close = (v: boolean) => { ask?.resolve(v); setAsk(null) }
+  return (
+    <AlertDialog open={!!ask} onOpenChange={o => !o && close(false)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
+          <AlertDialogDescription>{ask?.text}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          {/* Destructive actions never get the default focus. */}
+          <AlertDialogCancel autoFocus={ask?.danger}>Abbrechen</AlertDialogCancel>
+          <AlertDialogAction variant={ask?.danger ? 'destructive' : 'default'} onClick={() => close(true)}>{ask?.ok}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
