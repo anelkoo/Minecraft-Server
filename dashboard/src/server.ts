@@ -254,11 +254,14 @@ async function importPack(w: World, file: Buffer, slug?: string) {
   let zip, index;
   try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);
-  const added = { slugs: [] as string[], jars: [] as string[] };
+  const added = { slugs: [] as string[], jars: [] as string[], uses: [] as string[], usesJars: [] as string[] };
   const all = [...w.mods, ...w.clientMods, ...(w.extras ??= [])];
   // Only what the world doesn't have in any list yet counts as added by this pack.
   const merge = (list: { slug: string }[], items: { slug: string }[]) => {
-    for (const i of items) if (!all.some(x => x.slug === i.slug)) { list.push(i); all.push(i); added.slugs.push(i.slug); }
+    for (const i of items) {
+      added.uses.push(i.slug);
+      if (!all.some(x => x.slug === i.slug)) { list.push(i); all.push(i); added.slugs.push(i.slug); }
+    }
   };
   merge(w.mods, p.mods);
   merge(w.clientMods, p.clientMods);
@@ -267,6 +270,7 @@ async function importPack(w: World, file: Buffer, slug?: string) {
   fs.mkdirSync(`${worldDir(w.id)}/uploads`, { recursive: true });
   const saveJar = (name: string, data: Buffer) => {
     if (!/^[\w.+-]+\.jar$/.test(name)) return p.skipped.push(name);
+    added.usesJars.push(name);
     if (w.jars.includes(name)) return;
     fs.writeFileSync(`${worldDir(w.id)}/uploads/${name}`, data);
     w.jars.push(name);
@@ -306,13 +310,21 @@ app.delete('/api/worlds/:id/packs/:date', async (req, res) => {
   const w = getWorld(req.params.id);
   const p = w.packs?.find(x => x.date === Number(req.params.date));
   if (!p) throw bad('Modpack nicht gefunden');
-  const gone = (x: { slug: string }) => !p.slugs?.includes(x.slug);
+  w.packs = w.packs!.filter(x => x !== p);
+  // What another modpack also contains stays, and now counts as added by that pack.
+  const keep = (name: string, owned: 'slugs' | 'jars', uses: 'uses' | 'usesJars') => {
+    const other = w.packs!.find(o => (o[uses] ?? o[owned])?.includes(name));
+    if (other) { (other[owned] ??= []).push(name); other.count++; }
+    return !!other;
+  };
+  const slugs = (p.slugs ?? []).filter(s => !keep(s, 'slugs', 'uses'));
+  const jars = (p.jars ?? []).filter(j => !keep(j, 'jars', 'usesJars'));
+  const gone = (x: { slug: string }) => !slugs.includes(x.slug);
   w.mods = w.mods.filter(gone);
   w.clientMods = w.clientMods.filter(gone);
   w.extras = w.extras?.filter(gone);
-  for (const j of p.jars ?? []) fs.rmSync(`${worldDir(w.id)}/uploads/${j}`, { force: true });
-  w.jars = w.jars.filter(j => !p.jars?.includes(j));
-  w.packs = w.packs!.filter(x => x !== p);
+  for (const j of jars) fs.rmSync(`${worldDir(w.id)}/uploads/${j}`, { force: true });
+  w.jars = w.jars.filter(j => !jars.includes(j));
   save();
   res.json(await view(w));
 });
