@@ -65,12 +65,12 @@ main { padding: 32px 40px 48px; max-width: 1200px; width: 100%; min-width: 0; }
 
 /* ---------- status ---------- */
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
-.dot.ok { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dot.ok { background: var(--accent); animation: pulse 2s var(--ease) infinite; }
 .dot.busy { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
 .badge { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .badge .dot { width: 6px; height: 6px; box-shadow: none; }
 .badge.ok { background: var(--accent-soft); color: var(--accent); }
-.badge.ok .dot { background: var(--accent); }
+.badge.ok .dot { background: var(--accent); animation: pulse 2s var(--ease) infinite; }
 .badge.busy { background: var(--amber-soft); color: var(--amber); }
 .badge.busy .dot { background: var(--amber); }
 .badge.off { background: var(--raised); color: var(--text-2); }
@@ -83,15 +83,14 @@ main { padding: 32px 40px 48px; max-width: 1200px; width: 100%; min-width: 0; }
 
 /* ---------- stat tiles ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
-.stat { display: grid; gap: 4px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.stat { display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--radius); }
 .stat-label { font-size: 13px; color: var(--text-2); }
 .stat-value { font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
 .stat-sub { font-size: 12px; color: var(--muted); }
 
 /* ---------- overview cards ---------- */
 .world-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-.card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; transition: border-color .15s var(--ease), transform .15s var(--ease); }
-.card:hover { border-color: var(--line-strong); }
+.card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 16px; }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .card-players { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .card h3 { margin: 0; font-size: 18px; }
@@ -130,7 +129,7 @@ main { padding: 32px 40px 48px; max-width: 1200px; width: 100%; min-width: 0; }
 .btn:active:not(:disabled) { transform: scale(.98); }
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-text); font-weight: 600; }
+.btn.primary { position: relative; overflow: hidden; background: var(--accent); border-color: transparent; color: var(--accent-text); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
 .btn.danger { color: var(--danger); border-color: rgba(248, 113, 113, .4); background: transparent; }
 .btn.danger:hover { background: var(--danger-soft); }
@@ -205,7 +204,50 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 .toast.error { background: var(--danger); color: var(--on-danger); border-color: transparent; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* ---------- Magic UI effects, ported to plain CSS ---------- */
+/* Dot pattern: faint grid behind the content, fading out towards the bottom. */
+.app { --dot: rgba(148, 163, 184, .14); background: linear-gradient(transparent, var(--bg) 70vh) no-repeat, radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0 / 22px 22px; }
+
+/* Magic Card: a green spotlight follows the pointer over borders; the inside lights up on hover.
+   --mx/--my come from app.js in viewport pixels, hence background-attachment: fixed. */
+.card, .stat {
+  --spot: transparent;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(220px circle at var(--mx, -999px) var(--my, -999px), var(--spot), transparent 70%) padding-box fixed,
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgba(34, 197, 94, .6), transparent 70%) border-box fixed,
+    linear-gradient(var(--line), var(--line)) border-box,
+    linear-gradient(var(--surface), var(--surface)) border-box;
+}
+.card:hover, .stat:hover { --spot: rgba(34, 197, 94, .07); }
+
+/* Border Beam: a light runs around the edge of worlds that are running. */
+@property --beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.card.live::before {
+  content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--beam), transparent 0 70%, var(--accent) 88%, #bbf7d0 94%, transparent 100%);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: beam 6s linear infinite;
+}
+@keyframes beam { to { --beam: 360deg; } }
+
+/* Shimmer Button: a light sweeps across primary buttons on hover, and keeps looping on "Neue Welt". */
+.btn.primary::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-110%); }
+.btn.primary:hover:not(:disabled)::after { transition: transform .7s var(--ease); transform: translateX(110%); }
+#new-world::after { animation: shimmer 3.5s var(--ease) infinite; }
+.btn.primary:disabled::after { display: none; }
+@keyframes shimmer { 0%, 55% { transform: translateX(-110%); } 100% { transform: translateX(110%); } }
+
+/* Pulsating dot for "running". */
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } to { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } }
+
+/* Blur Fade: pages fade in when you switch between overview and a world. */
+#overview:not([hidden]), #detail:not([hidden]) { animation: blur-in .4s var(--ease); }
+@keyframes blur-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* ---------- small screens: sidebar becomes a top bar ---------- */
 @media (max-width: 900px) {

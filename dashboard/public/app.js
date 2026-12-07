@@ -1,5 +1,12 @@
 // McServer dashboard frontend. Plain JS, no build step.
 const $ = s => document.querySelector(s);
+// Skips identical writes so the 3s refresh doesn't restart animations or drop focus.
+const setHTML = (sel, html) => { const el = $(sel); if (el._html !== html) el.innerHTML = el._html = html; };
+// Pointer position for the card spotlight; CSS reads it with background-attachment: fixed.
+addEventListener('pointermove', e => {
+  document.body.style.setProperty('--mx', e.clientX + 'px');
+  document.body.style.setProperty('--my', e.clientY + 'px');
+}, { passive: true });
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' };
 const MODES = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' };
@@ -79,20 +86,20 @@ const versionText = w => w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`;
 function renderSidebar() {
   $('#eula-warning').hidden = data.eula !== false;
   if (current) $('#nav-overview').removeAttribute('aria-current'); else $('#nav-overview').setAttribute('aria-current', 'page');
-  $('#world-nav').innerHTML = data.worlds.map(w => `<li><a class="nav-item" href="#/welt/${w.id}" ${w.id === current ? 'aria-current="page"' : ''}>
+  setHTML('#world-nav', data.worlds.map(w => `<li><a class="nav-item" href="#/welt/${w.id}" ${w.id === current ? 'aria-current="page"' : ''}>
       <span class="dot ${tone(w.status)}" aria-hidden="true"></span><span class="grow">${h(w.name)}</span>
       ${w.online ? `<span class="nav-count" aria-label="${w.online} Spieler online">${w.online}</span>` : ''}
       <span class="sr-only">${STATUS[w.status]}</span></a></li>`).join('')
-    || '<li class="nav-empty">Noch keine</li>';
+    || '<li class="nav-empty">Noch keine</li>');
   const p = data.playit;
-  $('#playit').innerHTML = p.connected
+  setHTML('#playit', p.connected
     ? `<span class="badge ok"><span class="dot" aria-hidden="true"></span>Internet-Zugang aktiv</span><p>über playit.gg</p>`
     : p.claim?.status === 'waiting'
       ? `<span class="badge busy"><span class="dot" aria-hidden="true"></span>Warte auf Bestätigung</span>
          <p>Öffne <a href="${h(p.claim.url)}" target="_blank" rel="noopener">den Bestätigungslink</a>, melde dich an und bestätige.</p>`
       : `<span class="badge off"><span class="dot" aria-hidden="true"></span>Nur im LAN</span>
          ${p.claim?.error ? `<p class="error">${h(p.claim.error)}</p>` : ''}
-         <button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`;
+         <button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`);
 }
 
 async function connectPlayit(btn) {
@@ -117,15 +124,15 @@ function renderOverview() {
   const running = ws.filter(w => w.status === 'running').length;
   const players = ws.reduce((n, w) => n + (w.online ?? 0), 0);
   $('#ov-stats').hidden = !ws.length;
-  $('#ov-stats').innerHTML = stat('Welten', ws.length)
+  setHTML('#ov-stats', stat('Welten', ws.length)
     + stat('Laufen gerade', running)
     + stat('Spieler online', players)
-    + stat('Internet-Zugang', data.playit.connected ? 'Aktiv' : 'Aus', data.playit.connected ? 'playit.gg' : 'nur LAN');
+    + stat('Internet-Zugang', data.playit.connected ? 'Aktiv' : 'Aus', data.playit.connected ? 'playit.gg' : 'nur LAN'));
   $('#empty').hidden = ws.length > 0;
   $('#world-grid').hidden = !ws.length;
-  $('#world-grid').innerHTML = ws.map(w => {
+  setHTML('#world-grid', ws.map(w => {
     const [label, addr] = w.address ? ['Internet', w.address] : ['LAN', lanAddr(w)];
-    return `<li class="card">
+    return `<li class="card${w.status === 'running' ? ' live' : ''}">
       <div class="card-top">${badge(w)}${w.online != null ? `<span class="card-players">${w.online} Spieler</span>` : ''}</div>
       <h3><a href="#/welt/${w.id}">${h(w.name)}</a></h3>
       <p class="sub"><span>${versionText(w)}</span><span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>${h(w.memory)} RAM</span></p>
@@ -134,29 +141,29 @@ function renderOverview() {
       ${w.error ? `<p class="error">${h(w.error)}</p>` : ''}
       <div class="card-actions">${powerButtons(w)}</div>
     </li>`;
-  }).join('');
+  }).join(''));
 }
 
 function renderHeader() {
   const w = world();
   $('#w-name').textContent = w.name;
-  $('#w-meta').innerHTML = `${badge(w)}<span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>Port ${w.port}</span>`;
-  $('#w-actions').innerHTML = powerButtons(w);
-  $('#w-stats').innerHTML = stat('Spieler online', w.online ?? '–', `von max. ${w.settings.maxPlayers}`)
+  setHTML('#w-meta', `${badge(w)}<span>${MODES[w.settings.mode] ?? h(w.settings.mode)}</span><span>Port ${w.port}</span>`);
+  setHTML('#w-actions', powerButtons(w));
+  setHTML('#w-stats', stat('Spieler online', w.online ?? '–', `von max. ${w.settings.maxPlayers}`)
     + stat('Arbeitsspeicher', h(w.memory))
     + stat('Version', versionText(w), `${w.mods.length} Mods`)
-    + stat('Backups', w.backups, 'letzte 10 bleiben');
+    + stat('Backups', w.backups, 'letzte 10 bleiben'));
   const lan = lanAddr(w);
   const row = (label, value) => `<div class="join"><span class="label">${label}</span>
        <span class="addr">${h(value)}</span>
        <button class="btn small" data-v="${h(value)}" onclick="copy(this.dataset.v)">Kopieren</button></div>`;
-  $('#w-address').innerHTML = row('Im gleichen WLAN/LAN', lan) + (w.address
+  setHTML('#w-address', row('Im gleichen WLAN/LAN', lan) + (w.address
     ? row('Freunde von außerhalb (Internet)', w.address)
     : `<div class="join"><span class="label">Freunde von außerhalb (Internet)</span>
        <span>${data.playit.connected
          ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …' : `Noch kein Tunnel. <button class="btn small" onclick="act(this, () => api('/api/worlds/${w.id}/tunnel', {body:{}}), 'Tunnel angelegt')">Tunnel anlegen</button>`)
          : `<button class="btn small" onclick="connectPlayit(this)">Für Freunde freigeben …</button>`}</span></div>`)
-    + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>` + friendsPack(w);
+    + `<p class="hint">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>` + friendsPack(w));
   $('#w-error').hidden = !w.error;
   $('#w-error').textContent = w.error ? `Letzter Fehler: ${w.error}` : '';
 }
@@ -305,8 +312,11 @@ function tabMods(w) {
   const modItem = (m, client) => `<li><span class="grow"><a href="https://modrinth.com/mod/${h(m.slug)}" target="_blank" rel="noopener">${h(m.title)}</a></span>
     ${client ? `<span class="tag">${client}</span>` : ''}
     ${removeBtn(`api('/api/worlds/${w.id}/mods/${h(m.slug)}', {method:'DELETE'})`)}</li>`;
-  const friends = [...w.mods.filter(m => m.clientToo).map(m => modItem(m, 'Pflicht')), ...w.clientMods.map(m => modItem(m, 'optional'))];
-  const extras = (w.extras ?? []);
+  const abc = (list, key = x => x.title ?? x.slug) => [...list].sort((a, b) => String(key(a)).localeCompare(String(key(b)), 'de', { sensitivity: 'base' }));
+  const mods = abc(w.mods), jars = abc(w.jars, j => j), packs = abc(w.packs ?? [], p => p.name);
+  const friends = abc([...w.mods.filter(m => m.clientToo).map(m => [m, 'Pflicht']), ...w.clientMods.map(m => [m, 'optional'])], ([m]) => m.title ?? m.slug)
+    .map(([m, tag]) => modItem(m, tag));
+  const extras = abc(w.extras ?? []);
   $('#tab-body').innerHTML = `
     <p class="hint">Änderungen an Mods wirken beim nächsten Start der Welt.</p>
     <h3>Mods suchen (Modrinth)</h3>
@@ -318,7 +328,7 @@ function tabMods(w) {
     <ul class="list" id="results" style="margin-top:10px" hidden></ul>
 
     ${section('server', 'Server-Mods', w.mods.length, `
-      <ul class="list">${w.mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>`)}
+      <ul class="list">${mods.map(m => modItem(m)).join('') || '<li class="none">Keine</li>'}</ul>`)}
 
     ${section('friends', 'Mods für Freunde', friends.length, `
       <p class="hint">Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</p>
@@ -328,14 +338,14 @@ function tabMods(w) {
       <p class="hint">Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</p>
       <ul class="list">${extras.map(e => modItem(e, EXTRA[e.type])).join('') || '<li class="none">Keine</li>'}</ul>`)}
 
-    ${section('jars', 'Eigene .jar-Dateien', w.jars.length, `
-      <ul class="list">${w.jars.map(j => `<li><span class="grow">${h(j)}</span>
+    ${section('jars', 'Eigene .jar-Dateien', jars.length, `
+      <ul class="list">${jars.map(j => `<li><span class="grow">${h(j)}</span>
         ${removeBtn(`api('/api/worlds/${w.id}/jars/${encodeURIComponent(j)}', {method:'DELETE'})`)}</li>`).join('') || '<li class="none">Keine</li>'}</ul>
       <label class="btn small" style="display:inline-flex;margin-top:8px">.jar hochladen<input type="file" accept=".jar" multiple hidden id="jar-input"></label>`)}
 
     ${section('modpack', 'Modpacks', (w.packs ?? []).length + (w.modpack ? 1 : 0), `
       <p class="hint">Modpacks von Modrinth (oben suchen) und hochgeladene .mrpack-Dateien werden ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben. Entfernen nimmt genau das wieder raus, was das Modpack hinzugefügt hat.</p>
-      <ul class="list">${(w.packs ?? []).map(p => `<li><span class="grow">${h(p.name)}<div class="desc">Minecraft ${h(p.mc)} · ${p.count} hinzugefügt · ${p.slug ? 'von Modrinth' : 'hochgeladen'} am ${new Date(p.date).toLocaleDateString('de-DE')}</div></span>
+      <ul class="list">${packs.map(p => `<li><span class="grow">${h(p.name)}<div class="desc">Minecraft ${h(p.mc)} · ${p.count} hinzugefügt · ${p.slug ? 'von Modrinth' : 'hochgeladen'} am ${new Date(p.date).toLocaleDateString('de-DE')}</div></span>
           ${removeBtn(`api('/api/worlds/${w.id}/packs/${p.date}', {method:'DELETE'})`)}</li>`).join('')}
         ${w.modpack ? `<li><span class="grow">${h(w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack)}<div class="desc">Ganzes Modpack, legt die Minecraft-Version fest</div></span>
             ${removeBtn(`api('/api/worlds/${w.id}', {method:'PATCH', body:{modpack:null}})`)}</li>` : ''}
