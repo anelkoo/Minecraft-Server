@@ -81,6 +81,44 @@ const tone = s => s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy';
 const badge = w => `<span class="badge ${tone(w.status)}"><span class="dot" aria-hidden="true"></span>${STATUS[w.status]}</span>`;
 const stat = (label, value, sub = '') => `<div class="stat"><span class="stat-label">${label}</span>
   <span class="stat-value">${value}</span>${sub ? `<span class="stat-sub">${sub}</span>` : ''}</div>`;
+// Number Ticker (Magic UI): a number counts up or down to its new value when it changes.
+const shown = {};
+function tick(sel) {
+  for (const s of $(sel).querySelectorAll('.stat')) {
+    const v = s.querySelector('.stat-value'), key = sel + s.querySelector('.stat-label').textContent;
+    const to = v.textContent.trim() === '' ? NaN : Number(v.textContent), from = shown[key] ?? 0;
+    shown[key] = to;
+    if (!Number.isFinite(to) || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) continue;
+    const t0 = performance.now();
+    const step = now => {
+      const p = Math.min(1, (now - t0) / 900);
+      v.textContent = Math.round(from + (to - from) * (1 - (1 - p) ** 3));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+// Confetti (Magic UI), as little grass and dirt blocks: plays when a new world is created.
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.body.appendChild(Object.assign(document.createElement('canvas'), { className: 'confetti', width: innerWidth, height: innerHeight }));
+  const g = c.getContext('2d'), colors = ['#5aa94b', '#8a5a33', '#22c55e', '#fbbf24', '#94a3b8'];
+  const ps = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2, y: innerHeight * .55, vx: (Math.random() - .5) * 18, vy: -6 - Math.random() * 16,
+    a: Math.random() * 6, s: 6 + Math.random() * 6, c: colors[Math.random() * colors.length | 0],
+  }));
+  const t0 = performance.now();
+  const frame = now => {
+    g.clearRect(0, 0, c.width, c.height);
+    for (const p of ps) {
+      p.vy += .45; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += .08;
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); g.restore();
+    }
+    if (now - t0 < 2600) requestAnimationFrame(frame); else c.remove();
+  };
+  requestAnimationFrame(frame);
+}
 const versionText = w => w.modpack ? 'Modpack' : `Fabric ${h(w.version)}`;
 
 function renderSidebar() {
@@ -128,6 +166,7 @@ function renderOverview() {
     + stat('Laufen gerade', running)
     + stat('Spieler online', players)
     + stat('Internet-Zugang', data.playit.connected ? 'Aktiv' : 'Aus', data.playit.connected ? 'playit.gg' : 'nur LAN'));
+  tick('#ov-stats');
   $('#empty').hidden = ws.length > 0;
   $('#world-grid').hidden = !ws.length;
   setHTML('#world-grid', ws.map(w => {
@@ -153,6 +192,7 @@ function renderHeader() {
     + stat('Arbeitsspeicher', h(w.memory))
     + stat('Version', versionText(w), `${w.mods.length} Mods`)
     + stat('Backups', w.backups, 'letzte 10 bleiben'));
+  tick('#w-stats');
   const lan = lanAddr(w);
   const row = (label, value) => `<div class="join"><span class="label">${label}</span>
        <span class="addr">${h(value)}</span>
@@ -199,6 +239,10 @@ function renderTab() {
     b.id = `tab-${b.dataset.tab}`;
     b.setAttribute('aria-controls', 'tab-body');
   });
+  // Sliding pill behind the selected tab.
+  const sel = $(`#tabs [data-tab="${tab}"]`);
+  $('#tabs').style.setProperty('--tab-x', sel.offsetLeft + 'px');
+  $('#tabs').style.setProperty('--tab-w', sel.offsetWidth + 'px');
   $('#tab-body').setAttribute('aria-labelledby', `tab-${tab}`);
   if (socket) { socket.closedByUs = true; socket.close(); socket = null; }
   const w = world();
@@ -365,7 +409,7 @@ function tabMods(w) {
     try {
       const params = new URLSearchParams({ q: $('#q').value, type, version: w.modpack ? '' : w.version });
       const added = m => type === 'modpack' ? (world().packs ?? []).some(p => p.slug === m.slug) : hasSlug(world(), m.slug);
-      const item = (m, i) => `<li>
+      const item = (m, i) => `<li class="fade-in" style="--i:${i - hits.length}">
         ${m.icon ? `<img src="${h(m.icon)}" alt="" loading="lazy">` : ''}
         <span class="grow"><strong>${h(m.title)}</strong><div class="desc">${h(m.description)}</div></span>
         ${type !== 'mod' ? '' : m.clientOnly ? '<span class="tag">nur Client</span>' : m.clientToo ? '<span class="tag">auch bei Freunden nötig</span>' : ''}
@@ -553,6 +597,7 @@ $('#create-form').onsubmit = async e => {
     } });
     $('#create-dialog').close();
     toast(tunnelError ? `Welt angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}` : 'Welt angelegt. Jetzt starten!');
+    confetti();
     await refresh();
     location.hash = `#/welt/${w.id}`;
   } catch (err) {

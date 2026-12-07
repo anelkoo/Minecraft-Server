@@ -115,10 +115,13 @@ main { padding: 32px 40px 48px; max-width: 1200px; width: 100%; min-width: 0; }
 .address-row .hint { margin: 2px 0 0; }
 
 /* ---------- tabs ---------- */
-.tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; width: fit-content; max-width: 100%; }
+.tabs { position: relative; display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; width: fit-content; max-width: 100%; }
 .tabs button { all: unset; padding: 0 14px; height: 32px; display: inline-flex; align-items: center; border-radius: 7px; cursor: pointer; color: var(--text-2); font-size: 14px; white-space: nowrap; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .tabs button:hover { color: var(--text); }
-.tabs button[aria-selected="true"] { background: var(--hover); color: var(--text); font-weight: 500; }
+.tabs button { position: relative; z-index: 1; }
+.tabs button[aria-selected="true"] { color: var(--text); font-weight: 500; }
+/* Animated tabs: the highlight slides to the selected tab (positions come from renderTab). */
+.tabs::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 0; width: var(--tab-w, 0); transform: translateX(var(--tab-x, 0)); border-radius: 7px; background: var(--hover); transition: transform .35s var(--ease), width .35s var(--ease); }
 .tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tab-body { padding: 20px 0; }
 .tab-body:focus { outline: none; }
@@ -246,6 +249,10 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 /* Blur Fade: pages fade in when you switch between overview and a world. */
 #overview:not([hidden]), #detail:not([hidden]) { animation: blur-in .4s var(--ease); }
 @keyframes blur-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+/* Animated List: search results drop in one after another. */
+.fade-in { animation: blur-in .35s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+
+.confetti { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
