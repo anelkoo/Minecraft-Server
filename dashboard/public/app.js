@@ -413,18 +413,19 @@ function packDone(r) {
   toast(`Modpack ausgepackt. ${notes.join(' ')}`, notes.length > 0);
 }
 
+// Export box at the top of the Mods tab; always there, so the buttons are easy to find.
 function friendsPack(w) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack')
-    return `<p class="hint">Deine Freunde installieren dasselbe Modpack: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</p>`;
-  const mods = w.mods.some(m => m.clientToo) || w.clientMods.length > 0;
+    return `<div class="pack-row"><span class="hint">Diese Welt läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe: <a href="https://modrinth.com/modpack/${h(w.modpack)}" target="_blank" rel="noopener">${h(w.modpack)} auf Modrinth</a>.</span></div>`;
+  const mods = w.modpack || w.mods.some(m => m.clientToo) || w.clientMods.length > 0;
   const extras = (w.extras ?? []).some(e => e.type !== 'datapack');
-  if (!w.modpack && !mods && !extras) return '';
-  const buttons = w.modpack || !extras
-    ? `<button class="btn small" onclick="downloadPack(this, '${w.id}')">Modpack für Freunde laden (.mrpack)</button>`
-    : `${mods ? `<button class="btn small" onclick="downloadPack(this, '${w.id}', true)">Nur Mods exportieren</button>` : ''}
-       <button class="btn small" onclick="downloadPack(this, '${w.id}')">Alles exportieren (mit Shadern und Ressourcenpaketen)</button>`;
-  return `<div class="pack-row">${buttons}
-    <span class="hint">Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span></div>`;
+  const off = (on, why) => on ? '' : `disabled title="${why}"`;
+  return `<div class="pack-row">
+    <button class="btn small" onclick="downloadPack(this, '${w.id}', true)" ${off(mods, 'Freunde brauchen keine Mods')}>Nur Mods exportieren</button>
+    <button class="btn small" onclick="downloadPack(this, '${w.id}')" ${off(mods || extras, 'Nichts für Freunde da')}>Alles exportieren (mit Shadern und Ressourcenpaketen)</button>
+    <span class="hint">${mods || extras
+      ? `Freunde öffnen die Datei in der Modrinth App oder im Prism Launcher. Fabric und alle Mods kommen dann mit einem Klick.${w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}`
+      : 'Noch nichts zu exportieren: Deine Freunde joinen mit normalem Minecraft.'}</span></div>`;
 }
 
 async function downloadPack(btn, id, modsOnly) {
