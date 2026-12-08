@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { ChevronLeft, Copy } from 'lucide-react'
+import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
+import { BlurFade } from '@/components/ui/blur-fade'
+import { ShineBorder } from '@/components/ui/shine-border'
+import { TextAnimate } from '@/components/ui/text-animate'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ActButton, Stat, StatusBadge } from '@/components/bits'
 import { PowerButtons } from '@/components/Overview'
@@ -18,11 +22,11 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
   const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS ? localStorage.getItem('tab')! : 'console')
   const select = (t: string) => { setTab(t); localStorage.setItem('tab', t) }
   return (
-    <div className="animate-in duration-300 fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
+    <BlurFade>
       <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />Übersicht</a>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-[26px]">{w.name}</h1>
+          <TextAnimate as="h1" animation="blurInUp" by="character" once className="text-2xl font-semibold tracking-tight md:text-[26px]">{w.name}</TextAnimate>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted-foreground">
             <StatusBadge status={w.status} /><span>{MODES[w.settings.mode] ?? w.settings.mode}</span><span>Port {w.port}</span>
           </p>
@@ -42,7 +46,11 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
 
       <Tabs value={tab} onValueChange={select}>
         <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
-          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k}>{v}</TabsTrigger>)}
+          {/* The active pill slides from tab to tab. */}
+          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k} className="data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
+            {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
+            <span className="relative">{v}</span>
+          </TabsTrigger>)}
         </TabsList>
         {/* Only the open tab is mounted, so the console socket closes when you leave it. */}
         <TabsContent value={tab} className="pt-4">
@@ -53,7 +61,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
             : <SettingsTab w={w} />}
         </TabsContent>
       </Tabs>
-    </div>
+    </BlurFade>
   )
 }
 
@@ -67,7 +75,8 @@ function Addresses({ s, w }: { s: Status; w: World }) {
   )
   const inet = 'Freunde von außerhalb (Internet)'
   return (
-    <section className="mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
+    <section className="relative mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
+      <ShineBorder shineColor={['oklch(0.723 0.192 149.6)', 'oklch(0.9 0.12 120)']} duration={10} />
       {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
       {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
         ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'

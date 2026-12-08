@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { History, Plus } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
-import { Button } from '@/components/ui/button'
-import { BackgroundGrid } from '@/components/ui/background-grid'
+import { motion } from 'motion/react'
+import { ShimmerButton } from '@/components/ui/shimmer-button'
+import { AnimatedGridPattern } from '@/components/ui/animated-grid-pattern'
+import { AnimatedGradientText } from '@/components/ui/animated-gradient-text'
+import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { ConfirmHost, GrassBlock, StatusDot } from '@/components/bits'
 import { CreateWorldDialog } from '@/components/CreateWorldDialog'
 import { Playit } from '@/components/Playit'
@@ -36,7 +39,7 @@ export default function App() {
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
       <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-          <GrassBlock />McServer
+          <GrassBlock /><AnimatedGradientText colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.12 120)">McServer</AnimatedGradientText>
         </a>
         <nav aria-label="Navigation" className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
           <NavLink href="#/" current={!id}>Übersicht</NavLink>
@@ -50,9 +53,10 @@ export default function App() {
           ))}
           {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
-        <Button onClick={() => setCreating(true)} className="ml-auto h-10 gap-1.5 px-4 font-semibold md:ml-0 md:w-full">
+        <ShimmerButton onClick={() => setCreating(true)} background="var(--color-primary)" shimmerColor="#ffffff" borderRadius="10px"
+          className="ml-auto h-10 gap-1.5 px-4 text-sm font-semibold text-primary-foreground md:ml-0 md:w-full">
           <Plus className="size-4" />Neue Welt
-        </Button>
+        </ShimmerButton>
         {s && <Playit s={s} />}
         <a href="/alt/" className="hidden items-center gap-2 px-2 text-xs text-muted-foreground hover:text-foreground md:flex">
           <History className="size-3.5" />Altes Dashboard
@@ -60,7 +64,8 @@ export default function App() {
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        <BackgroundGrid />
+        <ScrollProgress className="h-0.5 from-primary via-emerald-300 to-lime-300" />
+        <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="-z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
@@ -83,8 +88,10 @@ export default function App() {
 function NavLink({ href, current, children }: { href: string; current: boolean; children: React.ReactNode }) {
   return (
     <a href={href} aria-current={current ? 'page' : undefined}
-      className={cn('flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
-        current && 'bg-sidebar-accent text-foreground shadow-[inset_2px_0_0_var(--color-primary)]')}>
+      className={cn('relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+        current && 'text-foreground')}>
+      {/* The highlight slides to the current page. */}
+      {current && <motion.span layoutId="nav-pill" className="absolute inset-0 -z-10 rounded-lg bg-sidebar-accent shadow-[inset_2px_0_0_var(--color-primary)]" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
       {children}
     </a>
   )
