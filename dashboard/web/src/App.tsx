@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { History, Plus } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
-import { ShimmerButton } from '@/components/ui/shimmer-button'
-import { DotPattern } from '@/components/ui/dot-pattern'
+import { Button } from '@/components/ui/button'
 import { ConfirmHost, GrassBlock, StatusDot } from '@/components/bits'
 import { CreateWorldDialog } from '@/components/CreateWorldDialog'
 import { Playit } from '@/components/Playit'
@@ -50,10 +49,9 @@ export default function App() {
           ))}
           {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
-        <ShimmerButton onClick={() => setCreating(true)} background="var(--color-primary)" shimmerColor="#ffffff" borderRadius="10px"
-          className="ml-auto h-10 gap-1.5 px-4 text-sm font-semibold text-primary-foreground md:ml-0 md:w-full">
+        <Button onClick={() => setCreating(true)} className="ml-auto h-10 gap-1.5 px-4 font-semibold md:ml-0 md:w-full">
           <Plus className="size-4" />Neue Welt
-        </ShimmerButton>
+        </Button>
         {s && <Playit s={s} />}
         <a href="/alt/" className="hidden items-center gap-2 px-2 text-xs text-muted-foreground hover:text-foreground md:flex">
           <History className="size-3.5" />Altes Dashboard
@@ -61,7 +59,8 @@ export default function App() {
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        <DotPattern className="-z-10 text-muted-foreground/25 [mask-image:radial-gradient(ellipse_at_top,white,transparent_70%)]" />
+        {/* Dot grid as one static CSS background: no JS, no repaint. */}
+        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-96 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top,white,transparent_70%)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">

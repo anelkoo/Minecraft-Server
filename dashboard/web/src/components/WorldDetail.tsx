@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronLeft, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BlurFade } from '@/components/ui/blur-fade'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ActButton, Stat, StatusBadge } from '@/components/bits'
 import { PowerButtons } from '@/components/Overview'
@@ -19,7 +18,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
   const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS ? localStorage.getItem('tab')! : 'console')
   const select = (t: string) => { setTab(t); localStorage.setItem('tab', t) }
   return (
-    <BlurFade>
+    <div className="animate-in duration-300 fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
       <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />Übersicht</a>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -54,7 +53,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
             : <SettingsTab w={w} />}
         </TabsContent>
       </Tabs>
-    </BlurFade>
+    </div>
   )
 }
 
@@ -68,7 +67,7 @@ function Addresses({ s, w }: { s: Status; w: World }) {
   )
   const inet = 'Freunde von außerhalb (Internet)'
   return (
-    <section className="mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card/80 px-5 py-4.5 backdrop-blur">
+    <section className="mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
       {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
       {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
         ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'

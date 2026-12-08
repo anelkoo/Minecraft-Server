@@ -1,8 +1,6 @@
 // Small shared pieces: status badge, stat tile, action button, confirm dialog.
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { MagicCard } from '@/components/ui/magic-card'
-import { NumberTicker } from '@/components/ui/number-ticker'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -37,18 +35,16 @@ export function StatusBadge({ status }: { status: World['status'] }) {
   )
 }
 
-/** Stat tile with a spotlight; numbers count to their new value. */
+/** Stat tile. */
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
-    <MagicCard className="rounded-xl" gradientColor="oklch(0.723 0.192 149.6 / .08)" gradientFrom="oklch(0.723 0.192 149.6)" gradientTo="oklch(0.6 0.15 160)">
-      <div className="grid gap-1 px-4.5 py-4">
+    <div className="grid gap-1 rounded-xl border bg-card px-4.5 py-4">
         <span className="text-[13px] text-muted-foreground">{label}</span>
         <span className="text-2xl font-semibold tracking-tight tabular-nums">
-          {typeof value === 'number' ? <NumberTicker value={value} className="text-foreground" /> : value}
+          {value}
         </span>
         {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
-      </div>
-    </MagicCard>
+    </div>
   )
 }
 

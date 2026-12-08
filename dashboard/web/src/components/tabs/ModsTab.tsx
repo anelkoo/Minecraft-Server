@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { ChevronRight, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { motion } from 'motion/react'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
@@ -153,15 +152,15 @@ function Search({ w }: { w: World }) {
         : !res.hits.length ? <Empty>Nichts gefunden für {res.type === 'mod' ? 'Fabric' : 'Minecraft'} {w.version}.</Empty>
         : res.hits.map((m, i) => (
           // Animated List: hits drop in one after another (per page).
-          <motion.li key={m.slug} className="flex min-h-12 items-center gap-3 px-4 py-2"
-            initial={{ opacity: 0, y: 6, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ delay: 0.035 * (i % 15), duration: 0.3 }}>
+          <li key={m.slug} style={{ animationDelay: `${35 * (i % 15)}ms` }}
+            className="flex min-h-12 items-center gap-3 px-4 py-2 animate-in duration-300 fade-in slide-in-from-bottom-1 fill-mode-backwards motion-reduce:animate-none">
               {m.icon ? <img src={m.icon} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg" /> : <span className="size-9 shrink-0 rounded-lg bg-secondary" />}
               <span className="min-w-0 flex-1"><strong className="font-medium">{m.title}</strong>
                 <span className="block truncate text-[13px] text-muted-foreground">{m.description}</span></span>
               {res.type === 'mod' && (m.clientOnly ? <Tag>nur Client</Tag> : m.clientToo ? <Tag>auch bei Freunden nötig</Tag> : null)}
               {added(m) ? <Button size="sm" variant="outline" disabled>Hinzugefügt</Button>
                 : <ActButton size="sm" variant="outline" run={() => add(m)}>Hinzufügen</ActButton>}
-          </motion.li>
+          </li>
         ))}
       {res && res.next !== null && !res.error && <li className="flex justify-center py-2">
         <Button size="sm" variant="ghost" disabled={loading} onClick={() => load(true)}>{loading ? 'Lädt …' : 'Mehr laden'}</Button></li>}

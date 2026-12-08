@@ -1,12 +1,8 @@
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BorderBeam } from '@/components/ui/border-beam'
-import { BlurFade } from '@/components/ui/blur-fade'
-import { MagicCard } from '@/components/ui/magic-card'
 import { ActButton, Stat, StatusBadge } from '@/components/bits'
+import { cn } from '@/lib/utils'
 import { MODES, act, api, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
-
-const GREEN = { gradientColor: 'oklch(0.723 0.192 149.6 / .07)', gradientFrom: 'oklch(0.723 0.192 149.6)', gradientTo: 'oklch(0.6 0.15 160)' }
 
 export function PowerButtons({ w }: { w: World }) {
   const disabled = !['stopped', 'running', 'starting'].includes(w.status)
@@ -22,7 +18,7 @@ export function PowerButtons({ w }: { w: World }) {
 export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
   const ws = s.worlds
   return (
-    <BlurFade>
+    <div className="animate-in duration-300 fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
       <h1 className="mb-6 text-2xl font-semibold tracking-tight md:text-[26px]">Übersicht</h1>
       {!ws.length ? (
         <div className="rounded-2xl border border-dashed px-6 py-24 text-center text-muted-foreground">
@@ -41,9 +37,9 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
           {ws.map((w, i) => {
             const [label, addr] = w.address ? ['Internet', w.address] : ['LAN', lanAddr(s, w)]
             return (
-              <li key={w.id} className="relative h-full rounded-2xl">
-                <BlurFade delay={0.04 * i} className="h-full">
-                  <MagicCard className="h-full rounded-2xl" {...GREEN}>
+              <li key={w.id} style={{ animationDelay: `${40 * i}ms` }}
+                className={cn('relative h-full rounded-2xl border bg-card transition-colors animate-in duration-300 fade-in fill-mode-backwards hover:border-primary/40 motion-reduce:animate-none',
+                  w.status === 'running' && 'border-primary/30')}>
                     <div className="flex h-full flex-col gap-3 p-5">
                       <div className="flex items-center justify-between">
                         <StatusBadge status={w.status} />
@@ -64,14 +60,11 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
                       {w.error && <p className="relative z-20 text-[13px] text-destructive">{w.error}</p>}
                       <div className="relative z-20 mt-auto flex gap-2 pt-1"><PowerButtons w={w} /></div>
                     </div>
-                  </MagicCard>
-                </BlurFade>
-                  {w.status === 'running' && <BorderBeam size={90} duration={6} colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.1 150)" className="z-30" />}
               </li>
             )
           })}
         </ul>
       </>}
-    </BlurFade>
+    </div>
   )
 }
