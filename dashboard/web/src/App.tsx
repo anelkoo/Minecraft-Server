@@ -45,11 +45,11 @@ export default function App() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
       {/* Colour lights that wander around behind the glass, each on its own path. */}
-      <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[100px] *:will-change-transform motion-reduce:*:animate-none!">
-        <div className="-top-40 -left-32 size-[34rem] animate-blob-a bg-[oklch(0.58_0.21_260.84/.38)] dark:bg-[oklch(0.58_0.21_260.84/.34)]" />
-        <div className="top-1/4 -right-40 size-[30rem] animate-blob-b bg-[oklch(0.72_0.19_150/.3)] dark:bg-[oklch(0.72_0.19_150/.24)]" />
-        <div className="-bottom-48 left-1/4 size-[28rem] animate-blob-c bg-[oklch(0.81_0.17_75.458/.3)] dark:bg-[oklch(0.81_0.17_75.458/.16)]" />
-        <div className="top-1/2 left-1/2 size-[22rem] animate-blob-b bg-[oklch(0.65_0.25_330/.2)] [animation-delay:-6s] [animation-direction:reverse] dark:bg-[oklch(0.65_0.25_330/.14)]" />
+      <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden">
+        <div className="blob -top-40 -left-32 size-[40rem]" />
+        <div className="blob top-1/4 -right-40 size-[36rem]" />
+        <div className="blob -bottom-48 left-1/4 size-[34rem]" />
+        <div className="blob top-1/2 left-1/2 size-[28rem]" />
       </div>
       <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
