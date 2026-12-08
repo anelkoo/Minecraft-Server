@@ -65,9 +65,9 @@
     --animate-pop-in: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
     --animate-pop-out: pop-out 0.18s ease-in forwards;
     --animate-line-in: line-in 0.35s ease-out;
-    --animate-blob-a: blob-a 22s ease-in-out infinite;
-    --animate-blob-b: blob-b 27s ease-in-out infinite;
-    --animate-blob-c: blob-c 19s ease-in-out infinite;
+    --animate-blob-a: blob-a 10s ease-in-out infinite;
+    --animate-blob-b: blob-b 13s ease-in-out infinite;
+    --animate-blob-c: blob-c 8s ease-in-out infinite;
   @keyframes pop-in {
   from {
     opacity: 0;
