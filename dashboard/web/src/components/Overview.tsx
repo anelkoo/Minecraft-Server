@@ -4,7 +4,7 @@ import { BorderBeam } from '@/components/ui/border-beam'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { MagicCard } from '@/components/ui/magic-card'
 import { TextAnimate } from '@/components/ui/text-animate'
-import { ActButton, Stat, StatusBadge } from '@/components/bits'
+import { ActButton, breakable, Stat, StatusBadge } from '@/components/bits'
 import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
 
 export function PowerButtons({ w }: { w: World }) {
@@ -59,7 +59,7 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
                       </p>
                       <div className="relative z-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg border bg-background/60 px-3 py-2.5">
                         <span className="col-span-2 text-xs text-muted-foreground">{label}</span>
-                        <span className="min-w-0 font-mono text-sm break-all">{addr}</span>
+                        <span className="min-w-0 font-mono text-sm [overflow-wrap:anywhere]">{breakable(addr)}</span>
                         <Button variant="outline" size="sm" onClick={() => copy(addr)} aria-label={`${label}-Adresse kopieren`}><Copy />Kopieren</Button>
                       </div>
                       {w.error && <p className="relative z-20 text-[13px] text-destructive">{w.error}</p>}

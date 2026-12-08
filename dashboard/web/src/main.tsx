@@ -10,6 +10,8 @@ if (localStorage.getItem('calm') === '1') {
   document.documentElement.classList.add('calm')
 }
 
+if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark') // before the first paint
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {/* "Reduce motion" in the system turns the animations off. */}

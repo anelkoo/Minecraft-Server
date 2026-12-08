@@ -16,7 +16,7 @@ export function Playit({ s }: { s: Status }) {
   )
   // Connected: one quiet line, nothing to do.
   if (p.connected) return (
-    <p aria-live="polite" className="order-3 flex items-center gap-2 px-2 text-xs text-muted-foreground md:order-none">
+    <p aria-live="polite" className="order-3 flex w-full items-center gap-2 px-2 text-xs text-muted-foreground md:order-none">
       <span aria-hidden className="size-1.5 rounded-full bg-success shadow-[0_0_8px_var(--color-success)]" />Online über playit.gg
     </p>
   )

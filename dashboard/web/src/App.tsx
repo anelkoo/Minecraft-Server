@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Leaf, Plus, Sparkles } from 'lucide-react'
+import { Leaf, Moon, Plus, Sparkles, Sun } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { motion } from 'motion/react'
@@ -31,6 +31,12 @@ export default function App() {
   const id = useRoute()
   const [creating, setCreating] = useState(false)
   const calm = document.documentElement.classList.contains('calm')
+  // Dark is the default; the choice is kept per browser.
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }, [dark])
   const world = s?.worlds.find(w => w.id === id)
 
   useEffect(() => { if (s && id && !world) location.hash = '#/' }, [s, id, world]) // deleted world or bad link
@@ -38,15 +44,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
-      {/* Slowly drifting colour light behind the glass. */}
-      <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[110px] *:will-change-transform *:animate-drift motion-reduce:*:animate-none">
-        <div className="-top-48 -left-32 size-[38rem] bg-[oklch(0.58_0.21_260.84/.32)]" />
-        <div className="top-1/3 -right-48 size-[34rem] bg-[oklch(0.72_0.19_150/.22)] [animation-delay:-8s]" />
-        <div className="-bottom-56 left-1/3 size-[30rem] bg-[oklch(0.81_0.17_75.458/.14)] [animation-delay:-16s]" />
+      {/* Colour lights that wander around behind the glass, each on its own path. */}
+      <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[100px] *:will-change-transform motion-reduce:*:animate-none!">
+        <div className="-top-40 -left-32 size-[34rem] animate-blob-a bg-[oklch(0.58_0.21_260.84/.38)] dark:bg-[oklch(0.58_0.21_260.84/.34)]" />
+        <div className="top-1/4 -right-40 size-[30rem] animate-blob-b bg-[oklch(0.72_0.19_150/.3)] dark:bg-[oklch(0.72_0.19_150/.24)]" />
+        <div className="-bottom-48 left-1/4 size-[28rem] animate-blob-c bg-[oklch(0.81_0.17_75.458/.3)] dark:bg-[oklch(0.81_0.17_75.458/.16)]" />
+        <div className="top-1/2 left-1/2 size-[22rem] animate-blob-b bg-[oklch(0.65_0.25_330/.2)] [animation-delay:-11s] [animation-direction:reverse] dark:bg-[oklch(0.65_0.25_330/.14)]" />
       </div>
       <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-          <GrassBlock /><AnimatedGradientText colorFrom="#ffffff" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
+          <GrassBlock /><AnimatedGradientText colorFrom="var(--color-foreground)" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
         </a>
         <nav aria-label="Navigation" className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
           <NavLink href="#/" current={!id}>Übersicht</NavLink>
@@ -61,20 +68,29 @@ export default function App() {
           {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
-        <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: 'dark' }}>
-          <GlassButton variant="secondary" onClick={() => setCreating(true)} className="ml-auto font-semibold md:ml-0 md:w-full">
+        <div className="order-2 md:order-none">
+        <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
+          <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
             <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />Neue Welt</span>
           </GlassButton>
         </GlassSystemProvider>
+        </div>
         {s && <Playit s={s} />}
-        <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }}
-          className="hidden items-center gap-2 px-2 text-xs text-muted-foreground hover:text-foreground md:flex">
-          {calm ? <Sparkles className="size-3.5" /> : <Leaf className="size-3.5" />}{calm ? 'Mit Effekten' : 'Schlichte Ansicht'}
-        </button>
+        {/* View switches; on phones only the icons. */}
+        <div className="order-1 ml-auto flex items-center md:order-none md:ml-0 md:flex-col md:items-stretch">
+          <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
+            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
+            {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? 'Helles Design' : 'Dunkles Design'}</span>
+          </button>
+          <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }} aria-label={calm ? 'Mit Effekten' : 'Schlichte Ansicht'}
+            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
+            {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? 'Mit Effekten' : 'Schlichte Ansicht'}</span>
+          </button>
+        </div>
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        <ScrollProgress className="calm:hidden h-0.5 from-[oklch(0.58_0.21_260.84)] via-white to-[oklch(0.72_0.19_150)]" />
+        <ScrollProgress className="calm:hidden h-0.5 from-[oklch(0.58_0.21_260.84)] via-foreground to-[oklch(0.72_0.19_150)]" />
         <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="calm:hidden -z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
@@ -90,7 +106,7 @@ export default function App() {
 
       <CreateWorldDialog open={creating} onOpenChange={setCreating} />
       <ConfirmHost />
-      <Toaster position="bottom-center" richColors />
+      <Toaster position="bottom-center" richColors theme={dark ? 'dark' : 'light'} />
     </div>
   )
 }

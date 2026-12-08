@@ -78,7 +78,7 @@ export function ConsoleTab({ w }: { w: World }) {
         </span>
       </div>
       <pre ref={log} tabIndex={0} aria-label="Server-Log"
-        className="h-[460px] overflow-auto bg-black/40 p-4 font-mono text-[13px]/5 break-words whitespace-pre-wrap text-[#d7dde6] focus-visible:outline-none" />
+        className="h-[460px] overflow-auto bg-black/85 dark:bg-black/40 p-4 font-mono text-[13px]/5 break-words whitespace-pre-wrap text-[#d7dde6] focus-visible:outline-none" />
     </div>
     <form onSubmit={send} className="group flex gap-2">
       <div className="relative flex-1">

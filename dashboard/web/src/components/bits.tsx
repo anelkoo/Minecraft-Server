@@ -15,6 +15,9 @@ export const GrassBlock = ({ className }: { className?: string }) => (
   <span aria-hidden className={cn('block size-6 shrink-0 rounded-md bg-[linear-gradient(var(--color-grass)_0_38%,var(--color-dirt)_38%)] shadow-[inset_0_-2px_0_rgb(0_0_0/.25)]', className)} />
 )
 
+/** Lets an address wrap after its dots and colon instead of in the middle of a word. */
+export const breakable = (s: string) => s.split(/(?<=[.:])/).flatMap((p, i) => i ? [<wbr key={i} />, p] : [p])
+
 const tone = (s: World['status']) => (s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy')
 
 /** Coloured dot; pulses while the world runs. */

@@ -6,7 +6,7 @@ import { BlurFade } from '@/components/ui/blur-fade'
 import { ShineBorder } from '@/components/ui/shine-border'
 import { TextAnimate } from '@/components/ui/text-animate'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ActButton, Stat, StatusBadge } from '@/components/bits'
+import { ActButton, breakable, Stat, StatusBadge } from '@/components/bits'
 import { PowerButtons } from '@/components/Overview'
 import { connectPlayit } from '@/components/Playit'
 import { ConsoleTab } from '@/components/tabs/ConsoleTab'
@@ -47,7 +47,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
       <Tabs value={tab} onValueChange={select}>
         <TabsList className="max-w-full justify-start overflow-x-auto [scrollbar-width:none]">
           {/* The active pill slides from tab to tab. */}
-          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k} className="data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
+          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-2 data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
             {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{v}</span>
           </TabsTrigger>)}
@@ -69,7 +69,7 @@ function Addresses({ s, w }: { s: Status; w: World }) {
   const row = (label: string, value: React.ReactNode, copyText?: string) => (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[220px_minmax(0,1fr)_auto]">
       <span className="col-span-2 text-[13px] text-muted-foreground md:col-span-1">{label}</span>
-      {copyText ? <span className="min-w-0 font-mono text-[17px] font-medium break-all">{value}</span> : <span className="col-span-2 text-sm">{value}</span>}
+      {copyText ? <span className="min-w-0 font-mono text-[15px] font-medium [overflow-wrap:anywhere] md:text-[17px]">{typeof value === 'string' ? breakable(value) : value}</span> : <span className="col-span-2 text-sm">{value}</span>}
       {copyText && <Button variant="outline" size="sm" onClick={() => copy(copyText)}><Copy />Kopieren</Button>}
     </div>
   )
