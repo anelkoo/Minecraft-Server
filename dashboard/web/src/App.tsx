@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { History, Plus } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { Button } from '@/components/ui/button'
+import { BackgroundGrid } from '@/components/ui/background-grid'
 import { ConfirmHost, GrassBlock, StatusDot } from '@/components/bits'
 import { CreateWorldDialog } from '@/components/CreateWorldDialog'
 import { Playit } from '@/components/Playit'
@@ -59,8 +60,7 @@ export default function App() {
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        {/* Dot grid as one static CSS background: no JS, no repaint. */}
-        <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-96 bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(ellipse_at_top,white,transparent_70%)]" />
+        <BackgroundGrid />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
