@@ -5,10 +5,22 @@ import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
-import { ActButton } from '@/components/bits'
+import { ActButton, confirm } from '@/components/bits'
 import { Select } from '@/components/CreateWorldDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
-import { abc, act, api, packDone, type Mod, type World } from '@/lib/api'
+import { abc, act, api, packDone, whyNot, type Incompatible, type Mod, type World } from '@/lib/api'
+
+/** Step 2 of adding a modpack: say what doesn't fit the world's version, then add the rest if wanted. */
+async function addPack(w: World, check: Promise<{ token: string; name: string; incompatible: Incompatible[] }>) {
+  const r = await check
+  const n = r.incompatible.length
+  if (n && !(await confirm({
+    title: n === 1 ? `1 Teil von ${r.name} passt nicht` : `${n} Teile von ${r.name} passen nicht`,
+    text: `Für Minecraft ${w.version} gibt es davon keine Version:\n\n${r.incompatible.map(i => `• ${whyNot(i)}`).join('\n')}\n\nDen Rest trotzdem hinzufügen? Was nicht passt, bleibt draußen.`,
+    ok: 'Rest hinzufügen',
+  }))) return
+  packDone(await api(`/api/worlds/${w.id}/packs/apply`, { body: { token: r.token } }))
+}
 
 type Hit = { slug: string; title: string; description: string; icon?: string; clientOnly: boolean; clientToo: boolean }
 const TYPES = { mod: 'Mods', shader: 'Shader', resourcepack: 'Ressourcenpakete', datapack: 'Datenpakete', modpack: 'Modpacks' }
@@ -106,7 +118,7 @@ export function ModsTab({ w }: { w: World }) {
       </List>
       <UploadButton accept=".mrpack" onFiles={([f]) => f && act(() => {
         toast(`${f.name} wird ausgepackt …`)
-        return api(`/api/worlds/${w.id}/mrpack`, { raw: f }).then(packDone)
+        return addPack(w, api(`/api/worlds/${w.id}/mrpack`, { raw: f }))
       })}>.mrpack hochladen</UploadButton>
     </Section>
   </>
@@ -134,7 +146,7 @@ function Search({ w }: { w: World }) {
     ? (w.packs ?? []).some(p => p.slug === m.slug)
     : [...w.mods, ...w.clientMods, ...(w.extras ?? [])].some(x => x.slug === m.slug)
   const add = (m: Hit) => res!.type === 'modpack'
-    ? act(() => { toast(`${m.title} wird geladen und ausgepackt …`); return api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } }).then(packDone) })
+    ? act(() => { toast(`${m.title} wird geladen und ausgepackt …`); return addPack(w, api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } })) })
     : act(() => api(`/api/worlds/${w.id}/mods`, { body: { ...m, type: res!.type } }),
       res!.type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`)
 

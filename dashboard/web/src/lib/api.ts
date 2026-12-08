@@ -62,6 +62,20 @@ export const versionText = (w: World) => (w.modpack ? 'Modpack' : `Fabric ${w.ve
 export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'))
 export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), 'de', { sensitivity: 'base' }))
 
+/** Something that has no file for the world's Minecraft version; `missing` = the dependency that hasn't. */
+export type Incompatible = { slug: string; title: string; type?: string; missing?: string }
+export const whyNot = (i: Incompatible) => (i.missing ? `${i.title} (braucht ${i.missing})` : i.title)
+
+/** Checks the world's lists before a start or export. What doesn't fit gets a toast with a remove button. */
+export async function checkFirst(w: World) {
+  const r = await api<{ incompatible: Incompatible[] }>(`/api/worlds/${w.id}/check`).catch(() => null) // Modrinth down: don't block
+  for (const i of r?.incompatible ?? []) toast.warning(`${whyNot(i)} passt nicht zu Minecraft ${w.version}.`, {
+    duration: 30000,
+    action: { label: 'Entfernen', onClick: () => act(() => api(`/api/worlds/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), `${i.title} entfernt`) },
+  })
+  return !r?.incompatible.length
+}
+
 /** Toast after a modpack was unpacked, with what didn't fit. */
 export function packDone(r: { world: World; mc: string; skipped: string[] }) {
   const w = r.world

@@ -8,7 +8,7 @@ import { state, save, getWorld, freePort, worldDir, type World } from './store.t
 import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cname, ensureWorldNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as playit from './playit.ts';
-import { buildIndex, zipOne, unzip, sortPack } from './mrpack.ts';
+import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 
 const app = express();
 app.use(express.json());
@@ -250,12 +250,37 @@ app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
   res.json(await view(w));
 });
 
-// A .mrpack is unpacked: each mod, shader and resource pack goes into its own list.
-// The pack remembers what it added, so removing it takes exactly that out again.
-async function importPack(w: World, file: Buffer, slug?: string) {
-  let zip, index;
+// What doesn't fit the world's Minecraft version stops the server start and the friends export, so it's caught up front.
+app.get('/api/worlds/:id/check', async (req, res) => {
+  const w = getWorld(req.params.id);
+  res.json({ incompatible: w.version ? await incompatible([...w.mods, ...w.clientMods, ...(w.extras ?? [])], w.version, modrinth) : [] });
+});
+
+// A .mrpack is unpacked in two steps: checkPack says what doesn't fit the world's version,
+// then /packs/apply adds the rest. Each mod, shader and resource pack goes into its own list.
+const pending = new Map<string, { world: string; apply: () => Promise<unknown> }>();
+async function checkPack(w: World, file: Buffer, slug?: string) {
+  let zip: ReturnType<typeof unzip>, index: any;
   try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);
+  const notOk = w.version ? await incompatible([...p.mods, ...p.clientMods, ...p.extras], w.version, modrinth) : [];
+  const skip = new Set(notOk.map(i => i.slug));
+  const fit = <T extends { slug: string }>(l: T[]) => l.filter(i => !skip.has(i.slug));
+  const token = randomBytes(8).toString('hex');
+  pending.set(token, { world: w.id, apply: () => importPack(w, zip, index, { ...p, mods: fit(p.mods), clientMods: fit(p.clientMods), extras: fit(p.extras) }, slug) });
+  setTimeout(() => pending.delete(token), 15 * 60_000);
+  return { token, name: str(index.name, 80) || 'Modpack', incompatible: notOk };
+}
+
+app.post('/api/worlds/:id/packs/apply', async (req, res) => {
+  const p = pending.get(str(req.body.token, 20));
+  if (!p || p.world !== req.params.id) throw bad('Abgelaufen. Füge das Modpack bitte noch einmal hinzu.');
+  pending.delete(str(req.body.token, 20));
+  res.json(await p.apply());
+});
+
+// The pack remembers what it added, so removing it takes exactly that out again.
+async function importPack(w: World, zip: ReturnType<typeof unzip>, index: any, p: Awaited<ReturnType<typeof sortPack>>, slug?: string) {
   const added = { slugs: [] as string[], jars: [] as string[], uses: [] as string[], usesJars: [] as string[] };
   const all = [...w.mods, ...w.clientMods, ...(w.extras ??= [])];
   // Only what the world doesn't have in any list yet counts as added by this pack.
@@ -290,7 +315,7 @@ async function importPack(w: World, file: Buffer, slug?: string) {
 }
 
 app.post('/api/worlds/:id/mrpack', upload, async (req, res) => {
-  res.json(await importPack(getWorld(req.params.id), req.body));
+  res.json(await checkPack(getWorld(req.params.id), req.body));
 });
 
 // Modrinth modpack: the newest .mrpack for the world's version (newest at all only if the world has none), unpacked the same way.
@@ -305,7 +330,7 @@ app.post('/api/worlds/:id/modpacks', async (req, res) => {
   if (!f) throw bad(`Keine Fabric-Version von diesem Modpack${w.version ? ` für Minecraft ${w.version}` : ''} gefunden`);
   const r = await fetch(f.url, { headers: UA });
   if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
-  res.json(await importPack(w, Buffer.from(await r.arrayBuffer()), slug));
+  res.json(await checkPack(w, Buffer.from(await r.arrayBuffer()), slug));
 });
 
 app.delete('/api/worlds/:id/packs/:date', async (req, res) => {

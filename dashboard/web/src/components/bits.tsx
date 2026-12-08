@@ -68,7 +68,7 @@ export function ConfirmHost() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
-          <AlertDialogDescription>{ask?.text}</AlertDialogDescription>
+          <AlertDialogDescription className="max-h-[50vh] overflow-y-auto whitespace-pre-line">{ask?.text}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           {/* Destructive actions never get the default focus. */}

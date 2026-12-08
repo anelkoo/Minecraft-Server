@@ -2,11 +2,13 @@ import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ActButton, Stat, StatusBadge } from '@/components/bits'
 import { cn } from '@/lib/utils'
-import { MODES, act, api, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
+import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
 
 export function PowerButtons({ w }: { w: World }) {
   const disabled = !['stopped', 'running', 'starting'].includes(w.status)
-  const run = (action: string, done: string) => () => act(() => api(`/api/worlds/${w.id}/${action}`, { body: {} }), done)
+  // Mods that don't fit the version would stop the start halfway, so they're reported first.
+  const run = (action: string, done: string) => async () => action !== 'stop' && !(await checkFirst(w)) ? false
+    : act(() => api(`/api/worlds/${w.id}/${action}`, { body: {} }), done)
   return w.status === 'stopped'
     ? <ActButton disabled={disabled} run={run('start', 'Welt startet. Der erste Start dauert ein paar Minuten.')}>Starten</ActButton>
     : <>

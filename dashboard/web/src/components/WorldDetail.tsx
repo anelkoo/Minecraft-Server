@@ -10,7 +10,7 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { MODES, act, api, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
+import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
 
 const TABS = { console: 'Konsole', players: 'Spieler', mods: 'Mods', backups: 'Backups', settings: 'Einstellungen' }
 
@@ -87,7 +87,7 @@ function FriendsPack({ w }: { w: World }) {
       <a className="text-primary hover:underline" href={`https://modrinth.com/modpack/${w.modpack}`} target="_blank" rel="noopener">{w.modpack} auf Modrinth</a>.
     </p>
   )
-  const download = (modsOnly: boolean) => act(async () => {
+  const download = async (modsOnly: boolean) => await checkFirst(w) && act(async () => {
     const r = await fetch(`/api/worlds/${w.id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`)
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`)
     const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'welt.mrpack'

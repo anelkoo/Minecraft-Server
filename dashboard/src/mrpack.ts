@@ -6,19 +6,57 @@ import type { World } from './store.ts';
 type GetJson = (url: string) => Promise<any>;
 const API = 'https://api.modrinth.com/v2';
 
-/** Newest release for the world's version, like itzg picks it for the server. */
-async function resolve(idOrSlug: string, mc: string, get: GetJson, loader = 'fabric') {
+/** Newest release for the world's version, like itzg picks it for the server; null if there is none. */
+async function latest(idOrSlug: string, mc: string, get: GetJson, loader = 'fabric') {
   const q = `loaders=${encodeURIComponent(JSON.stringify([loader]))}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
   const versions: any[] = await get(`${API}/project/${encodeURIComponent(idOrSlug)}/version?${q}`);
-  const v = versions.find(x => x.version_type === 'release') ?? versions[0];
-  if (!v) throw new Error(`Keine Fabric-Version von „${idOrSlug}“ für Minecraft ${mc}`);
-  return v;
+  return versions.find(x => x.version_type === 'release') ?? versions[0] ?? null;
+}
+
+// Files made for Fabric and NeoForge at once list the dependencies of both, e.g. Zoomify needs
+// KotlinLangForge (1vrSzlao) only on NeoForge. A dependency that doesn't exist for this loader at all is skipped.
+const project = (id: string, get: GetJson) => get(`${API}/project/${encodeURIComponent(id)}`).catch(() => null);
+const otherLoader = async (id: string, loader: string, get: GetJson) => {
+  const p = await project(id, get);
+  return !!p?.loaders && !p.loaders.includes(loader);
+};
+
+const LOADER: Record<string, string> = { shader: 'iris', resourcepack: 'minecraft', datapack: 'datapack' };
+
+/** Items with no file for this Minecraft version, or whose required dependencies (followed all the way down) have none.
+ * Those would stop the server start and the export for friends. `missing` names the dependency that is the problem. */
+export async function incompatible<T extends { slug: string; type?: string }>(items: T[], mc: string, get: GetJson) {
+  const cache = new Map<string, Promise<any>>();
+  const find = (id: string, loader: string) => {
+    if (!cache.has(id + loader)) cache.set(id + loader, latest(id, mc, get, loader));
+    return cache.get(id + loader)!;
+  };
+  // Returns the first project on the way that has no fitting file, or null if everything fits.
+  const blocker = async (id: string, loader: string, seen: Set<string>, dep = true): Promise<string | null> => {
+    const v = await find(id, loader);
+    if (!v) return dep && await otherLoader(id, loader, get) ? null : id;
+    for (const d of v.dependencies ?? []) {
+      if (d.dependency_type !== 'required' || !d.project_id || seen.has(d.project_id)) continue;
+      seen.add(d.project_id);
+      const b = await blocker(d.project_id, 'fabric', seen);
+      if (b) return b;
+    }
+    return null;
+  };
+  const found = await Promise.all(items.map(i => blocker(i.slug, LOADER[i.type!] ?? 'fabric', new Set([i.slug]), false)));
+  return Promise.all(items.flatMap((i, k) => {
+    const b = found[k];
+    if (!b) return [];
+    if (b === i.slug) return [{ ...i, missing: undefined as string | undefined }];
+    // Dependencies only come as project ids; show their name instead.
+    return [project(b, get).then(p => ({ ...i, missing: (p?.title ?? b) as string | undefined }))];
+  }));
 }
 
 export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
   // Required mods for friends, then optional client-only mods; dependencies follow their parent's env.
   const extras = modsOnly ? [] : (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
-  const queue = [
+  const queue: { id: string; env: string; dir: string; loader: string; dep?: boolean }[] = [
     ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: 'fabric' })),
     ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: 'fabric' })),
     // Shaders need Iris (which pulls in Sodium as its dependency).
@@ -31,8 +69,12 @@ export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
   const seen = new Set<string>();
   const files = [];
   while (queue.length) {
-    const { id, env, dir, loader } = queue.shift()!;
-    const v = await resolve(id, w.version, get, loader);
+    const { id, env, dir, loader, dep } = queue.shift()!;
+    const v = await latest(id, w.version, get, loader);
+    if (!v) {
+      if (dep && await otherLoader(id, loader, get)) continue;
+      throw new Error(`Keine passende Version von „${(await project(id, get))?.title ?? id}“ für Minecraft ${w.version}`);
+    }
     if (seen.has(v.project_id)) continue;
     seen.add(v.project_id);
     const f = v.files.find((x: any) => x.primary) ?? v.files[0];
@@ -40,7 +82,7 @@ export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
       path: `${dir}/${f.filename}`, hashes: { sha1: f.hashes.sha1, sha512: f.hashes.sha512 },
       env: { client: env, server: 'unsupported' }, downloads: [f.url], fileSize: f.size,
     });
-    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env, dir: 'mods', loader: 'fabric' });
+    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env, dir: 'mods', loader: 'fabric', dep: true });
   }
   const loaders: any[] = await get('https://meta.fabricmc.net/v2/versions/loader');
   return {

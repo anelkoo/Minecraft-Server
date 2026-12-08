@@ -434,7 +434,7 @@ function tabMods(w) {
         if (!b) return;
         const m = hits[b.dataset.i];
         const call = type === 'modpack'
-          ? () => { toast(`${m.title} wird geladen und ausgepackt …`); return api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } }).then(packDone); }
+          ? () => { toast(`${m.title} wird geladen und ausgepackt …`); return api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } }).then(r => applyPack(w, r)).then(packDone); }
           : () => api(`/api/worlds/${w.id}/mods`, { body: { ...m, type } });
         act(b, call, type === 'modpack' ? null : type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`).then(() => {
           // Keep the search open so several mods can be added in a row.
@@ -454,12 +454,18 @@ function tabMods(w) {
   };
   $('#mrpack-input').onchange = async e => {
     const f = e.target.files[0];
-    if (f) await act(null, () => { toast(`${f.name} wird ausgepackt …`); return api(`/api/worlds/${w.id}/mrpack`, { raw: f }).then(packDone); });
+    if (f) await act(null, () => { toast(`${f.name} wird ausgepackt …`); return api(`/api/worlds/${w.id}/mrpack`, { raw: f }).then(r => applyPack(w, r)).then(packDone); });
     renderTab();
   };
 }
 
 /** Toast after a modpack was unpacked, with what didn't fit. */
+// Old dashboard: no question, what doesn't fit the world's version is simply left out.
+function applyPack(w, r) {
+  if (r.incompatible.length) toast(`Nicht passend, ausgelassen: ${r.incompatible.map(i => i.title).join(', ')}`);
+  return api(`/api/worlds/${w.id}/packs/apply`, { body: { token: r.token } });
+}
+
 function packDone(r) {
   const w = r.world;
   const notes = [r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',

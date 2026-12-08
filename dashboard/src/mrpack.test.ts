@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { crc32 } from 'node:zlib';
-import { buildIndex, zipOne, unzip, sortPack } from './mrpack.ts';
+import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 
 const file = (name: string) => ({ primary: true, filename: name, url: `https://cdn.modrinth.com/${name}`, size: 1, hashes: { sha1: 'a', sha512: 'b' } });
 const versions: Record<string, any> = {
@@ -80,4 +80,29 @@ test('pack files land in the right lists', async () => {
   assert.deepStrictEqual(r.extras.map(e => [e.slug, e.type]), [['bsl', 'shader'], ['fresh', 'resourcepack']]);
   assert.deepStrictEqual(r.jars, [{ name: 'private.jar', url: 'https://x/mods/private.jar' }]);
   assert.deepStrictEqual(r.skipped, ['resourcepacks/own.zip']);
+});
+
+test('incompatible: no file for the version, or a required dependency without one', async () => {
+  const v = (deps: string[] = []) => [{ version_type: 'release', dependencies: deps.map(project_id => ({ dependency_type: 'required', project_id })) }];
+  // multi: a Fabric+NeoForge file whose NeoForge-only dependency (KLF) doesn't count on Fabric.
+  const has: Record<string, any[]> = { ok: v(['FAPI']), FAPI: v(), parent: v(['vR1sZl']), vR1sZl: [], old: [], fresh: v(), multi: v(['KLF']), KLF: [] };
+  const urls: string[] = [];
+  const get = async (url: string) => {
+    urls.push(url);
+    const id = decodeURIComponent(url.split('/project/')[1].split('/')[0].split('?')[0]);
+    return url.includes('/version?') ? has[id] : { title: id === 'vR1sZl' ? 'Kleine Lib' : id, loaders: id === 'KLF' ? ['neoforge'] : ['fabric'] };
+  };
+  const r = await incompatible([{ slug: 'ok' }, { slug: 'multi' }, { slug: 'parent' }, { slug: 'old' }, { slug: 'fresh', type: 'resourcepack' }], '26.3', get);
+  assert.deepStrictEqual(r, [{ slug: 'parent', missing: 'Kleine Lib' }, { slug: 'old', missing: undefined }]);
+  assert.ok(urls.some(u => u.includes('/project/fresh/version?loaders=%5B%22minecraft%22%5D')));
+});
+
+test('export skips a dependency that only exists for another loader', async () => {
+  const rel = (id: string, deps: string[] = []) => [{ project_id: id, version_type: 'release', files: [file(`${id}.jar`)], dependencies: deps.map(project_id => ({ dependency_type: 'required', project_id })) }];
+  const has: Record<string, any[]> = { zoomify: rel('Z', ['1vrSzlao', 'FLK']), '1vrSzlao': [], FLK: rel('FLK') };
+  const get = async (url: string) => url.includes('fabricmc') ? [{ version: '0.17.0', stable: true }]
+    : url.includes('/version?') ? has[decodeURIComponent(url.split('/project/')[1].split('/')[0])]
+    : { title: 'KotlinLangForge', loaders: ['forge', 'neoforge'] };
+  const idx = await buildIndex({ name: 'T', version: '26.3', mods: [], clientMods: [{ slug: 'zoomify' }] } as any, get);
+  assert.deepStrictEqual(idx.files.map(f => f.path), ['mods/Z.jar', 'mods/FLK.jar']);
 });
