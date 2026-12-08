@@ -11,7 +11,7 @@
 @custom-variant calm (&:where(.calm, .calm *));
 
 @theme inline {
-    --color-amber: oklch(0.83 0.16 84);
+    --color-amber: var(--amber);
     --color-grass: #5aa94b;
     --color-success: oklch(0.72 0.19 150);
     --color-dirt: #8a5a33;
@@ -141,6 +141,7 @@
 }
 
 :root {
+    --amber: oklch(0.52 0.13 70); /* darker yellow so it stays readable on white */
     --background: oklch(0.99 0 0);
     --foreground: oklch(0 0 0);
     --card: oklch(1 0 0 / 60%);
@@ -177,6 +178,7 @@
 
 /* Vercel theme by serafimcloud (21st.dev); card, popover and sidebar are see-through for the glass look. */
 .dark {
+    --amber: oklch(0.83 0.16 84);
     --background: oklch(0 0 0);
     --foreground: oklch(1 0 0);
     --card: oklch(0.14 0 0 / 55%);

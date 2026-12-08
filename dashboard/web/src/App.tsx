@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Leaf, Moon, Plus, Sparkles, Sun } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { motion } from 'motion/react'
 import { AnimatedGridPattern } from '@/components/ui/animated-grid-pattern'
 import { AnimatedGradientText } from '@/components/ui/animated-gradient-text'
@@ -75,6 +76,12 @@ export default function App() {
           </GlassButton>
         </GlassSystemProvider>
         </div>
+        {/* Phones have no world list in the sidebar; this picker takes its place. */}
+        {s && <NativeSelect aria-label="Welt wählen" value={world ? world.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
+          onChange={e => { location.hash = e.target.value ? `#/welt/${e.target.value}` : '#/' }}>
+          <NativeSelectOption value="">Übersicht</NativeSelectOption>
+          {s.worlds.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ' · läuft' : ''}</NativeSelectOption>)}
+        </NativeSelect>}
         {s && <Playit s={s} />}
         {/* View switches; on phones only the icons. */}
         <div className="order-1 ml-auto flex items-center md:order-none md:ml-0 md:flex-col md:items-stretch">
