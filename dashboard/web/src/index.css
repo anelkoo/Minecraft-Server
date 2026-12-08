@@ -2,15 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --color-amber: oklch(0.83 0.16 84);
     --color-grass: #5aa94b;
+    --color-success: oklch(0.72 0.19 150);
     --color-dirt: #8a5a33;
     --font-heading: var(--font-sans);
     --font-sans: 'Geist Variable', sans-serif;
+    --font-mono: 'Geist Mono Variable', monospace;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,6 +58,36 @@
     --animate-gradient: gradient 8s linear infinite;
     --animate-shine: shine var(--duration) infinite linear;
     --animate-rippling: rippling var(--duration) ease-out;
+    --animate-pop-in: pop-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    --animate-pop-out: pop-out 0.18s ease-in forwards;
+    --animate-line-in: line-in 0.35s ease-out;
+    --animate-drift: drift 24s ease-in-out infinite alternate;
+  @keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(16px);
+    filter: blur(8px);
+        }
+    }
+  @keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+    filter: blur(4px);
+        }
+    }
+  @keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+    filter: blur(2px);
+        }
+    }
+  @keyframes drift {
+  to {
+    transform: translate3d(6vw, 4vh, 0) scale(1.15);
+        }
+    }
   @keyframes shimmer-slide {
   to {
     transform: translate(calc(100cqw - 100%), 0);
@@ -144,38 +177,40 @@
     --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* Vercel theme by serafimcloud (21st.dev); card, popover and sidebar are see-through for the glass look. */
 .dark {
-    --background: oklch(0.155 0.014 262);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.195 0.018 262);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.215 0.02 262);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.723 0.192 149.6);
-    --primary-foreground: oklch(0.2 0.05 152);
-    --secondary: oklch(0.26 0.02 262);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.26 0.02 262);
-    --muted-foreground: oklch(0.71 0.025 257);
-    --accent: oklch(0.28 0.022 262);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.723 0.192 149.6);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.17 0.016 262);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.723 0.192 149.6);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.24 0.02 262);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.723 0.192 149.6);
+    --background: oklch(0 0 0);
+    --foreground: oklch(1 0 0);
+    --card: oklch(0.14 0 0 / 55%);
+    --card-foreground: oklch(1 0 0);
+    --popover: oklch(0.18 0 0 / 72%);
+    --popover-foreground: oklch(1 0 0);
+    --primary: oklch(1 0 0);
+    --primary-foreground: oklch(0 0 0);
+    --secondary: oklch(0.25 0 0);
+    --secondary-foreground: oklch(1 0 0);
+    --muted: oklch(0.23 0 0);
+    --muted-foreground: oklch(0.72 0 0);
+    --accent: oklch(0.32 0 0);
+    --accent-foreground: oklch(1 0 0);
+    --destructive: oklch(0.69 0.2 23.904);
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 18%);
+    --ring: oklch(0.72 0 0);
+    --chart-1: oklch(0.81 0.17 75.458);
+    --chart-2: oklch(0.58 0.21 260.84);
+    --chart-3: oklch(0.56 0 0);
+    --chart-4: oklch(0.44 0 0);
+    --chart-5: oklch(0.92 0 0);
+    --radius: 0.375rem;
+    --sidebar: oklch(0.08 0 0 / 55%);
+    --sidebar-foreground: oklch(1 0 0);
+    --sidebar-primary: oklch(1 0 0);
+    --sidebar-primary-foreground: oklch(0 0 0);
+    --sidebar-accent: oklch(1 0 0 / 8%);
+    --sidebar-accent-foreground: oklch(1 0 0);
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: oklch(0.72 0 0);
 }
 
 @layer base {
@@ -190,5 +225,21 @@
     }
   html {
     @apply font-sans;
+    }
+  /* Glass: everything on a see-through surface blurs what lies behind it. */
+  [class*="bg-card"], [class*="bg-popover"], [class*="bg-sidebar"], [data-sonner-toast] {
+    backdrop-filter: blur(18px) saturate(160%);
+    }
+  /* Dialog contents rise in one after another, after the box pops in. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot$="dialog-content"][data-state="open"] > * {
+      animation: rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      }
+    [data-slot$="dialog-content"][data-state="open"] > :nth-child(2) { animation-delay: 70ms; }
+    [data-slot$="dialog-content"][data-state="open"] > :nth-child(3) { animation-delay: 140ms; }
+    [data-slot$="dialog-content"][data-state="open"] > :nth-child(n+4) { animation-delay: 210ms; }
+    }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(10px); }
     }
 }

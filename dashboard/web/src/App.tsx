@@ -37,9 +37,15 @@ export default function App() {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
+      {/* Slowly drifting colour light behind the glass. */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[110px] *:will-change-transform *:animate-drift motion-reduce:*:animate-none">
+        <div className="-top-48 -left-32 size-[38rem] bg-[oklch(0.58_0.21_260.84/.32)]" />
+        <div className="top-1/3 -right-48 size-[34rem] bg-[oklch(0.72_0.19_150/.22)] [animation-delay:-8s]" />
+        <div className="-bottom-56 left-1/3 size-[30rem] bg-[oklch(0.81_0.17_75.458/.14)] [animation-delay:-16s]" />
+      </div>
       <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-          <GrassBlock /><AnimatedGradientText colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.12 120)">McServer</AnimatedGradientText>
+          <GrassBlock /><AnimatedGradientText colorFrom="#ffffff" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
         </a>
         <nav aria-label="Navigation" className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
           <NavLink href="#/" current={!id}>Übersicht</NavLink>
@@ -53,7 +59,7 @@ export default function App() {
           ))}
           {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
-        <ShimmerButton onClick={() => setCreating(true)} background="var(--color-primary)" shimmerColor="#ffffff" borderRadius="10px"
+        <ShimmerButton onClick={() => setCreating(true)} background="var(--color-primary)" shimmerColor="oklch(0.58 0.21 260.84)" borderRadius="10px"
           className="ml-auto h-10 gap-1.5 px-4 text-sm font-semibold text-primary-foreground md:ml-0 md:w-full">
           <Plus className="size-4" />Neue Welt
         </ShimmerButton>
@@ -64,7 +70,7 @@ export default function App() {
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        <ScrollProgress className="h-0.5 from-primary via-emerald-300 to-lime-300" />
+        <ScrollProgress className="h-0.5 from-[oklch(0.58_0.21_260.84)] via-white to-[oklch(0.72_0.19_150)]" />
         <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="-z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (

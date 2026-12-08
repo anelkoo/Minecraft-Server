@@ -45,7 +45,7 @@ export function BlurFade({
   const ref = useRef(null)
   const inViewResult = useInView(ref, { once: true, margin: inViewMargin })
   const isInView = !inView || inViewResult
-  const defaultVariants: Variants = {
+  const defaultVariants = {
     hidden: {
       [direction === "left" || direction === "right" ? "x" : "y"]:
         direction === "right" || direction === "down" ? -offset : offset,
@@ -56,8 +56,10 @@ export function BlurFade({
       [direction === "left" || direction === "right" ? "x" : "y"]: 0,
       opacity: 1,
       filter: `blur(0px)`,
+      // A leftover filter would stop the glass inside from blurring what lies behind the page.
+      transitionEnd: { filter: "none" },
     },
-  }
+  } as Variants
   const combinedVariants = variant ?? defaultVariants
 
   const hiddenFilter = getFilter(combinedVariants.hidden)

@@ -44,7 +44,7 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
             return (
               <li key={w.id} className="relative h-full rounded-2xl">
                 <BlurFade delay={0.06 * i} className="h-full">
-                  <MagicCard className="h-full rounded-2xl" gradientColor="oklch(0.723 0.192 149.6 / .07)" gradientFrom="oklch(0.723 0.192 149.6)" gradientTo="oklch(0.6 0.15 160)">
+                  <MagicCard className="h-full rounded-2xl" gradientColor="oklch(1 0 0 / .05)" gradientFrom="oklch(0.58 0.21 260.84)" gradientTo="oklch(0.72 0.19 150)">
                     <div className="flex h-full flex-col gap-3 p-5">
                       <div className="flex items-center justify-between">
                         <StatusBadge status={w.status} />

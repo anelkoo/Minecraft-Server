@@ -22,8 +22,8 @@ export function StatusDot({ status, className }: { status: World['status']; clas
   const t = tone(status)
   return (
     <span aria-hidden className={cn('relative flex size-2 shrink-0', className)}>
-      {t === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />}
-      <span className={cn('relative inline-flex size-2 rounded-full', t === 'ok' ? 'bg-primary' : t === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
+      {t === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
+      <span className={cn('relative inline-flex size-2 rounded-full', t === 'ok' ? 'bg-success' : t === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
     </span>
   )
 }
@@ -32,8 +32,8 @@ export function StatusBadge({ status }: { status: World['status'] }) {
   const t = tone(status)
   return (
     <span className={cn('inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium whitespace-nowrap',
-      t === 'ok' ? 'bg-primary/15 text-primary' : t === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
-      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{t === 'ok' ? <AnimatedShinyText className="mx-0 text-primary/80 via-white/90">{STATUS[status]}</AnimatedShinyText> : STATUS[status]}
+      t === 'ok' ? 'bg-success/15 text-success' : t === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
+      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{t === 'ok' ? <AnimatedShinyText className="mx-0 text-success/80 via-white/90">{STATUS[status]}</AnimatedShinyText> : STATUS[status]}
     </span>
   )
 }
@@ -41,7 +41,7 @@ export function StatusBadge({ status }: { status: World['status'] }) {
 /** Stat tile with a spotlight; numbers count to their new value. */
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
-    <MagicCard className="rounded-xl" gradientColor="oklch(0.723 0.192 149.6 / .08)" gradientFrom="oklch(0.723 0.192 149.6)" gradientTo="oklch(0.6 0.15 160)">
+    <MagicCard className="rounded-xl" gradientColor="oklch(1 0 0 / .06)" gradientFrom="oklch(0.58 0.21 260.84)" gradientTo="oklch(0.72 0.19 150)">
       <div className="grid gap-1 px-4.5 py-4">
         <span className="text-[13px] text-muted-foreground">{label}</span>
         <span className="text-2xl font-semibold tracking-tight tabular-nums">
