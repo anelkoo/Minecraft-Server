@@ -76,7 +76,7 @@ function Addresses({ s, w }: { s: Status; w: World }) {
   const inet = 'Freunde von außerhalb (Internet)'
   return (
     <section className="relative mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
-      <ShineBorder shineColor={['oklch(0.723 0.192 149.6)', 'oklch(0.9 0.12 120)']} duration={10} />
+      <ShineBorder shineColor={['oklch(0.723 0.192 149.6)', 'oklch(0.9 0.12 120)']} duration={10} className="calm:hidden" />
       {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
       {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
         ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'

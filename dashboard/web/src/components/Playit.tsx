@@ -14,10 +14,15 @@ export function Playit({ s }: { s: Status }) {
       <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />{text}
     </span>
   )
+  // Connected: one quiet line, nothing to do.
+  if (p.connected) return (
+    <p aria-live="polite" className="order-3 flex items-center gap-2 px-2 text-xs text-muted-foreground md:order-none">
+      <span aria-hidden className="size-1.5 rounded-full bg-success shadow-[0_0_8px_var(--color-success)]" />Online über playit.gg
+    </p>
+  )
   return (
     <section aria-live="polite" className="order-3 flex w-full flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 text-[13px] text-muted-foreground md:order-none md:flex-col md:items-start md:p-3">
-      {p.connected ? <>{badge('bg-success/15 text-success', 'bg-success', 'Internet-Zugang aktiv')}<p>über playit.gg</p></>
-        : p.claim?.status === 'waiting' ? <>
+      {p.claim?.status === 'waiting' ? <>
           {badge('bg-amber/15 text-amber', 'bg-amber', 'Warte auf Bestätigung')}
           <p>Öffne <a className="text-primary underline-offset-4 hover:underline" href={p.claim.url} target="_blank" rel="noopener">den Bestätigungslink</a>, melde dich an und bestätige.</p>
         </> : <>

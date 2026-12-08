@@ -1,3 +1,5 @@
+@layer theme, base, ogui, components, utilities;
+@import "open-glass-ui/styles.css" layer(ogui);
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -5,6 +7,8 @@
 @import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
+/* Plain view (no animations or effects), switched in the sidebar. */
+@custom-variant calm (&:where(.calm, .calm *));
 
 @theme inline {
     --color-amber: oklch(0.83 0.16 84);
@@ -230,6 +234,12 @@
   [class*="bg-card"], [class*="bg-popover"], [class*="bg-sidebar"], [data-sonner-toast] {
     backdrop-filter: blur(18px) saturate(160%);
     }
+  .calm *, .calm *::before, .calm *::after {
+    animation: none !important;
+    transition: none !important;
+    backdrop-filter: none !important;
+    }
+  .calm [data-slot="button"]::before, .calm .animate-rippling { display: none; }
   /* Dialog contents rise in one after another, after the box pops in. */
   @media (prefers-reduced-motion: no-preference) {
     [data-slot$="dialog-content"][data-state="open"] > * {

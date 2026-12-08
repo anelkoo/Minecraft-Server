@@ -67,7 +67,7 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
                     </div>
                   </MagicCard>
                 </BlurFade>
-                {w.status === 'running' && <BorderBeam size={90} duration={6} colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.1 150)" className="z-30" />}
+                {w.status === 'running' && <BorderBeam size={90} duration={6} colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.1 150)" className="z-30 calm:hidden" />}
               </li>
             )
           })}

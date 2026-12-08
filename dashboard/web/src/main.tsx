@@ -1,8 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MotionConfig } from 'motion/react'
+import { MotionConfig, MotionGlobalConfig } from 'motion/react'
 import './index.css'
 import App from './App.tsx'
+
+// Plain view: no motion at all, the effects themselves are hidden via the calm variant in CSS.
+if (localStorage.getItem('calm') === '1') {
+  MotionGlobalConfig.skipAnimations = true
+  document.documentElement.classList.add('calm')
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

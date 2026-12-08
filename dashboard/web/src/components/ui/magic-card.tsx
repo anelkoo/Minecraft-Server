@@ -34,7 +34,7 @@ export function MagicCard({
   const ref = React.useCallback((el: HTMLDivElement | null) => {
     if (!el) return
     cards.add(el)
-    if (!listening) { listening = true; addEventListener("pointermove", track, { passive: true }) }
+    if (!listening && !document.documentElement.classList.contains("calm")) { listening = true; addEventListener("pointermove", track, { passive: true }) }
     return () => { cards.delete(el) }
   }, [])
 
@@ -54,7 +54,7 @@ export function MagicCard({
       {/* Inside lights up only on the hovered card. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-px z-30 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100 [background:radial-gradient(var(--size)_circle_at_var(--mx)_var(--my),var(--spot),transparent_70%)]"
+        className="pointer-events-none absolute inset-px z-30 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100 calm:hidden [background:radial-gradient(var(--size)_circle_at_var(--mx)_var(--my),var(--spot),transparent_70%)]"
       />
       <div className="relative z-40">{children}</div>
     </div>

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { History, Plus } from 'lucide-react'
+import { Leaf, Plus, Sparkles } from 'lucide-react'
+import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { motion } from 'motion/react'
-import { ShimmerButton } from '@/components/ui/shimmer-button'
 import { AnimatedGridPattern } from '@/components/ui/animated-grid-pattern'
 import { AnimatedGradientText } from '@/components/ui/animated-gradient-text'
 import { ScrollProgress } from '@/components/ui/scroll-progress'
@@ -30,6 +30,7 @@ export default function App() {
   const s = useStatus()
   const id = useRoute()
   const [creating, setCreating] = useState(false)
+  const calm = document.documentElement.classList.contains('calm')
   const world = s?.worlds.find(w => w.id === id)
 
   useEffect(() => { if (s && id && !world) location.hash = '#/' }, [s, id, world]) // deleted world or bad link
@@ -38,7 +39,7 @@ export default function App() {
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
       {/* Slowly drifting colour light behind the glass. */}
-      <div aria-hidden className="pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[110px] *:will-change-transform *:animate-drift motion-reduce:*:animate-none">
+      <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden *:absolute *:rounded-full *:blur-[110px] *:will-change-transform *:animate-drift motion-reduce:*:animate-none">
         <div className="-top-48 -left-32 size-[38rem] bg-[oklch(0.58_0.21_260.84/.32)]" />
         <div className="top-1/3 -right-48 size-[34rem] bg-[oklch(0.72_0.19_150/.22)] [animation-delay:-8s]" />
         <div className="-bottom-56 left-1/3 size-[30rem] bg-[oklch(0.81_0.17_75.458/.14)] [animation-delay:-16s]" />
@@ -59,19 +60,22 @@ export default function App() {
           ))}
           {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
-        <ShimmerButton onClick={() => setCreating(true)} background="var(--color-primary)" shimmerColor="oklch(0.58 0.21 260.84)" borderRadius="10px"
-          className="ml-auto h-10 gap-1.5 px-4 text-sm font-semibold text-primary-foreground md:ml-0 md:w-full">
-          <Plus className="size-4" />Neue Welt
-        </ShimmerButton>
+        {/* Liquid glass button from OpenGlass UI. */}
+        <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: 'dark' }}>
+          <GlassButton variant="secondary" onClick={() => setCreating(true)} className="ml-auto font-semibold md:ml-0 md:w-full">
+            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />Neue Welt</span>
+          </GlassButton>
+        </GlassSystemProvider>
         {s && <Playit s={s} />}
-        <a href="/alt/" className="hidden items-center gap-2 px-2 text-xs text-muted-foreground hover:text-foreground md:flex">
-          <History className="size-3.5" />Altes Dashboard
-        </a>
+        <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }}
+          className="hidden items-center gap-2 px-2 text-xs text-muted-foreground hover:text-foreground md:flex">
+          {calm ? <Sparkles className="size-3.5" /> : <Leaf className="size-3.5" />}{calm ? 'Mit Effekten' : 'Schlichte Ansicht'}
+        </button>
       </aside>
 
       <main className="relative min-w-0 overflow-hidden">
-        <ScrollProgress className="h-0.5 from-[oklch(0.58_0.21_260.84)] via-white to-[oklch(0.72_0.19_150)]" />
-        <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="-z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
+        <ScrollProgress className="calm:hidden h-0.5 from-[oklch(0.58_0.21_260.84)] via-white to-[oklch(0.72_0.19_150)]" />
+        <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="calm:hidden -z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
