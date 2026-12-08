@@ -257,10 +257,10 @@
   will-change: transform;
 }
 .dark .blob { opacity: 0.45; }
-.blob:nth-child(1) { animation: blob-a 9s ease-in-out infinite, wander-color 14s linear infinite; }
-.blob:nth-child(2) { animation: blob-b 12s ease-in-out infinite, wander-color 14s linear -3.5s infinite; }
-.blob:nth-child(3) { animation: blob-c 8s ease-in-out infinite, wander-color 14s linear -7s infinite; }
-.blob:nth-child(4) { animation: blob-b 10s ease-in-out -5s infinite reverse, wander-color 14s linear -10.5s infinite; }
+.blob:nth-child(1) { animation: blob-a 10s ease-in-out infinite, wander-color 16s linear infinite; }
+.blob:nth-child(2) { animation: blob-b 13s ease-in-out infinite, wander-color 16s linear -4s infinite; }
+.blob:nth-child(3) { animation: blob-c 8s ease-in-out infinite, wander-color 16s linear -8s infinite; }
+.blob:nth-child(4) { animation: blob-b 11s ease-in-out -6s infinite reverse, wander-color 16s linear -12s infinite; }
 /* Own start colour per light, so they differ even before the colour animation kicks in.
    They ignore the system's "reduce motion" on purpose: the sidebar's plain view switches them off. */
 .blob:nth-child(1) { --c: oklch(0.6 0.22 260); }
