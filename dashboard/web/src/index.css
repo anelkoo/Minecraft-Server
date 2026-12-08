@@ -261,7 +261,12 @@
 .blob:nth-child(2) { animation: blob-b 6.5s ease-in-out infinite, wander-color 8s linear -2s infinite; }
 .blob:nth-child(3) { animation: blob-c 4s ease-in-out infinite, wander-color 8s linear -4s infinite; }
 .blob:nth-child(4) { animation: blob-b 5.5s ease-in-out -3s infinite reverse, wander-color 8s linear -6s infinite; }
-@media (prefers-reduced-motion: reduce) { .blob { animation: none !important; --c: oklch(0.6 0.22 260); } }
+/* Own start colour per light, so they differ even before the colour animation kicks in.
+   They ignore the system's "reduce motion" on purpose: the sidebar's plain view switches them off. */
+.blob:nth-child(1) { --c: oklch(0.6 0.22 260); }
+.blob:nth-child(2) { --c: oklch(0.72 0.2 150); }
+.blob:nth-child(3) { --c: oklch(0.82 0.17 75); }
+.blob:nth-child(4) { --c: oklch(0.65 0.25 330); }
 @keyframes wander-color {
   0%, 100% { --c: oklch(0.6 0.22 260); }
   25% { --c: oklch(0.72 0.2 150); }
