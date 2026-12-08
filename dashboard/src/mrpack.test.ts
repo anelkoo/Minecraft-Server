@@ -95,6 +95,8 @@ test('incompatible: no file for the version, or a required dependency without on
   const r = await incompatible([{ slug: 'ok' }, { slug: 'multi' }, { slug: 'parent' }, { slug: 'old' }, { slug: 'fresh', type: 'resourcepack' }], '26.3', get);
   assert.deepStrictEqual(r, [{ slug: 'parent', missing: 'Kleine Lib' }, { slug: 'old', missing: undefined }]);
   assert.ok(urls.some(u => u.includes('/project/fresh/version?loaders=%5B%22minecraft%22%5D')));
+  // On the server itzg fails on the NeoForge-only dependency, so there it counts.
+  assert.deepStrictEqual(await incompatible([{ slug: 'multi' }], '26.3', get, true), [{ slug: 'multi', missing: 'KLF' }]);
 });
 
 test('export skips a dependency that only exists for another loader', async () => {
@@ -105,4 +107,17 @@ test('export skips a dependency that only exists for another loader', async () =
     : { title: 'KotlinLangForge', loaders: ['forge', 'neoforge'] };
   const idx = await buildIndex({ name: 'T', version: '26.3', mods: [], clientMods: [{ slug: 'zoomify' }] } as any, get);
   assert.deepStrictEqual(idx.files.map(f => f.path), ['mods/Z.jar', 'mods/FLK.jar']);
+});
+
+test('incompatible: pack files are looked up in bulk by hash, dependencies in the pack too', async () => {
+  const urls: string[] = [];
+  const get = async (url: string, body?: any) => {
+    urls.push(url);
+    if (url.endsWith('/version_files/update')) return { h1: { project_id: 'A', dependencies: [{ dependency_type: 'required', project_id: 'B' }] } };
+    return url.includes('/version?') ? [] : { title: 'Bee', loaders: ['fabric'] };
+  };
+  const refs = new Map([['a', { id: 'A', sha1: 'h1' }], ['b', { id: 'B', sha1: 'h2' }]]);
+  const r = await incompatible([{ slug: 'a' }, { slug: 'b' }], '26.3', get, true, refs);
+  assert.deepStrictEqual(r, [{ slug: 'a', missing: 'Bee' }, { slug: 'b', missing: undefined }]);
+  assert.ok(!urls.some(u => u.includes('/version?')), 'no per-project requests');
 });

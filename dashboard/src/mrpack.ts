@@ -3,7 +3,7 @@
 import { crc32, inflateRawSync } from 'node:zlib';
 import type { World } from './store.ts';
 
-type GetJson = (url: string) => Promise<any>;
+type GetJson = (url: string, body?: unknown) => Promise<any>;
 const API = 'https://api.modrinth.com/v2';
 
 /** Newest release for the world's version, like itzg picks it for the server; null if there is none. */
@@ -14,7 +14,8 @@ async function latest(idOrSlug: string, mc: string, get: GetJson, loader = 'fabr
 }
 
 // Files made for Fabric and NeoForge at once list the dependencies of both, e.g. Zoomify needs
-// KotlinLangForge (1vrSzlao) only on NeoForge. A dependency that doesn't exist for this loader at all is skipped.
+// KotlinLangForge (1vrSzlao) only on NeoForge. The friends export skips a dependency that doesn't exist for
+// this loader at all; itzg doesn't and stops the server start, so the check for server items counts it.
 const project = (id: string, get: GetJson) => get(`${API}/project/${encodeURIComponent(id)}`).catch(() => null);
 const otherLoader = async (id: string, loader: string, get: GetJson) => {
   const p = await project(id, get);
@@ -25,8 +26,16 @@ const LOADER: Record<string, string> = { shader: 'iris', resourcepack: 'minecraf
 
 /** Items with no file for this Minecraft version, or whose required dependencies (followed all the way down) have none.
  * Those would stop the server start and the export for friends. `missing` names the dependency that is the problem. */
-export async function incompatible<T extends { slug: string; type?: string }>(items: T[], mc: string, get: GetJson) {
+export async function incompatible<T extends { slug: string; type?: string }>(items: T[], mc: string, get: GetJson, server = false,
+  refs?: Map<string, { id: string; sha1: string }>) {
   const cache = new Map<string, Promise<any>>();
+  // Pack files: one bulk lookup per loader by hash instead of a request per project (big packs hit Modrinth's rate limit).
+  if (refs) for (const loader of new Set(items.map(i => LOADER[i.type!] ?? 'fabric'))) {
+    const group = items.filter(i => (LOADER[i.type!] ?? 'fabric') === loader && refs.has(i.slug)).map(i => refs.get(i.slug)!);
+    if (!group.length) continue;
+    const found = await get(`${API}/version_files/update`, { hashes: group.map(r => r.sha1), algorithm: 'sha1', loaders: [loader], game_versions: [mc] });
+    for (const [slug, r] of refs) if (group.includes(r)) for (const key of [slug, r.id]) cache.set(key + loader, Promise.resolve(found[r.sha1] ?? null));
+  }
   const find = (id: string, loader: string) => {
     if (!cache.has(id + loader)) cache.set(id + loader, latest(id, mc, get, loader));
     return cache.get(id + loader)!;
@@ -34,7 +43,7 @@ export async function incompatible<T extends { slug: string; type?: string }>(it
   // Returns the first project on the way that has no fitting file, or null if everything fits.
   const blocker = async (id: string, loader: string, seen: Set<string>, dep = true): Promise<string | null> => {
     const v = await find(id, loader);
-    if (!v) return dep && await otherLoader(id, loader, get) ? null : id;
+    if (!v) return dep && !server && await otherLoader(id, loader, get) ? null : id;
     for (const d of v.dependencies ?? []) {
       if (d.dependency_type !== 'required' || !d.project_id || seen.has(d.project_id)) continue;
       seen.add(d.project_id);
@@ -140,10 +149,11 @@ export async function sortPack(index: any, api: PostJson) {
   const projects: any[] = ids.length ? await api(`${API}/projects?ids=${encodeURIComponent(JSON.stringify(ids))}`) : [];
   const project = new Map(projects.map(p => [p.id, p]));
   const out = { mods: [] as (Item & { clientToo: boolean })[], clientMods: [] as Item[], extras: [] as (Item & { type: string })[],
-    jars: [] as { name: string; url: string }[], skipped: [] as string[] };
+    jars: [] as { name: string; url: string }[], skipped: [] as string[], refs: new Map<string, { id: string; sha1: string }>() };
   for (const f of files) {
     const proj = project.get(byHash[f.hashes.sha1]?.project_id);
     const p = proj && { slug: proj.slug, title: proj.title };
+    if (proj) out.refs.set(proj.slug, { id: proj.id, sha1: f.hashes.sha1 });
     const dir = f.path.split('/')[0];
     const type = { shaderpacks: 'shader', resourcepacks: 'resourcepack', datapacks: 'datapack' }[dir as string];
     if (dir === 'mods' && !p && f.downloads?.[0]) out.jars.push({ name: f.path.split('/').pop(), url: f.downloads[0] });

@@ -23,8 +23,13 @@ const errors = new Map<string, string>(); // world id -> last background error, 
 const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
 const str = (v: unknown, max = 100) => String(v ?? '').slice(0, max);
 /** GET (or POST with a JSON body) to Modrinth; errors become a 400 the UI can show. */
-async function modrinth(url: string, body?: unknown) {
+async function modrinth(url: string, body?: unknown, tries = 3): Promise<any> {
   const r = await fetch(url, body === undefined ? { headers: UA } : { method: 'POST', headers: { ...UA, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  // Rate limit (300 requests a minute): wait until Modrinth says it resets, then try again.
+  if (r.status === 429 && tries > 1) {
+    await new Promise(ok => setTimeout(ok, (Number(r.headers.get('x-ratelimit-reset')) || 10) * 1000));
+    return modrinth(url, body, tries - 1);
+  }
   if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
   return r.json();
 }
@@ -253,8 +258,16 @@ app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
 // What doesn't fit the world's Minecraft version stops the server start and the friends export, so it's caught up front.
 app.get('/api/worlds/:id/check', async (req, res) => {
   const w = getWorld(req.params.id);
-  res.json({ incompatible: w.version ? await incompatible([...w.mods, ...w.clientMods, ...(w.extras ?? [])], w.version, modrinth) : [] });
+  res.json({ incompatible: w.version ? await check(w.version, w.mods, w.clientMods, w.extras ?? []) : [] });
 });
+
+// Server mods and datapacks are checked the way itzg loads them, the rest the way the friends export does.
+type Listed = { slug: string; title: string; type?: string };
+const check = async (mc: string, mods: Listed[], clientMods: Listed[], extras: Listed[], refs?: Map<string, { id: string; sha1: string }>) =>
+  (await Promise.all([
+    incompatible([...mods, ...extras.filter(e => e.type === 'datapack')], mc, modrinth, true, refs),
+    incompatible([...clientMods, ...extras.filter(e => e.type !== 'datapack')], mc, modrinth, false, refs),
+  ])).flat();
 
 // A .mrpack is unpacked in two steps: checkPack says what doesn't fit the world's version,
 // then /packs/apply adds the rest. Each mod, shader and resource pack goes into its own list.
@@ -263,7 +276,7 @@ async function checkPack(w: World, file: Buffer, slug?: string) {
   let zip: ReturnType<typeof unzip>, index: any;
   try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);
-  const notOk = w.version ? await incompatible([...p.mods, ...p.clientMods, ...p.extras], w.version, modrinth) : [];
+  const notOk = w.version ? await check(w.version, p.mods, p.clientMods, p.extras, p.refs) : [];
   const skip = new Set(notOk.map(i => i.slug));
   const fit = <T extends { slug: string }>(l: T[]) => l.filter(i => !skip.has(i.slug));
   const token = randomBytes(8).toString('hex');
