@@ -71,8 +71,7 @@ export function ConsoleTab({ w }: { w: World }) {
     {/* Terminal window on glass: title bar with live dot, then the log. */}
     <div className="mb-3 overflow-hidden rounded-xl border bg-card shadow-2xl shadow-black/40">
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
-        <span className="flex gap-1.5 *:size-3 *:rounded-full" aria-hidden><i className="bg-[#ff5f57]" /><i className="bg-[#febc2e]" /><i className="bg-[#28c840]" /></span>
-        <span className="mx-auto font-mono text-xs text-muted-foreground">{w.name} — server.log</span>
+        <span className="mr-auto font-mono text-xs text-muted-foreground">{w.name} — server.log</span>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
           <span className={cn('size-1.5 rounded-full', live ? 'bg-success animate-pulse' : 'bg-muted-foreground')} />{live ? 'Live' : 'Getrennt'}
         </span>
