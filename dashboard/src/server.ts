@@ -143,9 +143,19 @@ app.post('/api/worlds/:id/:action', (req, res, next) => {
   res.json({ ok: true });
 });
 
+const stopAll = () => Promise.all(state.worlds.map(w => stopAndBackup(w).catch(e => console.error(e))));
 app.post('/api/stop-all', async (_req, res) => {
-  await Promise.all(state.worlds.map(w => stopAndBackup(w).catch(e => console.error(e))));
+  await stopAll();
   res.json({ ok: true });
+});
+
+// Stopping the dashboard container stops every world (with backup) and the playit agent too.
+// compose gives us stop_grace_period for this; ensureAgent starts the agent again on the next start.
+process.once('SIGTERM', async () => {
+  console.log('Dashboard wird beendet, stoppe alle Welten ...');
+  await stopAll();
+  await docker.getContainer(playit.AGENT).stop().catch(() => {});
+  process.exit(0);
 });
 
 const requireRunning = async (w: World) => {

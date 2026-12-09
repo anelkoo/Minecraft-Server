@@ -7,7 +7,7 @@ import { docker, inspect, ensureImage, NETWORK, cname, worldIp } from './docker.
 
 const API = 'https://api.playit.gg';
 const SECRET_FILE = `${DATA}/playit.secret`;
-const AGENT = 'mcserver-playit';
+export const AGENT = 'mcserver-playit';
 const IMAGE = 'ghcr.io/playit-cloud/playit-agent:latest';
 
 export const claim: { url?: string; status: 'idle' | 'waiting' | 'done' | 'error'; error?: string } = { status: 'idle' };
