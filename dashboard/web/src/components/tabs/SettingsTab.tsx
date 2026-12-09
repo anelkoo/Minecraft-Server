@@ -67,7 +67,7 @@ export function SettingsTab({ w }: { w: World }) {
       <Group legend="Zugang">
         <Check name="whitelist" checked={s.whitelist}>Whitelist (nur eingetragene Spieler)</Check>
         <Check name="onlineMode" checked={s.onlineMode}>Nur gekaufte Accounts (online-mode)</Check>
-        <Field label="Adresse für Freunde" hint={<>Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code className="font-mono">172.28.1.{w.port - 25555}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: {w.port}.</>}>
+        <Field label="Adresse für Freunde" hint={<>Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code className="font-mono">10.77.1.{w.port - 25555}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: {w.port}.</>}>
           <Input name="address" defaultValue={w.address} placeholder="z.B. abc-xyz.gl.joinmc.link" />
         </Field>
       </Group>

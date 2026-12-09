@@ -65,8 +65,8 @@ networks:
     name: mcserver-net
     ipam:
       config:
-        - subnet: 172.28.0.0/16
-          ip_range: 172.28.0.0/24
+        - subnet: 10.77.0.0/16
+          ip_range: 10.77.0.0/24
 ```
 
 Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
@@ -74,6 +74,8 @@ Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
 docker compose up -d
 ```
 Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`, aber vorher im Dashboard die Welten stoppen, damit ein Backup entsteht.
+
+Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Welten stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
 
 ## Alltag
 
@@ -105,7 +107,7 @@ memory=10GB
 
 Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
 
-Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP der Welt (`172.28.1.<Port minus 25555>`, also `172.28.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
+Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP der Welt (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
 
 ## Mods
 

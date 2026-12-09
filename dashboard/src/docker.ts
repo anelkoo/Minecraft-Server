@@ -7,8 +7,8 @@ export const MC_IMAGE = 'itzg/minecraft-server:latest';
 export const VOLUME = 'mcserver-data';
 export const NETWORK = 'mcserver-net';
 export const cname = (id: string) => `mc-${id}`;
-/** Fixed IP per world on mcnet (172.28.1.10 for port 25565, ...), so playit tunnels keep their target. */
-export const worldIp = (w: World) => `172.28.1.${w.port - 25555}`;
+/** Fixed IP per world on mcserver-net (10.77.1.10 for port 25565, ...), so playit tunnels keep their target. */
+export const worldIp = (w: World) => `10.77.1.${w.port - 25555}`;
 
 export async function inspect(name: string) {
   try { return await docker.getContainer(name).inspect(); } catch { return null; }

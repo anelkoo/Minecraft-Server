@@ -550,7 +550,7 @@ async function tabSettings(w) {
       <label class="check"><input type="checkbox" name="whitelist" ${s.whitelist ? 'checked' : ''}> Whitelist (nur eingetragene Spieler)</label>
       <label class="check"><input type="checkbox" name="onlineMode" ${s.onlineMode ? 'checked' : ''}> Nur gekaufte Accounts (online-mode)</label>
       <label>Adresse für Freunde <input name="address" value="${h(w.address)}" placeholder="z.B. abc-xyz.gl.joinmc.link">
-        <span class="hint">Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code>172.28.1.${w.port - 25555}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: ${w.port}.</span></label>
+        <span class="hint">Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code>10.77.1.${w.port - 25555}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: ${w.port}.</span></label>
       </fieldset>
       <div><button class="btn primary">Änderungen speichern</button></div>
     </form>
