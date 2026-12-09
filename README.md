@@ -33,6 +33,48 @@ Solange das Repo privat ist, fragt `git clone` einmal nach deinem GitHub-Login.
 
 Zum Schluss öffnet sich das Dashboard unter http://localhost:8080.
 
+### Nur mit Docker Compose
+
+Ohne Klonen und ohne Skripte geht es auch mit dem fertigen Image von GitHub. Du brauchst nur Docker (unter Windows Docker Desktop). Leg einen leeren Ordner an, speicher darin diese Datei als `docker-compose.yml` und setz `EULA` auf `TRUE`, wenn du der [Minecraft-EULA](https://aka.ms/MinecraftEULA) zustimmst:
+
+```yaml
+name: mcserver
+
+services:
+  dashboard:
+    image: ghcr.io/anelkoo/minecraft-server:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - EULA=FALSE
+      - HOST_IP=        # optional: LAN-IP deines PCs, dann zeigt das Dashboard die Heimnetz-Adresse
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mcdata:/data
+      - ./backups:/backups
+    networks:
+      - mcserver-net
+
+volumes:
+  mcdata:
+    name: mcserver-data
+
+networks:
+  mcserver-net:
+    name: mcserver-net
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          ip_range: 172.28.0.0/24
+```
+
+Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
+```bash
+docker compose up -d
+```
+Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`, aber vorher im Dashboard die Welten stoppen, damit ein Backup entsteht.
+
 ## Alltag
 
 Die Startseite des Dashboards zeigt alle Welten als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet die Welt mit Konsole, Spielern, Mods, Backups und Einstellungen.

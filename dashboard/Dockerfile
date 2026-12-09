@@ -1,5 +1,6 @@
 # New dashboard (React + Vite) is built in its own stage, only the result goes into the image.
-FROM node:24-alpine AS web
+# The web build is plain static files, so it runs natively even when building for arm64.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
