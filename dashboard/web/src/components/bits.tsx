@@ -95,7 +95,7 @@ export function ConfirmHost() {
   return (
     // A Dialog, not an AlertDialog: a click outside and Escape both mean "cancel".
     <Dialog open={!!ask} onOpenChange={o => !o && close(false)}>
-      <DialogContent role="alertdialog" showCloseButton={false}>
+      <DialogContent role="alertdialog" showCloseButton={false} onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-cancel]')?.focus() }}>
         <DialogHeader>
           <DialogTitle>{ask?.title}</DialogTitle>
           <DialogDescription className="max-h-[50vh] overflow-y-auto whitespace-pre-line">{on ? ask?.toggle?.warning : ask?.text}</DialogDescription>
@@ -104,8 +104,8 @@ export function ConfirmHost() {
           <Switch checked={on} onCheckedChange={v => { setOn(v); ask.toggle!.onChange(v) }} />{ask.toggle.label}
         </Label>}
         <DialogFooter>
-          {/* Cancel comes first, so a destructive action never gets the default focus. */}
-          <Button variant="outline" onClick={() => close(false)}>{t('Abbrechen')}</Button>
+          {/* Cancel has the focus, so Enter never flips the switch or deletes anything. */}
+          <Button data-cancel variant="outline" onClick={() => close(false)}>{t('Abbrechen')}</Button>
           <Button variant={ask?.danger ? 'destructive' : 'default'} onClick={() => close(true)}
             className={on ? 'bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90' : ''}>{ask?.ok}</Button>
         </DialogFooter>

@@ -276,6 +276,7 @@ const EN: Record<string, string> = {
   'Änderungen speichern': 'Save changes',
   'Server löschen': 'Delete server',
   'Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner backups/ bleiben erhalten, außer du wählst beim Löschen etwas anderes.': 'Deletes the server and its playit tunnel. The backups in the backups/ folder are kept unless you choose otherwise when deleting.',
+  'Auch das Backup löschen ({mb} MB)': 'Also delete the backup ({mb} MB)',
   'Auch alle Backups löschen ({n} Backups, {mb} MB)': 'Also delete all backups ({n} backups, {mb} MB)',
   'Server, Welt und alle Backups werden endgültig gelöscht. Nichts davon ist wiederherstellbar.': 'Server, world and all backups are deleted for good. None of it can be brought back.',
   'Server-Software und Version': 'Server software and version',

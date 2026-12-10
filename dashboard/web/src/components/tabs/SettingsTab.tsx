@@ -83,7 +83,7 @@ export function SettingsTab({ w }: { w: Server }) {
         let backups = false
         if (!await confirm({
           title: t('„{name}“ löschen?', w), text: t('Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.'), ok: t('Server löschen'), danger: true,
-          toggle: list.length ? { label: t('Auch alle Backups löschen ({n} Backups, {mb} MB)', { n: list.length, mb }), warning: t('Server, Welt und alle Backups werden endgültig gelöscht. Nichts davon ist wiederherstellbar.'), onChange: on => { backups = on } } : undefined,
+          toggle: list.length ? { label: list.length === 1 ? t('Auch das Backup löschen ({mb} MB)', { mb }) : t('Auch alle Backups löschen ({n} Backups, {mb} MB)', { n: list.length, mb }), warning: t('Server, Welt und alle Backups werden endgültig gelöscht. Nichts davon ist wiederherstellbar.'), onChange: on => { backups = on } } : undefined,
         })) return
         if (await act(() => api(`/api/servers/${w.id}${backups ? '?backups=1' : ''}`, { method: 'DELETE' }), t('Server gelöscht'))) location.hash = '#/'
       }}>{t('Server löschen …')}</ActButton></div>
