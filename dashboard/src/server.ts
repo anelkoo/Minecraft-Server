@@ -41,6 +41,11 @@ async function view(w: World) {
   return { ...w, status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: backups.list(w.id).length, error: errors.get(w.id) };
 }
 
+// For Docker's HEALTHCHECK: healthy only if the dashboard answers and can reach Docker.
+app.get('/healthz', async (_req, res) => {
+  try { await docker.ping(); res.send('ok'); } catch { res.status(503).send('docker unreachable'); }
+});
+
 app.get('/api/status', async (_req, res) => {
   await playit.refreshAddresses(state.worlds);
   res.json({
