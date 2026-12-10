@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Leaf, Moon, Plus, Sparkles, Sun } from 'lucide-react'
+import { Languages, Leaf, Moon, Plus, Sparkles, Sun } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -13,6 +13,7 @@ import { Playit } from '@/components/Playit'
 import { Overview } from '@/components/Overview'
 import { ServerDetail } from '@/components/ServerDetail'
 import { useStatus } from '@/lib/api'
+import { lang, setLang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
@@ -56,42 +57,47 @@ export default function App() {
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
           <GrassBlock /><AnimatedGradientText colorFrom="var(--color-foreground)" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
         </a>
-        <nav aria-label="Navigation" className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
-          <NavLink href="#/" current={!id}>Übersicht</NavLink>
-          <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Server</p>
+        <nav aria-label={t('Navigation')} className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
+          <NavLink href="#/" current={!id}>{t('Übersicht')}</NavLink>
+          <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('Server')}</p>
           {s?.servers.map(w => (
             <NavLink key={w.id} href={`#/server/${w.id}`} current={w.id === id}>
               <StatusDot status={w.status} />
               <span className="min-w-0 flex-1 truncate">{w.name}</span>
-              {!!w.online && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-xs text-primary" aria-label={`${w.online} Spieler online`}>{w.online}</span>}
+              {!!w.online && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-xs text-primary" aria-label={t('{n} Spieler online', { n: w.online })}>{w.online}</span>}
             </NavLink>
           ))}
-          {s && !s.servers.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
+          {s && !s.servers.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">{t('Noch keine')}</p>}
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
         <div className="order-2 md:order-none">
         <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
           <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
-            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />Neuer Server</span>
+            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />{t('Neuer Server')}</span>
           </GlassButton>
         </GlassSystemProvider>
         </div>
         {/* Phones have no server list in the sidebar; this picker takes its place. */}
-        {s && <NativeSelect aria-label="Server wählen" value={server ? server.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
+        {s && <NativeSelect aria-label={t('Server wählen')} value={server ? server.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
           onChange={e => { location.hash = e.target.value ? `#/server/${e.target.value}` : '#/' }}>
-          <NativeSelectOption value="">Übersicht</NativeSelectOption>
-          {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ' · läuft' : ''}</NativeSelectOption>)}
+          <NativeSelectOption value="">{t('Übersicht')}</NativeSelectOption>
+          {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ` · ${t('läuft')}` : ''}</NativeSelectOption>)}
         </NativeSelect>}
         {s && <Playit s={s} />}
         {/* View switches; on phones only the icons. */}
         <div className="order-1 ml-auto flex items-center md:order-none md:ml-0 md:flex-col md:items-stretch">
-          <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? 'Helles Design' : 'Dunkles Design'}
+          <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? t('Helles Design') : t('Dunkles Design')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? 'Helles Design' : 'Dunkles Design'}</span>
+            {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? t('Helles Design') : t('Dunkles Design')}</span>
           </button>
-          <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }} aria-label={calm ? 'Mit Effekten' : 'Schlichte Ansicht'}
+          <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? 'Mit Effekten' : 'Schlichte Ansicht'}</span>
+            {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? t('Mit Effekten') : t('Schlichte Ansicht')}</span>
+          </button>
+          {/* Names the other language in that language, so it can be found without reading this one. */}
+          <button type="button" onClick={() => setLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'} aria-label={lang === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}
+            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
+            <Languages className="size-4 md:size-3.5" /><span className="hidden md:inline">{lang === 'de' ? 'English' : 'Deutsch'}</span>
           </button>
         </div>
       </aside>
@@ -102,10 +108,10 @@ export default function App() {
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
-              Die Minecraft-EULA ist nicht akzeptiert. Führe <code className="font-mono text-sm">scripts/install</code> erneut aus, sonst starten keine Server.
+              {t('Die Minecraft-EULA ist nicht akzeptiert. Führe')} <code className="font-mono text-sm">scripts/install</code> {t('erneut aus, sonst starten keine Server.')}
             </p>
           )}
-          {!s ? <p className="text-muted-foreground">Lade …</p>
+          {!s ? <p className="text-muted-foreground">{t('Lade …')}</p>
             : server ? <ServerDetail key={server.id} s={s} w={server} />
             : <Overview s={s} onCreate={() => setCreating(true)} />}
         </div>

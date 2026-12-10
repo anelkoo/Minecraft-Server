@@ -1,6 +1,7 @@
 // Talks to the dashboard server: same endpoints as the old dashboard in /alt.
 import { useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
+import { locale, t, tr } from './i18n.ts'
 
 export type Mod = { slug: string; title: string; clientToo?: boolean; type?: string }
 export type Pack = { name: string; mc: string; count: number; date: number; slug?: string }
@@ -16,9 +17,10 @@ export type Status = {
   playit: { connected?: boolean; claim?: { status: string; url: string; error?: string } }
 }
 
-export const STATUS: Record<Server['status'], string> = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' }
-export const MODES: Record<string, string> = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' }
-export const DIFFICULTIES: Record<string, string> = { peaceful: 'Friedlich', easy: 'Leicht', normal: 'Normal', hard: 'Schwer' }
+// Functions, so the texts follow the current language.
+export const STATUS = (): Record<Server['status'], string> => ({ stopped: t('Gestoppt'), starting: t('Startet …'), running: t('Läuft'), stopping: t('Stoppt …'), backup: t('Backup läuft …') })
+export const MODES = (): Record<string, string> => ({ survival: t('Überleben'), creative: t('Kreativ'), adventure: t('Abenteuer'), spectator: t('Zuschauer') })
+export const DIFFICULTIES = (): Record<string, string> => ({ peaceful: t('Friedlich'), easy: t('Leicht'), normal: t('Normal'), hard: t('Schwer') })
 
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; raw?: Blob } = {}): Promise<T> {
   const init: RequestInit = { method: opts.method || (opts.body !== undefined || opts.raw ? 'POST' : 'GET'), headers: {} }
@@ -26,7 +28,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers = { 'content-type': 'application/json' } }
   const r = await fetch(path, init)
   const j = await r.json().catch(() => ({}))
-  if (!r.ok) throw new Error(j.error || `Fehler ${r.status}`)
+  if (!r.ok) throw new Error(j.error ? tr(j.error) : t('Fehler {status}', { status: r.status }))
   return j
 }
 
@@ -49,7 +51,7 @@ export async function act(fn: () => Promise<unknown>, done?: string) {
     await refresh()
     return true
   } catch (e) {
-    toast.error((e as Error).message)
+    toast.error(tr((e as Error).message))
     return false
   }
 }
@@ -86,21 +88,21 @@ export const cmpVersion = (a: string, b: string) => {
   return 0
 }
 
-export const lanAddr = (s: Status, w: Server) => `${s.hostIp || 'IP-deines-PCs'}:${w.port}`
+export const lanAddr = (s: Status, w: Server) => `${s.hostIp || t('IP-deines-PCs')}:${w.port}`
 export const versionText = (w: Server) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
-export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'))
-export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), 'de', { sensitivity: 'base' }))
+export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success(t('Kopiert')))
+export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), locale(), { sensitivity: 'base' }))
 
 /** Something that has no file for the server's Minecraft version; `missing` = the dependency that hasn't. */
 export type Incompatible = { slug: string; title: string; type?: string; missing?: string }
-export const whyNot = (i: Incompatible) => (i.missing ? `${i.title} (braucht ${i.missing})` : i.title)
+export const whyNot = (i: Incompatible) => (i.missing ? t('{title} (braucht {missing})', i) : i.title)
 
 /** Checks the server's lists before a start or export. What doesn't fit gets a toast with a remove button. */
 export async function checkFirst(w: Server) {
   const r = await api<{ incompatible: Incompatible[] }>(`/api/servers/${w.id}/check`).catch(() => null) // Modrinth down: don't block
-  for (const i of r?.incompatible ?? []) toast.warning(`${whyNot(i)} passt nicht zu Minecraft ${w.version}.`, {
+  for (const i of r?.incompatible ?? []) toast.warning(t('{what} passt nicht zu Minecraft {version}.', { what: whyNot(i), version: w.version }), {
     duration: 30000,
-    action: { label: 'Entfernen', onClick: () => act(() => api(`/api/servers/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), `${i.title} entfernt`) },
+    action: { label: t('Entfernen'), onClick: () => act(() => api(`/api/servers/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), t('{title} entfernt', i)) },
   })
   return !r?.incompatible.length
 }
@@ -109,9 +111,9 @@ export async function checkFirst(w: Server) {
 export function packDone(r: { server: Server; mc: string; skipped: string[] }) {
   const w = r.server
   const notes = [
-    r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, der Server für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
-    r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : '',
+    r.mc && r.mc !== w.version && !w.modpack ? t('Das Modpack ist für Minecraft {mc}, der Server für {version}. Geladen wird jeweils die Version für {version}.', { mc: r.mc, version: w.version }) : '',
+    r.skipped.length ? t('Nicht übernommen: {list}', { list: r.skipped.join(', ') }) : '',
   ].filter(Boolean)
-  if (notes.length) toast.warning(`Modpack ausgepackt. ${notes.join(' ')}`, { duration: 10000 })
-  else toast.success('Modpack ausgepackt.')
+  if (notes.length) toast.warning(`${t('Modpack ausgepackt.')} ${notes.join(' ')}`, { duration: 10000 })
+  else toast.success(t('Modpack ausgepackt.'))
 }

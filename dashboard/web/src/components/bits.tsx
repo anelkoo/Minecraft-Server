@@ -9,6 +9,7 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { STATUS, type Server } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export const GrassBlock = ({ className }: { className?: string }) => (
@@ -22,21 +23,21 @@ const tone = (s: Server['status']) => (s === 'running' ? 'ok' : s === 'stopped' 
 
 /** Coloured dot; pulses while the server runs. */
 export function StatusDot({ status, className }: { status: Server['status']; className?: string }) {
-  const t = tone(status)
+  const tn = tone(status)
   return (
     <span aria-hidden className={cn('relative flex size-2 shrink-0', className)}>
-      {t === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
-      <span className={cn('relative inline-flex size-2 rounded-full', t === 'ok' ? 'bg-success' : t === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
+      {tn === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
+      <span className={cn('relative inline-flex size-2 rounded-full', tn === 'ok' ? 'bg-success' : tn === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
     </span>
   )
 }
 
 export function StatusBadge({ status }: { status: Server['status'] }) {
-  const t = tone(status)
+  const tn = tone(status)
   return (
     <span className={cn('inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium whitespace-nowrap',
-      t === 'ok' ? 'bg-success/15 text-success' : t === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
-      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{t === 'ok' ? <AnimatedShinyText className="mx-0 text-success/80 via-white/90">{STATUS[status]}</AnimatedShinyText> : STATUS[status]}
+      tn === 'ok' ? 'bg-success/15 text-success' : tn === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
+      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{tn === 'ok' ? <AnimatedShinyText className="mx-0 text-success/80 via-white/90">{STATUS()[status]}</AnimatedShinyText> : STATUS()[status]}
     </span>
   )
 }
@@ -80,7 +81,7 @@ export function ConfirmHost() {
         </AlertDialogHeader>
         <AlertDialogFooter>
           {/* Destructive actions never get the default focus. */}
-          <AlertDialogCancel autoFocus={ask?.danger}>Abbrechen</AlertDialogCancel>
+          <AlertDialogCancel autoFocus={ask?.danger}>{t('Abbrechen')}</AlertDialogCancel>
           <AlertDialogAction variant={ask?.danger ? 'destructive' : 'default'} onClick={() => close(true)}>{ask?.ok}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

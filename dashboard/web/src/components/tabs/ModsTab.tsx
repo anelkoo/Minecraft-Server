@@ -10,28 +10,30 @@ import { ActButton, confirm } from '@/components/bits'
 import { Select } from '@/components/CreateServerDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
 import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type Server } from '@/lib/api'
+import { locale, t, tr } from '@/lib/i18n'
 
 /** Step 2 of adding a modpack: say what doesn't fit the server's version, then add the rest if wanted. */
 async function addPack(w: Server, check: Promise<{ token: string; name: string; incompatible: Incompatible[] }>) {
   const r = await check
   const n = r.incompatible.length
   if (n && !(await confirm({
-    title: n === 1 ? `1 Teil von ${r.name} passt nicht` : `${n} Teile von ${r.name} passen nicht`,
-    text: `Für Minecraft ${w.version} gibt es davon keine Version:\n\n${r.incompatible.map(i => `• ${whyNot(i)}`).join('\n')}\n\nDen Rest trotzdem hinzufügen? Was nicht passt, bleibt draußen.`,
-    ok: 'Rest hinzufügen',
+    title: n === 1 ? t('1 Teil von {name} passt nicht', r) : t('{n} Teile von {name} passen nicht', { n, name: r.name }),
+    text: t('Für Minecraft {version} gibt es davon keine Version:\n\n{list}\n\nDen Rest trotzdem hinzufügen? Was nicht passt, bleibt draußen.', { version: w.version, list: r.incompatible.map(i => `• ${whyNot(i)}`).join('\n') }),
+    ok: t('Rest hinzufügen'),
   }))) return
   packDone(await api(`/api/servers/${w.id}/packs/apply`, { body: { token: r.token } }))
 }
 
 type Hit = { slug: string; title: string; description: string; icon?: string; clientOnly: boolean; clientToo: boolean }
-const TYPES = { mod: 'Mods', shader: 'Shader', resourcepack: 'Ressourcenpakete', datapack: 'Datenpakete', modpack: 'Modpacks' }
+type Types = { mod: string; shader: string; resourcepack: string; datapack: string; modpack: string }
+const TYPES = (): Types => ({ mod: t('Mods'), shader: t('Shader'), resourcepack: t('Ressourcenpakete'), datapack: t('Datenpakete'), modpack: t('Modpacks') })
 /** Search types for the server's software: plugins instead of mods on Paper & co., neither on Vanilla, modpacks only for mod loaders. */
-const typesFor = (w: Server): Partial<typeof TYPES> => {
+const typesFor = (w: Server): Partial<Types> => {
   const { kind } = LOADERS[loaderOf(w)]
-  const { mod, modpack, ...rest } = TYPES
-  return kind === 'none' ? rest : kind === 'plugins' ? { mod: 'Plugins', ...rest } : kind === 'hybrid' ? { mod, ...rest } : TYPES
+  const all = TYPES(), { mod, modpack, ...rest } = all
+  return kind === 'none' ? rest : kind === 'plugins' ? { mod: t('Plugins'), ...rest } : kind === 'hybrid' ? { mod, ...rest } : all
 }
-const EXTRA: Record<string, string> = { shader: 'Shader', resourcepack: 'Ressourcenpaket', datapack: 'Datenpaket' }
+const EXTRA = (): Record<string, string> => ({ shader: t('Shader'), resourcepack: t('Ressourcenpaket'), datapack: t('Datenpaket') })
 const Tag = ({ children }: { children: React.ReactNode }) =>
   <span className="rounded-md border bg-secondary px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>
 const Hint = ({ children }: { children: React.ReactNode }) => <p className="mb-2.5 text-[13px] text-muted-foreground">{children}</p>
@@ -65,69 +67,69 @@ const UploadButton = ({ accept, multiple, onFiles, children }: { accept: string;
 )
 
 export function ModsTab({ w }: { w: Server }) {
-  const del = (path: string) => () => act(() => api(path, { method: 'DELETE' }), 'Entfernt')
+  const del = (path: string) => () => act(() => api(path, { method: 'DELETE' }), t('Entfernt'))
   const modRow = (m: Mod, tag?: string) => (
     <Row key={m.slug}>
       <a className="flex-1 hover:text-primary" href={`https://modrinth.com/mod/${m.slug}`} target="_blank" rel="noopener">{m.title}</a>
       {tag && <Tag>{tag}</Tag>}
-      <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/mods/${m.slug}`)}>Entfernen</ActButton>
+      <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/mods/${m.slug}`)}>{t('Entfernen')}</ActButton>
     </Row>
   )
   const byTitle = (m: Mod) => m.title ?? m.slug
-  const friends = abc([...w.mods.filter(m => m.clientToo).map(m => [m, 'Pflicht'] as const), ...w.clientMods.map(m => [m, 'optional'] as const)], ([m]) => byTitle(m))
+  const friends = abc([...w.mods.filter(m => m.clientToo).map(m => [m, t('Pflicht')] as const), ...w.clientMods.map(m => [m, t('optional')] as const)], ([m]) => byTitle(m))
   const extras = abc(w.extras ?? [], byTitle)
   const packs = abc(w.packs ?? [], p => p.name)
 
   return <>
-    <Hint>Änderungen an Mods wirken beim nächsten Start des Servers.</Hint>
-    <h3 className="mt-5 mb-2.5 font-semibold">{plugins(loaderOf(w)) ? 'Plugins' : 'Mods'} suchen (Modrinth)</h3>
+    <Hint>{t('Änderungen an Mods wirken beim nächsten Start des Servers.')}</Hint>
+    <h3 className="mt-5 mb-2.5 font-semibold">{plugins(loaderOf(w)) ? t('Plugins suchen (Modrinth)') : t('Mods suchen (Modrinth)')}</h3>
     <Search w={w} key={loaderOf(w)} />
 
-    <Section id="server" title={plugins(loaderOf(w)) ? 'Plugins' : 'Server-Mods'} count={w.mods.length}>
-      <List>{abc(w.mods, byTitle).map(m => modRow(m))}{!w.mods.length && <Empty>Keine</Empty>}</List>
+    <Section id="server" title={plugins(loaderOf(w)) ? t('Plugins') : t('Server-Mods')} count={w.mods.length}>
+      <List>{abc(w.mods, byTitle).map(m => modRow(m))}{!w.mods.length && <Empty>{t('Keine')}</Empty>}</List>
     </Section>
 
-    <Section id="friends" title="Mods für Freunde" count={friends.length}>
-      <Hint>Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.</Hint>
-      <List>{friends.map(([m, tag]) => modRow(m, tag))}{!friends.length && <Empty>Keine. Deine Freunde joinen mit normalem Minecraft.</Empty>}</List>
+    <Section id="friends" title={t('Mods für Freunde')} count={friends.length}>
+      <Hint>{t('Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.')}</Hint>
+      <List>{friends.map(([m, tag]) => modRow(m, tag))}{!friends.length && <Empty>{t('Keine. Deine Freunde joinen mit normalem Minecraft.')}</Empty>}</List>
     </Section>
 
-    <Section id="extras" title="Shader, Ressourcen- und Datenpakete" count={extras.length}>
-      <Hint>Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.</Hint>
-      <List>{extras.map(e => modRow(e, EXTRA[e.type!]))}{!extras.length && <Empty>Keine</Empty>}</List>
+    <Section id="extras" title={t('Shader, Ressourcen- und Datenpakete')} count={extras.length}>
+      <Hint>{t('Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.')}</Hint>
+      <List>{extras.map(e => modRow(e, EXTRA()[e.type!]))}{!extras.length && <Empty>{t('Keine')}</Empty>}</List>
     </Section>
 
-    <Section id="jars" title="Eigene .jar-Dateien" count={w.jars.length}>
-      {LOADERS[loaderOf(w)].kind !== 'mods' && <Hint>{LOADERS[loaderOf(w)].kind === 'none' ? 'Vanilla lädt keine .jar-Dateien.' : `Hochgeladene .jar-Dateien laufen auf ${LOADERS[loaderOf(w)].name} als Plugins.`}</Hint>}
+    <Section id="jars" title={t('Eigene .jar-Dateien')} count={w.jars.length}>
+      {LOADERS[loaderOf(w)].kind !== 'mods' && <Hint>{LOADERS[loaderOf(w)].kind === 'none' ? t('Vanilla lädt keine .jar-Dateien.') : t('Hochgeladene .jar-Dateien laufen auf {name} als Plugins.', LOADERS[loaderOf(w)])}</Hint>}
       <List>
         {abc(w.jars, j => j).map(j => <Row key={j}><span className="flex-1 break-all">{j}</span>
-          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/jars/${encodeURIComponent(j)}`)}>Entfernen</ActButton></Row>)}
-        {!w.jars.length && <Empty>Keine</Empty>}
+          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/jars/${encodeURIComponent(j)}`)}>{t('Entfernen')}</ActButton></Row>)}
+        {!w.jars.length && <Empty>{t('Keine')}</Empty>}
       </List>
       <UploadButton accept=".jar" multiple onFiles={async fs => {
-        for (const f of fs) await act(() => api(`/api/servers/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), `${f.name} hochgeladen`)
-      }}>.jar hochladen</UploadButton>
+        for (const f of fs) await act(() => api(`/api/servers/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), t('{name} hochgeladen', f))
+      }}>{t('.jar hochladen')}</UploadButton>
     </Section>
 
-    <Section id="modpack" title="Modpacks" count={packs.length + (w.modpack ? 1 : 0)}>
-      <Hint>Modpacks von Modrinth (oben suchen) und hochgeladene .mrpack-Dateien werden ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben. Entfernen nimmt wieder raus, was das Modpack hinzugefügt hat, außer ein anderes Modpack braucht es auch.</Hint>
+    <Section id="modpack" title={t('Modpacks')} count={packs.length + (w.modpack ? 1 : 0)}>
+      <Hint>{t('Modpacks von Modrinth (oben suchen) und hochgeladene .mrpack-Dateien werden ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben. Entfernen nimmt wieder raus, was das Modpack hinzugefügt hat, außer ein anderes Modpack braucht es auch.')}</Hint>
       <List>
         {packs.map(p => <Row key={p.date}>
           <span className="flex-1 py-2">{p.name}<span className="block text-[13px] text-muted-foreground">
-            Minecraft {p.mc} · {p.count} hinzugefügt · {p.slug ? 'von Modrinth' : 'hochgeladen'} am {new Date(p.date).toLocaleDateString('de-DE')}</span></span>
-          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/packs/${p.date}`)}>Entfernen</ActButton>
+            {(p.slug ? t('Minecraft {mc} · {count} hinzugefügt · von Modrinth am {date}', { ...p, date: new Date(p.date).toLocaleDateString(locale()) }) : t('Minecraft {mc} · {count} hinzugefügt · hochgeladen am {date}', { ...p, date: new Date(p.date).toLocaleDateString(locale()) }))}</span></span>
+          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/packs/${p.date}`)}>{t('Entfernen')}</ActButton>
         </Row>)}
         {w.modpack && <Row>
-          <span className="flex-1 py-2">{w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack}
-            <span className="block text-[13px] text-muted-foreground">Ganzes Modpack, legt die Minecraft-Version fest</span></span>
-          <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body: { modpack: null } }), 'Entfernt')}>Entfernen</ActButton>
+          <span className="flex-1 py-2">{w.modpack === '/data/modpack.mrpack' ? t('Hochgeladene .mrpack-Datei') : w.modpack}
+            <span className="block text-[13px] text-muted-foreground">{t('Ganzes Modpack, legt die Minecraft-Version fest')}</span></span>
+          <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body: { modpack: null } }), t('Entfernt'))}>{t('Entfernen')}</ActButton>
         </Row>}
-        {!packs.length && !w.modpack && <Empty>Noch keine</Empty>}
+        {!packs.length && !w.modpack && <Empty>{t('Noch keine')}</Empty>}
       </List>
       <UploadButton accept=".mrpack" onFiles={([f]) => f && act(() => {
-        toast(`${f.name} wird ausgepackt …`)
+        toast(t('{name} wird ausgepackt …', f))
         return addPack(w, api(`/api/servers/${w.id}/mrpack`, { raw: f }))
-      })}>.mrpack hochladen</UploadButton>
+      })}>{t('.mrpack hochladen')}</UploadButton>
     </Section>
   </>
 }
@@ -135,7 +137,7 @@ export function ModsTab({ w }: { w: Server }) {
 function Search({ w }: { w: Server }) {
   const [q, setQ] = useState('')
   const types = typesFor(w)
-  const [type, setType] = useState(Object.keys(types)[0] as keyof typeof TYPES)
+  const [type, setType] = useState(Object.keys(types)[0] as keyof Types)
   const [res, setRes] = useState<{ type: string; hits: Hit[]; next: number | null; error?: string } | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -147,7 +149,7 @@ function Search({ w }: { w: Server }) {
       const page = await api<{ hits: Hit[]; next: number | null }>(`/api/modrinth/search?${params}`)
       setRes({ type: base.type, hits: [...base.hits, ...page.hits], next: page.next })
     } catch (e) {
-      if (more) toast.error((e as Error).message); else setRes({ type, hits: [], next: null, error: (e as Error).message })
+      if (more) toast.error(tr((e as Error).message)); else setRes({ type, hits: [], next: null, error: tr((e as Error).message) })
     } finally { setLoading(false) }
   }
 
@@ -155,22 +157,22 @@ function Search({ w }: { w: Server }) {
     ? (w.packs ?? []).some(p => p.slug === m.slug)
     : [...w.mods, ...w.clientMods, ...(w.extras ?? [])].some(x => x.slug === m.slug)
   const add = (m: Hit) => res!.type === 'modpack'
-    ? act(() => { toast(`${m.title} wird geladen und ausgepackt …`); return addPack(w, api(`/api/servers/${w.id}/modpacks`, { body: { slug: m.slug } })) })
+    ? act(() => { toast(t('{title} wird geladen und ausgepackt …', m)); return addPack(w, api(`/api/servers/${w.id}/modpacks`, { body: { slug: m.slug } })) })
     : act(() => api(`/api/servers/${w.id}/mods`, { body: { ...m, type: res!.type } }),
-      res!.type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`)
+      res!.type === 'mod' && m.clientOnly ? t('{title} steht jetzt in der Liste für Freunde', m) : t('{title} hinzugefügt', m))
 
   return <>
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); load(false) }}>
-      <Input value={q} onChange={e => setQ(e.target.value)} placeholder="z.B. lithium, chunky, terralith" aria-label="Suche" className="h-9 min-w-48 flex-1" />
-      <Select value={type} onChange={e => setType(e.target.value as keyof typeof TYPES)} aria-label="Typ" className="w-auto">
+      <Input value={q} onChange={e => setQ(e.target.value)} placeholder={t('z.B. lithium, chunky, terralith')} aria-label={t('Suche')} className="h-9 min-w-48 flex-1" />
+      <Select value={type} onChange={e => setType(e.target.value as keyof Types)} aria-label={t('Typ')} className="w-auto">
         {Object.entries(types).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
       </Select>
-      <Button type="submit" disabled={loading} className="h-9">Suchen</Button>
+      <Button type="submit" disabled={loading} className="h-9">{t('Suchen')}</Button>
     </form>
     {(res || loading) && <List className="mt-2.5">
       {res?.error ? <li className="flex min-h-12 items-center px-4 text-destructive">{res.error}</li>
-        : !res ? <Empty>Suche …</Empty>
-        : !res.hits.length ? <Empty>Nichts gefunden für {res.type === 'mod' || res.type === 'modpack' ? LOADERS[loaderOf(w)].name : 'Minecraft'} {w.version}.</Empty>
+        : !res ? <Empty>{t('Suche …')}</Empty>
+        : !res.hits.length ? <Empty>{t('Nichts gefunden für {what} {version}.', { what: res.type === 'mod' || res.type === 'modpack' ? LOADERS[loaderOf(w)].name : 'Minecraft', version: w.version })}</Empty>
         : res.hits.map((m, i) => (
           // Animated List: hits drop in one after another (per page).
           <motion.li key={m.slug} className="flex min-h-12 items-center gap-3 px-4 py-2"
@@ -178,13 +180,13 @@ function Search({ w }: { w: Server }) {
               {m.icon ? <img src={m.icon} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg" /> : <span className="size-9 shrink-0 rounded-lg bg-secondary" />}
               <span className="min-w-0 flex-1"><strong className="font-medium">{m.title}</strong>
                 <span className="block truncate text-[13px] text-muted-foreground">{m.description}</span></span>
-              {res.type === 'mod' && (m.clientOnly ? <Tag>nur Client</Tag> : m.clientToo ? <Tag>auch bei Freunden nötig</Tag> : null)}
-              {added(m) ? <Button size="sm" variant="outline" disabled>Hinzugefügt</Button>
-                : <ActButton size="sm" variant="outline" run={() => add(m)}>Hinzufügen</ActButton>}
+              {res.type === 'mod' && (m.clientOnly ? <Tag>{t('nur Client')}</Tag> : m.clientToo ? <Tag>{t('auch bei Freunden nötig')}</Tag> : null)}
+              {added(m) ? <Button size="sm" variant="outline" disabled>{t('Hinzugefügt')}</Button>
+                : <ActButton size="sm" variant="outline" run={() => add(m)}>{t('Hinzufügen')}</ActButton>}
           </motion.li>
         ))}
       {res && res.next !== null && !res.error && <li className="flex justify-center py-2">
-        <Button size="sm" variant="ghost" disabled={loading} onClick={() => load(true)}>{loading ? 'Lädt …' : 'Mehr laden'}</Button></li>}
+        <Button size="sm" variant="ghost" disabled={loading} onClick={() => load(true)}>{loading ? t('Lädt …') : t('Mehr laden')}</Button></li>}
     </List>}
   </>
 }

@@ -15,31 +15,32 @@ import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
 import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
+import { t, tr } from '@/lib/i18n'
 
-const TABS = { console: 'Konsole', players: 'Spieler', mods: 'Mods', backups: 'Backups', settings: 'Einstellungen' }
+const TABS = () => ({ console: t('Konsole'), players: t('Spieler'), mods: t('Mods'), backups: t('Backups'), settings: t('Einstellungen') })
 
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
-  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS ? localStorage.getItem('tab')! : 'console')
-  const select = (t: string) => { setTab(t); localStorage.setItem('tab', t) }
+  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS() ? localStorage.getItem('tab')! : 'console')
+  const select = (k: string) => { setTab(k); localStorage.setItem('tab', k) }
   return (
     <BlurFade>
-      <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />Übersicht</a>
+      <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />{t('Übersicht')}</a>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <TextAnimate as="h1" animation="blurInUp" by="character" once className="text-2xl font-semibold tracking-tight md:text-[26px]">{w.name}</TextAnimate>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-sm text-muted-foreground">
-            <StatusBadge status={w.status} /><span>{MODES[w.settings.mode] ?? w.settings.mode}</span><span>Port {w.port}</span>
+            <StatusBadge status={w.status} /><span>{MODES()[w.settings.mode] ?? w.settings.mode}</span><span>Port {w.port}</span>
           </p>
         </div>
         <div className="flex gap-2"><PowerButtons w={w} /></div>
       </header>
-      {w.error && <p role="alert" className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">Letzter Fehler: {w.error}</p>}
+      {w.error && <p role="alert" className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">{t('Letzter Fehler: {error}', { error: tr(w.error) })}</p>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Spieler online" value={w.online ?? '–'} sub={`von max. ${w.settings.maxPlayers}`} />
-        <Stat label="Arbeitsspeicher" value={w.memory} />
-        <Stat label="Version" value={versionText(w)} sub={`${w.mods.length} ${plugins(loaderOf(w)) ? "Plugins" : "Mods"}`} />
-        <Stat label="Backups" value={w.backups} sub="letzte 10 bleiben" />
+        <Stat label={t('Spieler online')} value={w.online ?? '–'} sub={t('von max. {n}', { n: w.settings.maxPlayers })} />
+        <Stat label={t('Arbeitsspeicher')} value={w.memory} />
+        <Stat label={t('Version')} value={versionText(w)} sub={`${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
+        <Stat label={t('Backups')} value={w.backups} sub={t('letzte 10 bleiben')} />
       </div>
 
       <Addresses s={s} w={w} />
@@ -47,7 +48,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
       <Tabs value={tab} onValueChange={select}>
         <TabsList className="max-w-full justify-start max-md:w-full overflow-x-auto [scrollbar-width:none]">
           {/* The active pill slides from tab to tab. */}
-          {Object.entries(TABS).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-1 max-md:text-[13px] data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
+          {Object.entries(TABS()).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-1 max-md:text-[13px] data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
             {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{v}</span>
           </TabsTrigger>)}
@@ -70,19 +71,19 @@ function Addresses({ s, w }: { s: Status; w: Server }) {
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[220px_minmax(0,1fr)_auto]">
       <span className="col-span-2 text-[13px] text-muted-foreground md:col-span-1">{label}</span>
       {copyText ? <span className="min-w-0 font-mono text-[15px] font-medium [overflow-wrap:anywhere] md:text-[17px]">{typeof value === 'string' ? breakable(value) : value}</span> : <span className="col-span-2 text-sm">{value}</span>}
-      {copyText && <Button variant="outline" size="sm" onClick={() => copy(copyText)}><Copy />Kopieren</Button>}
+      {copyText && <Button variant="outline" size="sm" onClick={() => copy(copyText)}><Copy />{t('Kopieren')}</Button>}
     </div>
   )
-  const inet = 'Freunde von außerhalb (Internet)'
+  const inet = t('Freunde von außerhalb (Internet)')
   return (
     <section className="relative mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
       <ShineBorder shineColor={['oklch(0.723 0.192 149.6)', 'oklch(0.9 0.12 120)']} duration={10} className="calm:hidden" />
-      {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
+      {row(t('Im gleichen WLAN/LAN'), lanAddr(s, w), lanAddr(s, w))}
       {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
-        ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'
-          : <>Noch kein Tunnel. <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}/tunnel`, { body: {} }), 'Tunnel angelegt')}>Tunnel anlegen</ActButton></>)
-        : <ActButton size="sm" variant="outline" run={connectPlayit}>Für Freunde freigeben …</ActButton>)}
-      <p className="text-[13px] text-muted-foreground">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>
+        ? (w.tunnelId ? t('playit.gg vergibt gerade eine Adresse …')
+          : <>{t('Noch kein Tunnel.')} <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}/tunnel`, { body: {} }), t('Tunnel angelegt'))}>{t('Tunnel anlegen')}</ActButton></>)
+        : <ActButton size="sm" variant="outline" run={connectPlayit}>{t('Für Freunde freigeben …')}</ActButton>)}
+      <p className="text-[13px] text-muted-foreground">{t('In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.')}</p>
       <FriendsPack w={w} />
     </section>
   )
@@ -92,23 +93,23 @@ function Addresses({ s, w }: { s: Status; w: Server }) {
 function FriendsPack({ w }: { w: Server }) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack') return (
     <p className="border-t pt-3.5 text-[13px] text-muted-foreground">
-      Dieser Server läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe:{' '}
-      <a className="text-primary hover:underline" href={`https://modrinth.com/modpack/${w.modpack}`} target="_blank" rel="noopener">{w.modpack} auf Modrinth</a>.
+      {t('Dieser Server läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe:')}{' '}
+      <a className="text-primary hover:underline" href={`https://modrinth.com/modpack/${w.modpack}`} target="_blank" rel="noopener">{t('{name} auf Modrinth', { name: w.modpack })}</a>.
     </p>
   )
   const download = async (modsOnly: boolean) => await checkFirst(w) && act(async () => {
     const r = await fetch(`/api/servers/${w.id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`)
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`)
+    if (!r.ok) throw new Error(tr((await r.json().catch(() => ({}))).error || t('Fehler {status}', { status: r.status })))
     const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'server.mrpack'
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name })
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-  }, 'Modpack heruntergeladen')
+  }, t('Modpack heruntergeladen'))
   return (
     <div className="flex flex-wrap items-center gap-3 border-t pt-3.5">
-      <ActButton size="sm" variant="outline" run={() => download(true)}>Nur Mods exportieren</ActButton>
-      <ActButton size="sm" variant="outline" className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal" run={() => download(false)}>Alles exportieren (mit Shadern und Ressourcenpaketen)</ActButton>
-      <span className="text-[13px] text-muted-foreground">Für deine Freunde: in der Modrinth App oder im Prism Launcher öffnen.{w.jars.length ? ' Hochgeladene .jar-Dateien sind nicht dabei.' : ''}</span>
+      <ActButton size="sm" variant="outline" run={() => download(true)}>{t('Nur Mods exportieren')}</ActButton>
+      <ActButton size="sm" variant="outline" className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal" run={() => download(false)}>{t('Alles exportieren (mit Shadern und Ressourcenpaketen)')}</ActButton>
+      <span className="text-[13px] text-muted-foreground">{t('Für deine Freunde: in der Modrinth App oder im Prism Launcher öffnen.')}{w.jars.length ? ` ${t('Hochgeladene .jar-Dateien sind nicht dabei.')}` : ''}</span>
     </div>
   )
 }

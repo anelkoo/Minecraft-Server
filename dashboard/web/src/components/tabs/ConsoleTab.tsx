@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api, type Server } from '@/lib/api'
+import { t, tr } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export function ConsoleTab({ w }: { w: Server }) {
@@ -64,7 +65,7 @@ export function ConsoleTab({ w }: { w: Server }) {
       const { output } = await api<{ output: string }>(`/api/servers/${w.id}/command`, { body: { command } })
       append(`› ${command}\n`, true, true, 'text-[oklch(0.7_0.15_260)]')
       if (output) append(output + '\n', true)
-    } catch (err) { toast.error((err as Error).message) }
+    } catch (err) { toast.error(tr((err as Error).message)) }
   }
 
   return <>
@@ -73,20 +74,20 @@ export function ConsoleTab({ w }: { w: Server }) {
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
         <span className="mr-auto font-mono text-xs text-muted-foreground">{w.name} — server.log</span>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-          <span className={cn('size-1.5 rounded-full', live ? 'bg-success animate-pulse' : 'bg-muted-foreground')} />{live ? 'Live' : 'Getrennt'}
+          <span className={cn('size-1.5 rounded-full', live ? 'bg-success animate-pulse' : 'bg-muted-foreground')} />{live ? t('Live') : t('Getrennt')}
         </span>
       </div>
-      <pre ref={log} tabIndex={0} aria-label="Server-Log"
+      <pre ref={log} tabIndex={0} aria-label={t('Server-Log')}
         className="h-[460px] overflow-auto bg-black/85 dark:bg-black/40 p-4 font-mono text-[13px]/5 break-words whitespace-pre-wrap text-[#d7dde6] focus-visible:outline-none" />
     </div>
     <form onSubmit={send} className="group flex gap-2">
       <div className="relative flex-1">
         <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground transition-colors group-focus-within:text-foreground">›</span>
-        <Input ref={cmd} onKeyDown={onKey} placeholder="Befehl, z.B. time set day" autoComplete="off" aria-label="Befehl"
+        <Input ref={cmd} onKeyDown={onKey} placeholder={t('Befehl, z.B. time set day')} autoComplete="off" aria-label={t('Befehl')}
           className="h-9 pl-7 font-mono transition-shadow focus-visible:shadow-[0_0_0_4px_oklch(0.58_0.21_260.84/.25)]" />
       </div>
-      <Button type="submit" className="h-9">Senden</Button>
+      <Button type="submit" className="h-9">{t('Senden')}</Button>
     </form>
-    <p className="mt-2 text-[13px] text-muted-foreground">Befehle ohne / eingeben. Geht nur, wenn der Server läuft.</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{t('Befehle ohne / eingeben. Geht nur, wenn der Server läuft.')}</p>
   </>
 }

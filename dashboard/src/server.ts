@@ -372,7 +372,7 @@ app.post('/api/servers/:id/modpacks', async (req, res) => {
   const all: any[] = await modrinth(`${API}/project/${slug}/version?loaders=${encodeURIComponent(JSON.stringify(l.modrinth))}`);
   const v = w.version ? all.find(x => x.game_versions.includes(w.version)) : all[0];
   const f = v?.files.find((x: any) => x.primary) ?? v?.files[0];
-  if (!f) throw bad(`Keine ${l.name}-Version von diesem Modpack${w.version ? ` für Minecraft ${w.version}` : ''} gefunden`);
+  if (!f) throw bad(w.version ? `Keine ${l.name}-Version von diesem Modpack für Minecraft ${w.version} gefunden` : `Keine ${l.name}-Version von diesem Modpack gefunden`);
   const r = await fetch(f.url, { headers: UA });
   if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
   res.json(await checkPack(w, Buffer.from(await r.arrayBuffer()), slug));
