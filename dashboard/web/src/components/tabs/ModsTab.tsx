@@ -9,7 +9,7 @@ import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
 import { Select } from '@/components/CreateWorldDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
-import { abc, act, api, packDone, whyNot, type Incompatible, type Mod, type World } from '@/lib/api'
+import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type World } from '@/lib/api'
 
 /** Step 2 of adding a modpack: say what doesn't fit the world's version, then add the rest if wanted. */
 async function addPack(w: World, check: Promise<{ token: string; name: string; incompatible: Incompatible[] }>) {
@@ -25,6 +25,12 @@ async function addPack(w: World, check: Promise<{ token: string; name: string; i
 
 type Hit = { slug: string; title: string; description: string; icon?: string; clientOnly: boolean; clientToo: boolean }
 const TYPES = { mod: 'Mods', shader: 'Shader', resourcepack: 'Ressourcenpakete', datapack: 'Datenpakete', modpack: 'Modpacks' }
+/** Search types for the world's software: plugins instead of mods on Paper & co., neither on Vanilla, modpacks only for mod loaders. */
+const typesFor = (w: World): Partial<typeof TYPES> => {
+  const { kind } = LOADERS[loaderOf(w)]
+  const { mod, modpack, ...rest } = TYPES
+  return kind === 'none' ? rest : kind === 'plugins' ? { mod: 'Plugins', ...rest } : kind === 'hybrid' ? { mod, ...rest } : TYPES
+}
 const EXTRA: Record<string, string> = { shader: 'Shader', resourcepack: 'Ressourcenpaket', datapack: 'Datenpaket' }
 const Tag = ({ children }: { children: React.ReactNode }) =>
   <span className="rounded-md border bg-secondary px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>
@@ -74,10 +80,10 @@ export function ModsTab({ w }: { w: World }) {
 
   return <>
     <Hint>Änderungen an Mods wirken beim nächsten Start der Welt.</Hint>
-    <h3 className="mt-5 mb-2.5 font-semibold">Mods suchen (Modrinth)</h3>
-    <Search w={w} />
+    <h3 className="mt-5 mb-2.5 font-semibold">{plugins(loaderOf(w)) ? 'Plugins' : 'Mods'} suchen (Modrinth)</h3>
+    <Search w={w} key={loaderOf(w)} />
 
-    <Section id="server" title="Server-Mods" count={w.mods.length}>
+    <Section id="server" title={plugins(loaderOf(w)) ? 'Plugins' : 'Server-Mods'} count={w.mods.length}>
       <List>{abc(w.mods, byTitle).map(m => modRow(m))}{!w.mods.length && <Empty>Keine</Empty>}</List>
     </Section>
 
@@ -92,6 +98,7 @@ export function ModsTab({ w }: { w: World }) {
     </Section>
 
     <Section id="jars" title="Eigene .jar-Dateien" count={w.jars.length}>
+      {LOADERS[loaderOf(w)].kind !== 'mods' && <Hint>{LOADERS[loaderOf(w)].kind === 'none' ? 'Vanilla lädt keine .jar-Dateien.' : `Hochgeladene .jar-Dateien laufen auf ${LOADERS[loaderOf(w)].name} als Plugins.`}</Hint>}
       <List>
         {abc(w.jars, j => j).map(j => <Row key={j}><span className="flex-1 break-all">{j}</span>
           <ActButton size="sm" variant="outline" run={del(`/api/worlds/${w.id}/jars/${encodeURIComponent(j)}`)}>Entfernen</ActButton></Row>)}
@@ -127,7 +134,8 @@ export function ModsTab({ w }: { w: World }) {
 
 function Search({ w }: { w: World }) {
   const [q, setQ] = useState('')
-  const [type, setType] = useState<keyof typeof TYPES>('mod')
+  const types = typesFor(w)
+  const [type, setType] = useState(Object.keys(types)[0] as keyof typeof TYPES)
   const [res, setRes] = useState<{ type: string; hits: Hit[]; next: number | null; error?: string } | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -135,7 +143,7 @@ function Search({ w }: { w: World }) {
     setLoading(true)
     const base = more && res ? res : { type, hits: [], next: 0 }
     try {
-      const params = new URLSearchParams({ q, type: base.type, version: w.modpack ? '' : w.version, offset: String(base.next ?? 0) })
+      const params = new URLSearchParams({ q, type: base.type, loader: loaderOf(w), version: w.modpack ? '' : w.version, offset: String(base.next ?? 0) })
       const page = await api<{ hits: Hit[]; next: number | null }>(`/api/modrinth/search?${params}`)
       setRes({ type: base.type, hits: [...base.hits, ...page.hits], next: page.next })
     } catch (e) {
@@ -155,14 +163,14 @@ function Search({ w }: { w: World }) {
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); load(false) }}>
       <Input value={q} onChange={e => setQ(e.target.value)} placeholder="z.B. lithium, chunky, terralith" aria-label="Suche" className="h-9 min-w-48 flex-1" />
       <Select value={type} onChange={e => setType(e.target.value as keyof typeof TYPES)} aria-label="Typ" className="w-auto">
-        {Object.entries(TYPES).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
+        {Object.entries(types).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
       </Select>
       <Button type="submit" disabled={loading} className="h-9">Suchen</Button>
     </form>
     {(res || loading) && <List className="mt-2.5">
       {res?.error ? <li className="flex min-h-12 items-center px-4 text-destructive">{res.error}</li>
         : !res ? <Empty>Suche …</Empty>
-        : !res.hits.length ? <Empty>Nichts gefunden für {res.type === 'mod' ? 'Fabric' : 'Minecraft'} {w.version}.</Empty>
+        : !res.hits.length ? <Empty>Nichts gefunden für {res.type === 'mod' || res.type === 'modpack' ? LOADERS[loaderOf(w)].name : 'Minecraft'} {w.version}.</Empty>
         : res.hits.map((m, i) => (
           // Animated List: hits drop in one after another (per page).
           <motion.li key={m.slug} className="flex min-h-12 items-center gap-3 px-4 py-2"

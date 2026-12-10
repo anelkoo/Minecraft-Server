@@ -198,8 +198,9 @@ app.post('/api/worlds/:id/players', async (req, res) => {
 // ---- Mods ----
 app.get('/api/modrinth/search', async (req, res) => {
   const type = ['modpack', 'shader', 'resourcepack', 'datapack'].includes(req.query.type as string) ? req.query.type : 'mod';
-  const facets = [[`project_type:${type}`]];
   const software: LoaderId = isLoader(req.query.loader) ? req.query.loader : 'fabric';
+  // Modrinth's search files plugins under project_type "plugin" (the project itself still says "mod").
+  const facets = [[`project_type:${type === 'mod' && LOADERS[software].kind === 'plugins' ? 'plugin' : type}`]];
   // Mods: what runs on the server's software (Paper also takes Spigot/Bukkit plugins); modpacks: the friends' loader.
   const loaders = type === 'mod' ? LOADERS[software].modrinth : type === 'modpack' ? [clientLoader(software)] : null;
   if (loaders && !loaders.length) return res.json({ next: null, hits: [] }); // vanilla: no mods
@@ -291,6 +292,8 @@ const check = async (w: World, mods: Listed[], clientMods: Listed[], extras: Lis
 // then /packs/apply adds the rest. Each mod, shader and resource pack goes into its own list.
 const pending = new Map<string, { world: string; apply: () => Promise<unknown> }>();
 async function checkPack(w: World, file: Buffer, slug?: string) {
+  const l = LOADERS[loaderOf(w)];
+  if (l.kind !== 'mods') throw bad(`Modpacks gibt es nur für Fabric, Forge und NeoForge, nicht für ${l.name}`);
   let zip: ReturnType<typeof unzip>, index: any;
   try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 export type Mod = { slug: string; title: string; clientToo?: boolean; type?: string }
 export type Pack = { name: string; mc: string; count: number; date: number; slug?: string }
 export type World = {
-  id: string; name: string; version: string; memory: string; port: number
+  id: string; name: string; version: string; memory: string; port: number; loader?: Loader
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
   online?: number; backups: number; error?: string; address?: string; tunnelId?: string; modpack?: string
   settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean; properties?: string }
@@ -54,11 +54,40 @@ export async function act(fn: () => Promise<unknown>, done?: string) {
   }
 }
 
-let versions: Promise<string[]> | undefined
-export const loadVersions = () => (versions ??= api<string[]>('/api/versions').catch(() => []))
+// Server software, same keys as dashboard/src/loaders.ts. kind: what it loads; heavy = Forge-based, wants more RAM.
+export type Loader = 'fabric' | 'forge' | 'neoforge' | 'vanilla' | 'paper' | 'purpur' | 'spigot' | 'bukkit' | 'magma'
+type LoaderInfo = { name: string; kind: 'mods' | 'plugins' | 'none' | 'hybrid'; heavy?: boolean; experimental?: string }
+export const LOADERS: Record<Loader, LoaderInfo> = {
+  fabric: { name: 'Fabric', kind: 'mods' },
+  forge: { name: 'Forge', kind: 'mods', heavy: true },
+  neoforge: { name: 'NeoForge', kind: 'mods', heavy: true },
+  vanilla: { name: 'Vanilla', kind: 'none' },
+  paper: { name: 'Paper', kind: 'plugins' },
+  purpur: { name: 'Purpur', kind: 'plugins' },
+  spigot: { name: 'Spigot', kind: 'plugins', experimental: 'Der erste Start baut Spigot und dauert 5–10 Minuten.' },
+  bukkit: { name: 'Bukkit', kind: 'plugins', experimental: 'Bukkit lässt sich nicht mehr automatisch herunterladen und startet meist nicht. Nimm Paper, das lädt alle Bukkit-Plugins.' },
+  magma: { name: 'Magma (Ketting)', kind: 'hybrid', heavy: true, experimental: 'Magma wird nicht mehr entwickelt, gestartet wird der Nachfolger Ketting. Nur Minecraft 1.20.1.' },
+}
+export const loaderOf = (w: World): Loader => w.loader ?? 'fabric'
+/** Paper & co. load plugins, the rest mods. */
+export const plugins = (l: Loader) => LOADERS[l].kind === 'plugins'
+
+/** Versions the software has a build for; checked = false means its list was down and this is Mojang's. */
+export type Versions = { versions: string[]; checked: boolean }
+const versions = new Map<Loader, Promise<Versions>>()
+export const loadVersions = (l: Loader = 'fabric') => {
+  if (!versions.has(l)) versions.set(l, api<Versions>(`/api/versions?loader=${l}`).catch(() => { versions.delete(l); return { versions: [], checked: false } }))
+  return versions.get(l)!
+}
+/** Newest first; negative when a is newer. */
+export const cmpVersion = (a: string, b: string) => {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number)
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((y[i] ?? 0) !== (x[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0)
+  return 0
+}
 
 export const lanAddr = (s: Status, w: World) => `${s.hostIp || 'IP-deines-PCs'}:${w.port}`
-export const versionText = (w: World) => (w.modpack ? 'Modpack' : `Fabric ${w.version}`)
+export const versionText = (w: World) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
 export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'))
 export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), 'de', { sensitivity: 'base' }))
 

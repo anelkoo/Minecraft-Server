@@ -14,7 +14,7 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type World } from '@/lib/api'
+import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type World } from '@/lib/api'
 
 const TABS = { console: 'Konsole', players: 'Spieler', mods: 'Mods', backups: 'Backups', settings: 'Einstellungen' }
 
@@ -38,7 +38,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Spieler online" value={w.online ?? '–'} sub={`von max. ${w.settings.maxPlayers}`} />
         <Stat label="Arbeitsspeicher" value={w.memory} />
-        <Stat label="Version" value={versionText(w)} sub={`${w.mods.length} Mods`} />
+        <Stat label="Version" value={versionText(w)} sub={`${w.mods.length} ${plugins(loaderOf(w)) ? "Plugins" : "Mods"}`} />
         <Stat label="Backups" value={w.backups} sub="letzte 10 bleiben" />
       </div>
 
