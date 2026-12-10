@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { LoaderId, Parked } from './loaders.ts';
 
 export const DATA = process.env.DATA_DIR || '/data';
 const FILE = `${DATA}/worlds.json`;
@@ -11,6 +12,8 @@ export type Settings = {
 export type Extra = 'shader' | 'resourcepack' | 'datapack';
 export type World = {
   id: string; name: string; version: string; memory: string; port: number;
+  loader?: LoaderId;                               // server software, missing = fabric
+  stash?: Partial<Record<LoaderId, Parked>>;       // what was set up for another software, back when switching to it
   settings: Settings;
   mods: { slug: string; title: string; clientToo?: boolean }[]; // server mods from Modrinth
   clientMods: { slug: string; title: string }[];  // client-only, shown to friends

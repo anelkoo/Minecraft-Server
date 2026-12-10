@@ -9,6 +9,7 @@ import { docker, status, startWorld, stopWorld, removeWorldContainer, rcon, cnam
 import * as backups from './backups.ts';
 import * as playit from './playit.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
+import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
 
 const app = express();
 app.use(express.json());
@@ -50,13 +51,10 @@ app.get('/api/status', async (_req, res) => {
   });
 });
 
-let versions: string[] = [];
-app.get('/api/versions', async (_req, res) => {
-  if (!versions.length) {
-    const r = await fetch('https://meta.fabricmc.net/v2/versions/game', { headers: UA });
-    versions = (await r.json() as any[]).filter(v => v.stable).map(v => v.version);
-  }
-  res.json(versions);
+// Minecraft versions the chosen software has a build for; `checked: false` = its API was down, Mojang's list instead.
+app.get('/api/versions', async (req, res) => {
+  const loader = isLoader(req.query.loader) ? req.query.loader : 'fabric';
+  res.json(await versionsFor(loader, UA));
 });
 
 function applySettings(w: World, b: any) {
@@ -86,6 +84,10 @@ app.post('/api/worlds', async (req, res) => {
     settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: false, onlineMode: true },
     mods: [], clientMods: [], jars: [], lastBackup: Date.now(),
   };
+  if (req.body.loader !== undefined) {
+    if (!isLoader(req.body.loader)) throw bad('Unbekannte Server-Software');
+    w.loader = req.body.loader;
+  }
   applySettings(w, req.body);
   if (!w.version && !w.modpack) throw bad('Version fehlt');
   w.settings.motd ||= w.name;
@@ -197,14 +199,18 @@ app.post('/api/worlds/:id/players', async (req, res) => {
 app.get('/api/modrinth/search', async (req, res) => {
   const type = ['modpack', 'shader', 'resourcepack', 'datapack'].includes(req.query.type as string) ? req.query.type : 'mod';
   const facets = [[`project_type:${type}`]];
-  if (type === 'mod' || type === 'modpack') facets.push(['categories:fabric']);
+  const software: LoaderId = isLoader(req.query.loader) ? req.query.loader : 'fabric';
+  // Mods: what runs on the server's software (Paper also takes Spigot/Bukkit plugins); modpacks: the friends' loader.
+  const loaders = type === 'mod' ? LOADERS[software].modrinth : type === 'modpack' ? [clientLoader(software)] : null;
+  if (loaders && !loaders.length) return res.json({ next: null, hits: [] }); // vanilla: no mods
+  if (loaders) facets.push(loaders.map(l => `categories:${l}`));
   if (type === 'shader') facets.push(['categories:iris']); // friends load shaders with Iris
   const version = str(req.query.version, 20);
   if (version) facets.push([`versions:${version}`]);
   // Search facets match loader and version separately (Forge for 1.21 + Fabric for 1.20 counts as a hit),
   // so each hit is checked for a file with exactly this loader and version.
-  const loader = { mod: 'fabric', modpack: 'fabric', shader: 'iris', resourcepack: 'minecraft', datapack: 'datapack' }[type as string];
-  const fits = async (h: any) => !version || (await modrinth(`${API}/project/${h.project_id}/version?loaders=${encodeURIComponent(JSON.stringify([loader]))}&game_versions=${encodeURIComponent(JSON.stringify([version]))}`)
+  const loader = loaders ?? [{ shader: 'iris', resourcepack: 'minecraft', datapack: 'datapack' }[type as string]];
+  const fits = async (h: any) => !version || (await modrinth(`${API}/project/${h.project_id}/version?loaders=${encodeURIComponent(JSON.stringify(loader))}&game_versions=${encodeURIComponent(JSON.stringify([version]))}`)
     .catch(() => [])).length > 0;
   // Up to 3 Modrinth pages, so filtered-out hits don't leave the page empty.
   let offset = Math.max(0, Number(req.query.offset) || 0), next: number | null = null;
@@ -270,15 +276,15 @@ app.delete('/api/worlds/:id/jars/:name', async (req, res) => {
 // What doesn't fit the world's Minecraft version stops the server start and the friends export, so it's caught up front.
 app.get('/api/worlds/:id/check', async (req, res) => {
   const w = getWorld(req.params.id);
-  res.json({ incompatible: w.version ? await check(w.version, w.mods, w.clientMods, w.extras ?? []) : [] });
+  res.json({ incompatible: w.version && !w.modpack ? await check(w, w.mods, w.clientMods, w.extras ?? []) : [] });
 });
 
 // Server mods and datapacks are checked the way itzg loads them, the rest the way the friends export does.
 type Listed = { slug: string; title: string; type?: string };
-const check = async (mc: string, mods: Listed[], clientMods: Listed[], extras: Listed[], refs?: Map<string, { id: string; sha1: string }>) =>
+const check = async (w: World, mods: Listed[], clientMods: Listed[], extras: Listed[], refs?: Map<string, { id: string; sha1: string }>) =>
   (await Promise.all([
-    incompatible([...mods, ...extras.filter(e => e.type === 'datapack')], mc, modrinth, true, refs),
-    incompatible([...clientMods, ...extras.filter(e => e.type !== 'datapack')], mc, modrinth, false, refs),
+    incompatible([...mods, ...extras.filter(e => e.type === 'datapack')], w.version, modrinth, true, refs, LOADERS[loaderOf(w)].modrinth),
+    incompatible([...clientMods, ...extras.filter(e => e.type !== 'datapack')], w.version, modrinth, false, refs, [clientLoader(loaderOf(w))]),
   ])).flat();
 
 // A .mrpack is unpacked in two steps: checkPack says what doesn't fit the world's version,
@@ -288,7 +294,7 @@ async function checkPack(w: World, file: Buffer, slug?: string) {
   let zip: ReturnType<typeof unzip>, index: any;
   try { zip = unzip(file); index = JSON.parse(zip.get('modrinth.index.json')!().toString()); } catch { throw bad('Keine gültige .mrpack-Datei'); }
   const p = await sortPack(index, modrinth);
-  const notOk = w.version ? await check(w.version, p.mods, p.clientMods, p.extras, p.refs) : [];
+  const notOk = w.version ? await check(w, p.mods, p.clientMods, p.extras, p.refs) : [];
   const skip = new Set(notOk.map(i => i.slug));
   const fit = <T extends { slug: string }>(l: T[]) => l.filter(i => !skip.has(i.slug));
   const token = randomBytes(8).toString('hex');
@@ -349,10 +355,12 @@ app.post('/api/worlds/:id/modpacks', async (req, res) => {
   const slug = str(req.body.slug, 80);
   if (!/^[\w.-]+$/.test(slug)) throw bad('Ungültiges Modpack');
   if (w.packs?.some(p => p.slug === slug)) throw bad('Dieses Modpack ist schon drin');
-  const all: any[] = await modrinth(`${API}/project/${slug}/version?loaders=${encodeURIComponent('["fabric"]')}`);
+  const l = LOADERS[loaderOf(w)];
+  if (l.kind !== 'mods') throw bad(`Modpacks gibt es nur für Fabric, Forge und NeoForge, nicht für ${l.name}`);
+  const all: any[] = await modrinth(`${API}/project/${slug}/version?loaders=${encodeURIComponent(JSON.stringify(l.modrinth))}`);
   const v = w.version ? all.find(x => x.game_versions.includes(w.version)) : all[0];
   const f = v?.files.find((x: any) => x.primary) ?? v?.files[0];
-  if (!f) throw bad(`Keine Fabric-Version von diesem Modpack${w.version ? ` für Minecraft ${w.version}` : ''} gefunden`);
+  if (!f) throw bad(`Keine ${l.name}-Version von diesem Modpack${w.version ? ` für Minecraft ${w.version}` : ''} gefunden`);
   const r = await fetch(f.url, { headers: UA });
   if (!r.ok) throw bad(`Modrinth antwortet mit ${r.status}`);
   res.json(await checkPack(w, Buffer.from(await r.arrayBuffer()), slug));
@@ -390,6 +398,33 @@ app.get('/api/worlds/:id/friends.mrpack', async (req, res) => {
   if (w.modpack) throw bad('Freunde installieren dasselbe Modpack von Modrinth');
   const index = await buildIndex(w, modrinth, modsOnly).catch(e => { throw e.status ? e : bad(e.message); });
   res.attachment(file).type('application/x-modrinth-modpack+zip').send(zipOne('modrinth.index.json', Buffer.from(JSON.stringify(index, null, 2))));
+});
+
+// ---- Server software ----
+// Backup first, then park what doesn't fit and move folders (loaders.ts switchLoader). The answer comes right away,
+// the work runs in the background like a stop; if the backup fails nothing is switched.
+app.post('/api/worlds/:id/loader', async (req, res) => {
+  const w = getWorld(req.params.id);
+  const to = req.body.loader;
+  if (!isLoader(to)) throw bad('Unbekannte Server-Software');
+  if (to === loaderOf(w)) throw bad(`Die Welt läuft schon mit ${LOADERS[to].name}`);
+  if (w.modpack) throw bad('Bei einer Modpack-Welt legt das Modpack die Software fest');
+  if ((await status(w.id)) !== 'stopped' || busy.has(w.id)) throw bad('Welt zuerst stoppen');
+  const version = str(req.body.version || w.version, 20);
+  if (!(await versionsFor(to, UA)).versions.includes(version)) throw bad(`${LOADERS[to].name} gibt es nicht für Minecraft ${version}`);
+  // Server mods that also run on the new software stay (e.g. Paper -> Purpur keeps all plugins).
+  const target = LOADERS[to].modrinth;
+  const notOk = target.length ? new Set((await incompatible(w.mods, version, modrinth, true, undefined, target)).map(i => i.slug)) : null;
+  const stay = new Set(w.mods.filter(m => notOk && !notOk.has(m.slug)).map(m => m.slug));
+  const preview = switchLoader(structuredClone(w), to, version, stay); // what parks and comes back, for the toast
+  const from = loaderOf(w);
+  track(w, 'backup', async () => {
+    await backups.backup(w, false);
+    moveFiles(worldDir(w.id), from, to);
+    switchLoader(w, to, version, stay);
+    save();
+  });
+  res.json(preview);
 });
 
 // ---- Backups ----

@@ -2,13 +2,14 @@
 // Format: https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack
 import { crc32, inflateRawSync } from 'node:zlib';
 import type { World } from './store.ts';
+import { clientLoader, clientLoaderVersion, loaderOf } from './loaders.ts';
 
 type GetJson = (url: string, body?: unknown) => Promise<any>;
 const API = 'https://api.modrinth.com/v2';
 
 /** Newest release for the world's version, like itzg picks it for the server; null if there is none. */
-async function latest(idOrSlug: string, mc: string, get: GetJson, loader = 'fabric') {
-  const q = `loaders=${encodeURIComponent(JSON.stringify([loader]))}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
+async function latest(idOrSlug: string, mc: string, get: GetJson, loader: string | string[] = 'fabric') {
+  const q = `loaders=${encodeURIComponent(JSON.stringify([loader].flat()))}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
   const versions: any[] = await get(`${API}/project/${encodeURIComponent(idOrSlug)}/version?${q}`);
   return versions.find(x => x.version_type === 'release') ?? versions[0] ?? null;
 }
@@ -17,42 +18,44 @@ async function latest(idOrSlug: string, mc: string, get: GetJson, loader = 'fabr
 // KotlinLangForge (1vrSzlao) only on NeoForge. The friends export skips a dependency that doesn't exist for
 // this loader at all; itzg doesn't and stops the server start, so the check for server items counts it.
 const project = (id: string, get: GetJson) => get(`${API}/project/${encodeURIComponent(id)}`).catch(() => null);
-const otherLoader = async (id: string, loader: string, get: GetJson) => {
+const otherLoader = async (id: string, loader: string | string[], get: GetJson) => {
   const p = await project(id, get);
-  return !!p?.loaders && !p.loaders.includes(loader);
+  return !!p?.loaders && ![loader].flat().some(l => p.loaders.includes(l));
 };
 
-const LOADER: Record<string, string> = { shader: 'iris', resourcepack: 'minecraft', datapack: 'datapack' };
+const LOADER: Record<string, string[]> = { shader: ['iris'], resourcepack: ['minecraft'], datapack: ['datapack'] };
 
 /** Items with no file for this Minecraft version, or whose required dependencies (followed all the way down) have none.
- * Those would stop the server start and the export for friends. `missing` names the dependency that is the problem. */
+ * Those would stop the server start and the export for friends. `missing` names the dependency that is the problem.
+ * `mods` = Modrinth loaders whose files fit for mods/plugins (the server's software, or the friends' client loader). */
 export async function incompatible<T extends { slug: string; type?: string }>(items: T[], mc: string, get: GetJson, server = false,
-  refs?: Map<string, { id: string; sha1: string }>) {
+  refs?: Map<string, { id: string; sha1: string }>, mods = ['fabric']) {
   const cache = new Map<string, Promise<any>>();
+  const loaderOfItem = (i: T) => (LOADER[i.type!] ?? mods).join();
   // Pack files: one bulk lookup per loader by hash instead of a request per project (big packs hit Modrinth's rate limit).
-  if (refs) for (const loader of new Set(items.map(i => LOADER[i.type!] ?? 'fabric'))) {
-    const group = items.filter(i => (LOADER[i.type!] ?? 'fabric') === loader && refs.has(i.slug)).map(i => refs.get(i.slug)!);
+  if (refs) for (const loader of new Set(items.map(loaderOfItem))) {
+    const group = items.filter(i => loaderOfItem(i) === loader && refs.has(i.slug)).map(i => refs.get(i.slug)!);
     if (!group.length) continue;
-    const found = await get(`${API}/version_files/update`, { hashes: group.map(r => r.sha1), algorithm: 'sha1', loaders: [loader], game_versions: [mc] });
+    const found = await get(`${API}/version_files/update`, { hashes: group.map(r => r.sha1), algorithm: 'sha1', loaders: loader.split(','), game_versions: [mc] });
     for (const [slug, r] of refs) if (group.includes(r)) for (const key of [slug, r.id]) cache.set(key + loader, Promise.resolve(found[r.sha1] ?? null));
   }
   const find = (id: string, loader: string) => {
-    if (!cache.has(id + loader)) cache.set(id + loader, latest(id, mc, get, loader));
+    if (!cache.has(id + loader)) cache.set(id + loader, latest(id, mc, get, loader.split(',')));
     return cache.get(id + loader)!;
   };
   // Returns the first project on the way that has no fitting file, or null if everything fits.
   const blocker = async (id: string, loader: string, seen: Set<string>, dep = true): Promise<string | null> => {
     const v = await find(id, loader);
-    if (!v) return dep && !server && await otherLoader(id, loader, get) ? null : id;
+    if (!v) return dep && !server && await otherLoader(id, loader.split(','), get) ? null : id;
     for (const d of v.dependencies ?? []) {
       if (d.dependency_type !== 'required' || !d.project_id || seen.has(d.project_id)) continue;
       seen.add(d.project_id);
-      const b = await blocker(d.project_id, 'fabric', seen);
+      const b = await blocker(d.project_id, mods.join(), seen);
       if (b) return b;
     }
     return null;
   };
-  const found = await Promise.all(items.map(i => blocker(i.slug, LOADER[i.type!] ?? 'fabric', new Set([i.slug]), false)));
+  const found = await Promise.all(items.map(i => blocker(i.slug, loaderOfItem(i), new Set([i.slug]), false)));
   return Promise.all(items.flatMap((i, k) => {
     const b = found[k];
     if (!b) return [];
@@ -65,11 +68,12 @@ export async function incompatible<T extends { slug: string; type?: string }>(it
 export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
   // Required mods for friends, then optional client-only mods; dependencies follow their parent's env.
   const extras = modsOnly ? [] : (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
+  const client = clientLoader(loaderOf(w)); // plugin and vanilla servers: client mods stay Fabric
   const queue: { id: string; env: string; dir: string; loader: string; dep?: boolean }[] = [
-    ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: 'fabric' })),
-    ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: 'fabric' })),
+    ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: client })),
+    ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: client })),
     // Shaders need Iris (which pulls in Sodium as its dependency).
-    ...(extras.some(e => e.type === 'shader') ? [{ id: 'iris', env: 'optional', dir: 'mods', loader: 'fabric' }] : []),
+    ...(extras.some(e => e.type === 'shader') ? [{ id: 'iris', env: 'optional', dir: 'mods', loader: client }] : []),
     ...extras.map(e => e.type === 'shader'
       ? { id: e.slug, env: 'optional', dir: 'shaderpacks', loader: 'iris' }
       : { id: e.slug, env: 'optional', dir: 'resourcepacks', loader: 'minecraft' }),
@@ -91,13 +95,13 @@ export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
       path: `${dir}/${f.filename}`, hashes: { sha1: f.hashes.sha1, sha512: f.hashes.sha512 },
       env: { client: env, server: 'unsupported' }, downloads: [f.url], fileSize: f.size,
     });
-    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env, dir: 'mods', loader: 'fabric', dep: true });
+    for (const d of v.dependencies ?? []) if (d.dependency_type === 'required' && d.project_id) queue.push({ id: d.project_id, env, dir: 'mods', loader: client, dep: true });
   }
-  const loaders: any[] = await get('https://meta.fabricmc.net/v2/versions/loader');
+  const loaderVersion = await clientLoaderVersion(client, w.version, get);
   return {
     formatVersion: 1, game: 'minecraft', versionId: new Date().toISOString().slice(0, 10), name: w.name,
     summary: `Mods für die Welt „${w.name}“`, files,
-    dependencies: { minecraft: w.version, 'fabric-loader': (loaders.find(l => l.stable) ?? loaders[0]).version },
+    dependencies: { minecraft: w.version, [client === 'fabric' ? 'fabric-loader' : client]: loaderVersion },
   };
 }
 

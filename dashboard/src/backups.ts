@@ -32,7 +32,8 @@ export async function backup(w: World, running: boolean) {
   if (running) { await rcon(w.id, 'save-off'); await rcon(w.id, 'save-all flush'); }
   try {
     // Server jars and libraries are re-downloaded on start, so leave them out (~140 MB less).
-    const skip = ['./libraries', './versions', './.fabric', './.cache'].map(p => `--exclude=${p}`);
+    // Same for the caches of the other server programs and the jars parked by a software switch (mods.paper/ etc.).
+    const skip = ['./libraries', './versions', './.fabric', './.cache', './cache', './bundler', './mods.*', './plugins.*'].map(p => `--exclude=${p}`);
     await run('tar', ['-czf', `${dir(w.id)}/${file}`, ...skip, '-C', worldDir(w.id), '.']);
   } finally {
     if (running) await rcon(w.id, 'save-on');

@@ -1,6 +1,7 @@
 import Docker from 'dockerode';
 import fs from 'node:fs';
 import { worldDir, type World } from './store.ts';
+import { LOADERS, loaderOf } from './loaders.ts';
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 export const MC_IMAGE = 'itzg/minecraft-server:latest';
@@ -29,9 +30,12 @@ export async function status(id: string): Promise<Status> {
 
 export function envFor(w: World): string[] {
   const s = w.settings;
+  const l = LOADERS[loaderOf(w)];
+  const jars = w.jars.map(j => `/data/uploads/${j}`).join(',');
   const env: Record<string, string> = {
     EULA: 'TRUE',
-    TYPE: w.modpack ? 'MODRINTH' : 'FABRIC',
+    TYPE: w.modpack ? 'MODRINTH' : l.type,
+    ...(w.modpack ? {} : l.env),
     MEMORY: w.memory,
     DIFFICULTY: s.difficulty,
     MODE: s.mode,
@@ -44,7 +48,8 @@ export function envFor(w: World): string[] {
     STOP_DURATION: '60',
     MODRINTH_DOWNLOAD_DEPENDENCIES: 'required',
     MODRINTH_PROJECTS: [...w.mods.map(m => m.slug), ...(w.extras ?? []).filter(e => e.type === 'datapack').map(e => `datapack:${e.slug}`)].join(','),
-    MODS: w.jars.map(j => `/data/uploads/${j}`).join(','),
+    // Plugin servers (and the Forge+plugin hybrid, whose mods come from Modrinth) take uploads as plugins.
+    [l.kind === 'mods' || w.modpack ? 'MODS' : 'PLUGINS']: jars,
   };
   if (w.modpack) env.MODRINTH_MODPACK = w.modpack;
   else env.VERSION = w.version;
