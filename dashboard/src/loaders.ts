@@ -28,6 +28,7 @@ export const LOADERS: Record<LoaderId, Loader> = {
     experimental: 'Bukkit lässt sich nicht mehr automatisch herunterladen und startet meist nicht. Nimm Paper, das lädt alle Bukkit-Plugins.' },
   // Magma itself ended; itzg points to Ketting as its successor for 1.20.1+ (Forge + Bukkit plugins).
   magma: { name: 'Magma (Ketting)', type: 'KETTING', kind: 'hybrid', modrinth: ['forge'], layout: 'bukkit', client: 'forge',
+    env: { MODRINTH_LOADER: 'forge' }, // itzg can't tell which Modrinth loader a hybrid wants
     experimental: 'Magma wird nicht mehr entwickelt, gestartet wird der Nachfolger Ketting. Nur Minecraft 1.20.1.' },
 };
 

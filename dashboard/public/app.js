@@ -578,7 +578,7 @@ async function tabSettings(w) {
 // ---------- create ----------
 let versionCache;
 async function loadVersions() {
-  versionCache ??= await api('/api/versions').catch(() => []);
+  versionCache ??= await api('/api/versions').then(r => r.versions).catch(() => []);
   return versionCache;
 }
 
