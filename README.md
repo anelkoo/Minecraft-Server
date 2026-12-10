@@ -1,12 +1,14 @@
 # McServer
 
-Ein Minecraft-Java-Server mit Fabric für dich und deine Freunde. Du steuerst ihn über ein Web-Dashboard: Server anlegen und starten, Mods von Modrinth holen, Backups zurückspielen. Freunde von außerhalb kommen über playit.gg rein, am Router musst du nichts einstellen.
+[Deutsch](README.de.md) · **English**
 
-Das Ganze läuft in Docker, auf Windows genauso wie auf Linux.
+A Minecraft Java server with Fabric for you and your friends. You run it from a web dashboard: create and start servers, add mods from Modrinth, restore backups. Friends outside your home network join through playit.gg, so there is nothing to set up on your router.
 
-## Schnellstart
+Everything runs in Docker, on Windows the same as on Linux.
 
-Kopier den Block für dein System und füg ihn komplett ein. Er installiert Git und Docker, wenn sie noch fehlen, klont das Projekt nach `Minecraft-Server` in deinem Benutzerordner und startet alles. Zustimmen musst du nur der [Minecraft-EULA](https://aka.ms/MinecraftEULA) und beim ersten Start von Docker Desktop dessen Nutzungsbedingungen.
+## Quick start
+
+Copy the block for your system and paste it in one go. It installs Git and Docker if they are missing, clones the project into `Minecraft-Server` in your home folder and starts everything. The only things you have to agree to are the [Minecraft EULA](https://aka.ms/MinecraftEULA) and, on its first start, Docker Desktop's terms.
 
 Windows (PowerShell):
 ```powershell
@@ -17,9 +19,9 @@ if (-not (Test-Path "$HOME\Minecraft-Server")) { git clone https://github.com/an
 Set-Location "$HOME\Minecraft-Server"
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
-Wenn Docker Desktop gerade frisch installiert wurde, will Windows wegen WSL eventuell neu starten. Danach führst du den Block einfach noch einmal aus.
+If Docker Desktop was just installed, Windows may want to restart because of WSL. After that, run the block again.
 
-Linux Mint / Ubuntu (Terminal):
+Linux Mint / Ubuntu (terminal):
 ```bash
 sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2
 sudo systemctl enable --now docker
@@ -27,15 +29,15 @@ sudo usermod -aG docker "$USER"
 [ -d ~/Minecraft-Server ] || git clone https://github.com/anelkoo/Minecraft-Server.git ~/Minecraft-Server
 cd ~/Minecraft-Server && sg docker -c "bash scripts/install.sh"
 ```
-Mit `sg docker` klappt es sofort, ohne dass du dich ab- und wieder anmelden musst. Nach der nächsten Anmeldung funktioniert `docker` auch so.
+`sg docker` makes it work right away, without signing out and back in. After your next sign-in, `docker` works on its own too.
 
-Solange das Repo privat ist, fragt `git clone` einmal nach deinem GitHub-Login.
+As long as the repo is private, `git clone` asks for your GitHub login once.
 
-Zum Schluss öffnet sich das Dashboard unter http://localhost:8080.
+At the end the dashboard opens at http://localhost:8080.
 
-### Nur mit Docker Compose
+### Docker Compose only
 
-Ohne Klonen und ohne Skripte geht es auch mit dem fertigen Image von GitHub. Du brauchst nur Docker (unter Windows Docker Desktop). Leg einen leeren Ordner an, speicher darin diese Datei als `docker-compose.yml` und setz `EULA` auf `TRUE`, wenn du der [Minecraft-EULA](https://aka.ms/MinecraftEULA) zustimmst:
+You can also skip cloning and the scripts and use the ready-made image from GitHub. All you need is Docker (Docker Desktop on Windows). Create an empty folder, save this file in it as `docker-compose.yml` and set `EULA` to `TRUE` if you agree to the [Minecraft EULA](https://aka.ms/MinecraftEULA):
 
 ```yaml
 name: mcserver
@@ -44,12 +46,12 @@ services:
   dashboard:
     image: ghcr.io/anelkoo/minecraft-server:latest
     restart: unless-stopped
-    stop_grace_period: 5m        # Zeit, damit beim Stoppen alle Server sauber mit Backup herunterfahren
+    stop_grace_period: 5m        # time for every server to shut down cleanly with a backup
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       - EULA=FALSE
-      - HOST_IP=        # optional: LAN-IP deines PCs, dann zeigt das Dashboard die Heimnetz-Adresse
+      - HOST_IP=        # optional: your PC's LAN IP, so the dashboard shows the home network address
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - mcdata:/data
@@ -70,85 +72,85 @@ networks:
           ip_range: 10.77.0.0/24
 ```
 
-Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
+The file is the same on Windows and Linux. Then start it from that folder with:
 ```bash
 docker compose up -d
 ```
-Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`. Das Dashboard fährt dabei alle Server mit Backup herunter, das kann bis zu ein paar Minuten dauern.
+The dashboard then runs at http://localhost:8080. To update, run `docker compose pull` and `docker compose up -d` again. To stop, run `docker compose stop`. The dashboard shuts every server down with a backup first, which can take a few minutes.
 
-Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Server stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
+If you ran an older version with the network `172.28.0.0/16`: stop the servers, run `docker compose down`, `docker network rm mcserver-net`, then `docker compose up -d` again. Tunnels that playit.gg already created still point to the old IP. Change their target on playit.gg to `10.77.1.<port minus 25555>`.
 
-## Alltag
+## Everyday use
 
-Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet den Server mit Konsole, Spielern, Mods, Backups und Einstellungen.
+The dashboard's start page shows every server as a card with its status, address and a start button. Clicking a card opens the server with console, players, mods, backups and settings. The dashboard comes in English and German; the switch is at the bottom of the sidebar.
 
-| Was | Windows | Linux |
+| What | Windows | Linux |
 |---|---|---|
-| Starten | `scripts\start.ps1` | `./scripts/start.sh` |
-| Alles stoppen (mit Backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
-| Aktualisieren | `scripts\update.ps1` | `./scripts/update.sh` |
+| Start | `scripts\start.ps1` | `./scripts/start.sh` |
+| Stop everything (with backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
+| Update | `scripts\update.ps1` | `./scripts/update.sh` |
 
-Blockiert PowerShell die Skripte, nimm `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
+If PowerShell blocks the scripts, use `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
 
-Nach einem Neustart des Rechners ist das Dashboard von selbst wieder da, die Server bleiben aus. Dafür muss Docker beim Anmelden mitstarten:
-- Windows: Docker Desktop, Settings, General, „Start Docker Desktop when you sign in“
+After a reboot the dashboard comes back by itself, the servers stay off. For that, Docker has to start when you sign in:
+- Windows: Docker Desktop, Settings, General, "Start Docker Desktop when you sign in"
 - Linux: `sudo systemctl enable docker`
 
-Unter Windows bekommt Docker Desktop nur einen Teil deines Arbeitsspeichers. Laufen mehrere Server mit je 3 GB gleichzeitig, kann einer abstürzen. Trag dann Folgendes in `%UserProfile%\.wslconfig` ein und starte Docker Desktop neu:
+On Windows, Docker Desktop only gets part of your memory. If several servers with 3 GB each run at once, one can crash. Then put this into `%UserProfile%\.wslconfig` and restart Docker Desktop:
 ```ini
 [wsl2]
 memory=10GB
 ```
 
-## Freunde einladen
+## Inviting friends
 
-1. Klick im Dashboard auf „Für Freunde freigeben …“, melde dich mit einem kostenlosen playit.gg-Konto an und bestätige.
-2. Jeder Server bekommt danach seine eigene Adresse, zum Beispiel `xyz.joinmc.link`. Sie steht oben beim Server unter „Internet“, mit Knopf zum Kopieren. Diese Adresse schickst du deinen Freunden.
-3. Wenn du willst, schaltest du im Tab Spieler die Whitelist ein. Dann kommen nur eingetragene Spieler rein. Am Anfang ist sie aus.
+1. In the dashboard, click "Open to friends …", sign in with a free playit.gg account and confirm.
+2. Each server then gets its own address, for example `xyz.joinmc.link`. It is shown at the top of the server under "Internet", with a copy button. Send that address to your friends.
+3. If you like, turn on the whitelist in the Players tab. Then only listed players can join. It starts out off.
 
-Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
+On your own network you can also connect directly via `<your-PC-IP>:<port>`. The dashboard shows that under "LAN".
 
-Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP des Servers (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
+The playit API is not officially documented and can change. If creating the tunnel automatically fails, create it yourself on playit.gg: type "Minecraft Java", target is the server's fixed IP (`10.77.1.<port minus 25555>`, so `10.77.1.10` for port 25565), port `25565`. Enter the address playit gives you under Settings, "Address for friends". The free plan limits the number of tunnels.
 
 ## Mods
 
-Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version des Servers passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md), eine Testliste dafür in [docs/server-software-test.md](docs/server-software-test.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
+In the Mods tab you can search Modrinth. It only shows mods (or plugins) that fit the server's software and version. Instead of Fabric you can also use Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit or Magma. How switching works and what helps when something breaks is in [docs/en/server-software.md](docs/en/server-software.md), with a test list in [docs/en/server-software-test.md](docs/en/server-software-test.md). Some mods, like Sodium or minimaps, only run on the client and not on the server. They go into the "Mods for friends" list, which you can pass on. Everyone has to install those themselves.
 
-Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Unter der Liste gibt es dafür den Knopf „Modpack für Freunde laden“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
+Minecraft does not download mods to your friends' computers. Pure server mods like Lithium or Chunky don't need to be on their side, mods with new blocks or items do. For that, the server page has the buttons "Export mods only" and "Export everything" below the addresses. Your friends open the `.mrpack` file in the Modrinth App or Prism Launcher and get Fabric and every mod they need in the right version.
 
-Über das Auswahlfeld neben der Suche findest du auch Shader, Ressourcenpakete und Datenpakete. Shader und Ressourcenpakete landen im Modpack für Freunde, bei Shadern kommt Iris automatisch mit. Datenpakete wie Terralith installiert der Server selbst.
+The picker next to the search also finds shaders, resource packs and data packs. Shaders and resource packs go into the modpack for friends, and shaders bring Iris along automatically. Data packs like Terralith are installed by the server itself.
 
-Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Eine hochgeladene `.mrpack`-Datei packt das Dashboard aus: Mods, Shader und Ressourcenpakete landen einzeln in den Listen, eigene `.jar`-Dateien aus dem Pack bei den hochgeladenen Dateien. Ganz unten im Tab steht, welche Modpacks du hochgeladen hast. Konfigurationsdateien aus dem Pack werden nicht übernommen. Modpacks aus der Modrinth-Suche werden genauso ausgepackt, und du kannst mehrere kombinieren. Entfernst du ein Modpack, nimmt das Dashboard genau die Einträge wieder raus, die es hinzugefügt hat.
+You upload your own `.jar` files in the same tab. They are not part of the modpack for friends. An uploaded `.mrpack` file is unpacked by the dashboard: mods, shaders and resource packs land in the lists one by one, and `.jar` files from the pack go to the uploaded files. The bottom of the tab lists the modpacks you added. Config files from the pack are not taken over. Modpacks from the Modrinth search are unpacked the same way, and you can combine several. When you remove a modpack, the dashboard takes out exactly the entries it added.
 
-Änderungen greifen beim nächsten Start des Servers.
+Changes take effect on the next server start.
 
 ## Backups
 
-Ein Backup entsteht automatisch, wenn du einen Server stoppst, und alle 6 Stunden, solange sie läuft. Pro Server bleiben die letzten 10 erhalten, im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestopptem Server. Den aktuellen Stand sichert das Dashboard vorher noch einmal.
+A backup is made automatically when you stop a server, and every 6 hours while it runs. The last 10 per server are kept, in the `backups/` folder next to this README. You restore them in the Backups tab, but only while the server is stopped. The dashboard saves the current state once more before restoring.
 
-## Wie es aufgebaut ist
+## How it is built
 
 ```
 docker compose
-├─ dashboard        Node.js, nur auf 127.0.0.1:8080, steuert Docker
-├─ mcserver-playit  playit.gg-Agent, startet nach dem Verbinden
-└─ mc-<server-id>     eine itzg/minecraft-server-Instanz pro laufendem Server
+├─ dashboard        Node.js, only on 127.0.0.1:8080, controls Docker
+├─ mcserver-playit  playit.gg agent, starts once connected
+└─ mc-<server-id>   one itzg/minecraft-server instance per running server
 ```
 
-Die Serverdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
+The server data lives in the Docker volume `mcserver-data`, the backups in the `backups/` folder.
 
-Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei.
+The dashboard has no login, which is why only your own computer can reach it. It has full access to Docker, so don't expose port 8080.
 
-Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Das alte Dashboard aus `dashboard/public` (reines HTML und JS) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
+The server code is in `dashboard/src` (TypeScript, runs without a build step). The UI is in `dashboard/web` (React, Vite, Tailwind, shadcn and Magic UI) and is built during the Docker build. For development, start the server and run `cd dashboard/web && npm install && npm run dev`; Vite forwards `/api` to port 8080. UI texts go through `t()` from `dashboard/web/src/lib/i18n.ts`, and their English versions live in `en.ts`. The old dashboard from `dashboard/public` (plain HTML and JS, German only) is kept as a backup at http://localhost:8080/alt/. Run the tests with `cd dashboard && npm test`.
 
-Um alles zu löschen, auch alle Server, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
+To delete everything, including all servers, first run `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` and then `docker compose down -v`. The backups in `backups/` are kept.
 
-## Fehlersuche
+## Troubleshooting
 
-| Was | Befehl |
+| What | Command |
 |---|---|
-| Server-Log | im Dashboard Tab Konsole, oder `docker logs -f mc-<server-id>` |
-| playit-Tunnel (Freunde kommen nicht rein) | `docker logs -f mcserver-playit` |
+| Server log | Console tab in the dashboard, or `docker logs -f mc-<server-id>` |
+| playit tunnel (friends can't join) | `docker logs -f mcserver-playit` |
 | Dashboard | `docker compose logs -f dashboard` |
 
-Die Container-Namen der laufenden Server (`mc-…`) zeigt `docker ps --filter label=mcserver.world`. Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel den Server nicht. Starte den Server dann im Dashboard neu.
+`docker ps --filter label=mcserver.world` lists the container names of running servers (`mc-…`). If the playit log says `timed out connecting to local TCP server`, the tunnel can't reach the server. Restart the server in the dashboard.

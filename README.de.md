@@ -1,0 +1,156 @@
+# McServer
+
+**Deutsch** · [English](README.md)
+
+Ein Minecraft-Java-Server mit Fabric für dich und deine Freunde. Du steuerst ihn über ein Web-Dashboard: Server anlegen und starten, Mods von Modrinth holen, Backups zurückspielen. Freunde von außerhalb kommen über playit.gg rein, am Router musst du nichts einstellen.
+
+Das Ganze läuft in Docker, auf Windows genauso wie auf Linux.
+
+## Schnellstart
+
+Kopier den Block für dein System und füg ihn komplett ein. Er installiert Git und Docker, wenn sie noch fehlen, klont das Projekt nach `Minecraft-Server` in deinem Benutzerordner und startet alles. Zustimmen musst du nur der [Minecraft-EULA](https://aka.ms/MinecraftEULA) und beim ersten Start von Docker Desktop dessen Nutzungsbedingungen.
+
+Windows (PowerShell):
+```powershell
+if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements }
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { winget install -e --id Docker.DockerDesktop --accept-source-agreements --accept-package-agreements }
+$env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+if (-not (Test-Path "$HOME\Minecraft-Server")) { git clone https://github.com/anelkoo/Minecraft-Server.git "$HOME\Minecraft-Server" }
+Set-Location "$HOME\Minecraft-Server"
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+Wenn Docker Desktop gerade frisch installiert wurde, will Windows wegen WSL eventuell neu starten. Danach führst du den Block einfach noch einmal aus.
+
+Linux Mint / Ubuntu (Terminal):
+```bash
+sudo apt-get update && sudo apt-get install -y git docker.io docker-compose-v2
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"
+[ -d ~/Minecraft-Server ] || git clone https://github.com/anelkoo/Minecraft-Server.git ~/Minecraft-Server
+cd ~/Minecraft-Server && sg docker -c "bash scripts/install.sh"
+```
+Mit `sg docker` klappt es sofort, ohne dass du dich ab- und wieder anmelden musst. Nach der nächsten Anmeldung funktioniert `docker` auch so.
+
+Solange das Repo privat ist, fragt `git clone` einmal nach deinem GitHub-Login.
+
+Zum Schluss öffnet sich das Dashboard unter http://localhost:8080.
+
+### Nur mit Docker Compose
+
+Ohne Klonen und ohne Skripte geht es auch mit dem fertigen Image von GitHub. Du brauchst nur Docker (unter Windows Docker Desktop). Leg einen leeren Ordner an, speicher darin diese Datei als `docker-compose.yml` und setz `EULA` auf `TRUE`, wenn du der [Minecraft-EULA](https://aka.ms/MinecraftEULA) zustimmst:
+
+```yaml
+name: mcserver
+
+services:
+  dashboard:
+    image: ghcr.io/anelkoo/minecraft-server:latest
+    restart: unless-stopped
+    stop_grace_period: 5m        # Zeit, damit beim Stoppen alle Server sauber mit Backup herunterfahren
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      - EULA=FALSE
+      - HOST_IP=        # optional: LAN-IP deines PCs, dann zeigt das Dashboard die Heimnetz-Adresse
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mcdata:/data
+      - ./backups:/backups
+    networks:
+      - mcserver-net
+
+volumes:
+  mcdata:
+    name: mcserver-data
+
+networks:
+  mcserver-net:
+    name: mcserver-net
+    ipam:
+      config:
+        - subnet: 10.77.0.0/16
+          ip_range: 10.77.0.0/24
+```
+
+Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
+```bash
+docker compose up -d
+```
+Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`. Das Dashboard fährt dabei alle Server mit Backup herunter, das kann bis zu ein paar Minuten dauern.
+
+Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Server stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
+
+## Alltag
+
+Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet den Server mit Konsole, Spielern, Mods, Backups und Einstellungen. Das Dashboard gibt es auf Deutsch und Englisch, umschalten kannst du unten in der Seitenleiste.
+
+| Was | Windows | Linux |
+|---|---|---|
+| Starten | `scripts\start.ps1` | `./scripts/start.sh` |
+| Alles stoppen (mit Backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
+| Aktualisieren | `scripts\update.ps1` | `./scripts/update.sh` |
+
+Blockiert PowerShell die Skripte, nimm `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
+
+Nach einem Neustart des Rechners ist das Dashboard von selbst wieder da, die Server bleiben aus. Dafür muss Docker beim Anmelden mitstarten:
+- Windows: Docker Desktop, Settings, General, „Start Docker Desktop when you sign in“
+- Linux: `sudo systemctl enable docker`
+
+Unter Windows bekommt Docker Desktop nur einen Teil deines Arbeitsspeichers. Laufen mehrere Server mit je 3 GB gleichzeitig, kann einer abstürzen. Trag dann Folgendes in `%UserProfile%\.wslconfig` ein und starte Docker Desktop neu:
+```ini
+[wsl2]
+memory=10GB
+```
+
+## Freunde einladen
+
+1. Klick im Dashboard auf „Für Freunde freigeben …“, melde dich mit einem kostenlosen playit.gg-Konto an und bestätige.
+2. Jeder Server bekommt danach seine eigene Adresse, zum Beispiel `xyz.joinmc.link`. Sie steht oben beim Server unter „Internet“, mit Knopf zum Kopieren. Diese Adresse schickst du deinen Freunden.
+3. Wenn du willst, schaltest du im Tab Spieler die Whitelist ein. Dann kommen nur eingetragene Spieler rein. Am Anfang ist sie aus.
+
+Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
+
+Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP des Servers (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
+
+## Mods
+
+Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version des Servers passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md), eine Testliste dafür in [docs/server-software-test.md](docs/server-software-test.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
+
+Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Dafür gibt es beim Server unter den Adressen die Knöpfe „Nur Mods exportieren“ und „Alles exportieren“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
+
+Über das Auswahlfeld neben der Suche findest du auch Shader, Ressourcenpakete und Datenpakete. Shader und Ressourcenpakete landen im Modpack für Freunde, bei Shadern kommt Iris automatisch mit. Datenpakete wie Terralith installiert der Server selbst.
+
+Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Eine hochgeladene `.mrpack`-Datei packt das Dashboard aus: Mods, Shader und Ressourcenpakete landen einzeln in den Listen, eigene `.jar`-Dateien aus dem Pack bei den hochgeladenen Dateien. Ganz unten im Tab steht, welche Modpacks du hochgeladen hast. Konfigurationsdateien aus dem Pack werden nicht übernommen. Modpacks aus der Modrinth-Suche werden genauso ausgepackt, und du kannst mehrere kombinieren. Entfernst du ein Modpack, nimmt das Dashboard genau die Einträge wieder raus, die es hinzugefügt hat.
+
+Änderungen greifen beim nächsten Start des Servers.
+
+## Backups
+
+Ein Backup entsteht automatisch, wenn du einen Server stoppst, und alle 6 Stunden, solange er läuft. Pro Server bleiben die letzten 10 erhalten, im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestopptem Server. Den aktuellen Stand sichert das Dashboard vorher noch einmal.
+
+## Wie es aufgebaut ist
+
+```
+docker compose
+├─ dashboard        Node.js, nur auf 127.0.0.1:8080, steuert Docker
+├─ mcserver-playit  playit.gg-Agent, startet nach dem Verbinden
+└─ mc-<server-id>     eine itzg/minecraft-server-Instanz pro laufendem Server
+```
+
+Die Serverdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
+
+Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei.
+
+Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Texte der Oberfläche laufen über `t()` aus `dashboard/web/src/lib/i18n.ts`, die englische Fassung steht in `en.ts`. Das alte Dashboard aus `dashboard/public` (reines HTML und JS, nur Deutsch) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
+
+Um alles zu löschen, auch alle Server, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
+
+## Fehlersuche
+
+| Was | Befehl |
+|---|---|
+| Server-Log | im Dashboard Tab Konsole, oder `docker logs -f mc-<server-id>` |
+| playit-Tunnel (Freunde kommen nicht rein) | `docker logs -f mcserver-playit` |
+| Dashboard | `docker compose logs -f dashboard` |
+
+Die Container-Namen der laufenden Server (`mc-…`) zeigt `docker ps --filter label=mcserver.world`. Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel den Server nicht. Starte den Server dann im Dashboard neu.

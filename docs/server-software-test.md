@@ -1,5 +1,7 @@
 # Testliste: Server-Software
 
+**Deutsch** · [English](en/server-software-test.md)
+
 Damit prüfst du, ob jede Server-Software bei dir wirklich startet. Dauert etwa 45 Minuten, das meiste davon ist Warten.
 
 ## 1. Neue Version holen (2 Minuten)

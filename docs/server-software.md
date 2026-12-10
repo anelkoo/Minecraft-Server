@@ -1,5 +1,7 @@
 # Server-Software wechseln
 
+**Deutsch** · [English](en/server-software.md)
+
 Jeder Server läuft mit einer Server-Software. Du wählst sie beim Anlegen und kannst sie später im Tab **Einstellungen → Server-Software** wechseln, solange der Server gestoppt ist.
 
 | Software | Lädt | Freunde brauchen | Hinweis |
@@ -51,7 +53,7 @@ Was beim Wechsel geparkt wurde und was zurückkam, steht im Hinweis unten rechts
 | Magma startet nicht | Magma wird nicht mehr entwickelt, das Dashboard startet den Nachfolger Ketting, nur für 1.20.1 | Version 1.20.1 nehmen. Sonst Forge (nur Mods) oder Paper (nur Plugins). |
 | Forge oder NeoForge brauchen beim ersten Start lange | Der Installer läuft einmal | Warten. Ab dem zweiten Start geht es schneller. |
 | „Out of memory“ im Log | Forge, NeoForge und Magma brauchen mehr RAM | In den Einstellungen RAM auf mindestens 4 GB setzen. |
-| Freunde kommen nicht rein („mod rejections“, falscher Loader) | Bei Forge, NeoForge und Magma brauchen sie denselben Loader und dieselben Mods | „Modpack für Freunde laden“ schicken. Das Pack enthält jetzt den richtigen Loader. Bei Paper & Co. reicht normales Minecraft. |
+| Freunde kommen nicht rein („mod rejections“, falscher Loader) | Bei Forge, NeoForge und Magma brauchen sie denselben Loader und dieselben Mods | Mit „Nur Mods exportieren“ das Modpack für Freunde laden und schicken. Es enthält den richtigen Loader. Bei Paper & Co. reicht normales Minecraft. |
 | Ein Plugin taucht in der Suche nicht auf | Es steht nicht auf Modrinth oder nur für eine andere Software | Als `.jar` hochladen. |
 | „Modrinth antwortet mit 429“ | Zu viele Anfragen | Das Dashboard wartet von selbst. Sonst eine Minute später nochmal. |
 | Modpack-Server lässt sich nicht umstellen | Bei Modpack-Servern bestimmt das Pack die Software | Neuen Server mit der gewünschten Software anlegen. |
