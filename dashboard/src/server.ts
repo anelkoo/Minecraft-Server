@@ -79,8 +79,11 @@ function applySettings(w: World, b: any) {
 }
 
 app.post('/api/worlds', async (req, res) => {
+  // Bringing back a deleted world: it gets its old id, so its backups show up again.
+  const restoreId = req.body.restore ? backups.orphans().find(o => o.id === req.body.restore)?.id : undefined;
+  if (req.body.restore && !restoreId) throw bad('Backup nicht gefunden');
   const w: World = {
-    id: randomBytes(3).toString('hex'), name: 'Neue Welt', version: '', memory: '3G', port: freePort(),
+    id: restoreId ?? randomBytes(3).toString('hex'), name: 'Neue Welt', version: '', memory: '3G', port: freePort(),
     settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: false, onlineMode: true },
     mods: [], clientMods: [], jars: [], lastBackup: Date.now(),
   };
@@ -96,6 +99,7 @@ app.post('/api/worlds', async (req, res) => {
   save();
   let tunnelError: string | undefined;
   if (playit.secret()) await playit.createTunnel(w).catch(e => { tunnelError = e.message; });
+  if (restoreId) track(w, 'backup', () => backups.restore(w, backups.list(w.id)[0].file));
   res.json({ world: await view(w), tunnelError });
 });
 
@@ -431,6 +435,7 @@ app.post('/api/worlds/:id/loader', async (req, res) => {
 });
 
 // ---- Backups ----
+app.get('/api/orphan-backups', (_req, res) => { res.json(backups.orphans()); });
 app.get('/api/worlds/:id/backups', (req, res) => { res.json(backups.list(getWorld(req.params.id).id)); });
 
 app.post('/api/worlds/:id/backups', async (req, res) => {

@@ -43,7 +43,8 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
   const [versions, setVersions] = useState<Versions | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { if (open) setError('') }, [open])
+  const [orphans, setOrphans] = useState<{ id: string; count: number; time: number }[]>([])
+  useEffect(() => { if (open) { setError(''); api<typeof orphans>('/api/orphan-backups').catch(() => []).then(setOrphans) } }, [open])
   useEffect(() => { if (open) { setVersions(null); loadVersions(loader).then(setVersions) } }, [open, loader])
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -53,13 +54,13 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
     try {
       const { world: w, tunnelError } = await api<{ world: World; tunnelError?: string }>('/api/worlds', {
         body: {
-          name: f.get('name'), loader, version: f.get('version'), memory: `${f.get('memory')}G`,
+          name: f.get('name'), restore: f.get('restore') || undefined, loader, version: f.get('version'), memory: `${f.get('memory')}G`,
           settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
         },
       })
       onOpenChange(false)
       if (tunnelError) toast.warning(`Welt angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}`)
-      else toast.success('Welt angelegt. Jetzt starten!')
+      else toast.success(f.get('restore') ? 'Welt angelegt, das Backup wird eingespielt.' : 'Welt angelegt. Jetzt starten!')
       celebrate()
       await refresh()
       location.hash = `#/welt/${w.id}`
@@ -74,6 +75,11 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
         <DialogHeader><DialogTitle>Neue Welt</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Name"><Input name="name" required maxLength={40} placeholder="z.B. Survival mit Freunden" /></Field>
+          {orphans.length > 0 && <Field label="Aus Backup einer gelöschten Welt" hint="Spielt das neueste Backup ein. Ältere findest du danach im Tab „Backups“. Software und Version wie bei der alten Welt wählen.">
+            <Select name="restore"><NativeSelectOption value="">Nein, neue Welt</NativeSelectOption>
+              {orphans.map(o => <NativeSelectOption key={o.id} value={o.id}>Welt {o.id}, Backup vom {new Date(o.time).toLocaleString('de-DE')} ({o.count})</NativeSelectOption>)}
+            </Select>
+          </Field>}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Server-Software">
               <Select value={loader} onChange={e => setLoader(e.target.value as Loader)}>{loaderOptions}</Select>

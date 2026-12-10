@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 process.env.DATA_DIR = './.test-data';
-const { toDelete, checkFile } = await import('./backups.ts');
+process.env.BACKUP_DIR = './.test-data/backups';
+const { toDelete, checkFile, orphans } = await import('./backups.ts');
+const { state } = await import('./store.ts');
+const fs = await import('node:fs');
 const { envFor } = await import('./docker.ts');
 
 test('rotation keeps the newest 10', () => {
@@ -24,4 +27,15 @@ test('env: fabric world vs modpack world', () => {
   assert.ok(envFor({ ...w, settings: { ...w.settings, properties: 'view-distance=16\nspawn-protection=0' } }).includes('CUSTOM_SERVER_PROPERTIES=view-distance=16\nspawn-protection=0'));
   const pack = envFor({ ...w, modpack: 'fabulously-optimized' });
   assert.ok(pack.includes('TYPE=MODRINTH') && pack.includes('MODRINTH_MODPACK=fabulously-optimized') && !pack.some(e => e.startsWith('VERSION=')));
+});
+
+test('orphans: backups of deleted worlds only', () => {
+  fs.rmSync('./.test-data/backups', { recursive: true, force: true });
+  for (const id of ['aaaaaa', 'bbbbbb', 'cccccc']) fs.mkdirSync(`./.test-data/backups/${id}`, { recursive: true });
+  fs.writeFileSync('./.test-data/backups/aaaaaa/x.tar.gz', '');
+  fs.writeFileSync('./.test-data/backups/bbbbbb/x.tar.gz', ''); // still a world
+  state.worlds.push({ id: 'bbbbbb' } as any);                 // cccccc has no backups
+  assert.deepStrictEqual(orphans().map(o => [o.id, o.count]), [['aaaaaa', 1]]);
+  state.worlds.pop();
+  fs.rmSync('./.test-data/backups', { recursive: true, force: true });
 });
