@@ -112,7 +112,7 @@ Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt da
 
 ## Mods
 
-Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version der Welt passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
+Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version der Welt passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md), eine Testliste dafür in [docs/server-software-test.md](docs/server-software-test.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
 
 Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Unter der Liste gibt es dafür den Knopf „Modpack für Freunde laden“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
 
