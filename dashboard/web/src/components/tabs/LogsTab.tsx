@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { Select } from '@/components/CreateServerDialog'
+import { SearchInput } from '@/components/bits'
 import { api, type Server } from '@/lib/api'
 import { locale, t, tr } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -78,12 +78,7 @@ export function LogsTab({ w }: { w: Server }) {
         {!files?.some(f => f.file === 'latest.log') && <NativeSelectOption value="latest.log">{t('Aktuelles Log')}</NativeSelectOption>}
         {files?.map(f => <NativeSelectOption key={f.file} value={f.file}>{name(f)}</NativeSelectOption>)}
       </Select>
-      <div className="relative min-w-48 flex-1">
-        <Input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQ('') }}
-          placeholder={t('Im Log suchen')} aria-label={t('Im Log suchen')} className="h-9 pr-9" />
-        {q && <button type="button" onClick={() => setQ('')} aria-label={t('Suche leeren')}
-          className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"><X className="size-4" /></button>}
-      </div>
+      <SearchInput value={q} onValue={setQ} placeholder={t('Im Log suchen')} aria-label={t('Im Log suchen')} className="min-w-48 flex-1" />
       <Select value={level} onChange={e => setLevel(e.target.value)} aria-label={t('Level')} className="w-auto [&>select]:h-9">
         <NativeSelectOption value="">{t('Alle Zeilen')}</NativeSelectOption>
         <NativeSelectOption value="INFO">INFO</NativeSelectOption>

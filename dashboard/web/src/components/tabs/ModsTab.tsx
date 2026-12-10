@@ -4,9 +4,8 @@ import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
-import { ActButton, confirm } from '@/components/bits'
+import { ActButton, SearchInput, confirm } from '@/components/bits'
 import { Select } from '@/components/CreateServerDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
 import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type Server } from '@/lib/api'
@@ -163,7 +162,8 @@ function Search({ w }: { w: Server }) {
 
   return <>
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); load(false) }}>
-      <Input value={q} onChange={e => setQ(e.target.value)} placeholder={t('z.B. lithium, chunky, terralith')} aria-label={t('Suche')} className="h-9 min-w-48 flex-1" />
+      {/* Emptying the field also takes the old hits away. */}
+      <SearchInput value={q} onValue={v => { setQ(v); if (!v) setRes(null) }} placeholder={t('z.B. lithium, chunky, terralith')} aria-label={t('Suche')} className="min-w-48 flex-1" />
       <Select value={type} onChange={e => setType(e.target.value as keyof Types)} aria-label={t('Typ')} className="w-auto">
         {Object.entries(types).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
       </Select>

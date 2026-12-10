@@ -1,6 +1,8 @@
 // Small shared pieces: status badge, stat tile, action button, confirm dialog.
-import { useState, type ComponentProps, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { MagicCard } from '@/components/ui/magic-card'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { AnimatedShinyText } from '@/components/ui/animated-shiny-text'
@@ -54,6 +56,23 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
         {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
       </div>
     </MagicCard>
+  )
+}
+
+/** Search field with an ✕ that empties it (Escape does the same) and puts the cursor back in. */
+export function SearchInput({ value, onValue, className, ...props }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> & { value: string; onValue: (v: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const clear = () => { onValue(''); ref.current?.focus() }
+  return (
+    <div className={cn('relative', className)}>
+      <Input {...props} ref={ref} value={value} onChange={e => onValue(e.target.value)} className="h-9 pr-10"
+        onKeyDown={e => { if (e.key === 'Escape' && value) { e.preventDefault(); clear() } }} />
+      {/* The ::before makes the tap target 44 px, more than the field is high. */}
+      {value && <button type="button" onClick={clear} aria-label={t('Suche leeren')}
+        className="absolute top-1/2 right-0.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground before:absolute before:-inset-1.5 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+        <X className="size-4" />
+      </button>}
+    </div>
   )
 }
 
