@@ -114,6 +114,7 @@ export function ModsTab({ w, openFiles }: { w: Server; openFiles: (link: string)
   const friends = abc([...w.mods.filter(m => m.clientToo).map(m => [m, t('Pflicht')] as const), ...w.clientMods.map(m => [m, t('optional')] as const)], ([m]) => byTitle(m))
   const extras = abc(w.extras ?? [], byTitle)
   const packs = abc(w.packs ?? [], p => p.name)
+  const own = abc(w.ownPacks ?? [], p => p.name)
 
   const { kind } = LOADERS[loaderOf(w)]
   const words = WORDS()[kind]
@@ -134,9 +135,17 @@ export function ModsTab({ w, openFiles }: { w: Server; openFiles: (link: string)
       <List>{friends.map(([m, tag]) => modRow(m, tag))}{!friends.length && <Empty>{t('Keine. Deine Freunde joinen mit normalem Minecraft.')}</Empty>}</List>
     </Section>}
 
-    <Section id="extras" title={t('Shader, Ressourcen- und Datenpakete')} count={extras.length}>
+    <Section id="extras" title={t('Shader, Ressourcen- und Datenpakete')} count={extras.length + own.length}>
       <Hint>{t('Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.')}</Hint>
-      <List>{extras.map(e => modRow(e, EXTRA()[e.type!]))}{!extras.length && <Empty>{t('Keine')}</Empty>}</List>
+      <List>
+        {extras.map(e => modRow(e, EXTRA()[e.type!]))}
+        {own.map(p => <Row key={`${p.type}/${p.name}`}>
+          <span className="min-w-0 flex-1 py-2 break-all">{p.name}<span className="block text-[13px] text-muted-foreground">{EXTRA()[p.type]} · {t('eigene Datei')}</span></span>
+          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/packfiles/${p.type}/${encodeURIComponent(p.name)}`)}>{t('Entfernen')}</ActButton>
+        </Row>)}
+        {!extras.length && !own.length && <Empty>{t('Keine')}</Empty>}
+      </List>
+      <OwnPackUpload w={w} />
     </Section>
 
     {(kind !== 'none' || w.jars.length > 0) && <Section id="jars" title={t('Eigene .jar-Dateien')} count={w.jars.length}>
@@ -171,6 +180,23 @@ export function ModsTab({ w, openFiles }: { w: Server; openFiles: (link: string)
         return addPack(w, api(`/api/servers/${w.id}/mrpack`, { raw: f }))
       })}>{t('.mrpack hochladen')}</UploadButton>
     </Section>}
+  </>
+}
+
+/** Own .zip packs. Their version can't be checked, so the text says so. */
+function OwnPackUpload({ w }: { w: Server }) {
+  const [type, setType] = useState('')
+  return <>
+    <div className="flex flex-wrap items-end gap-2">
+      <Select value={type} onChange={e => setType(e.target.value)} aria-label={t('Art des eigenen Pakets')} className="mt-2 w-auto">
+        <NativeSelectOption value="">{t('Art automatisch erkennen')}</NativeSelectOption>
+        {Object.entries(EXTRA()).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
+      </Select>
+      <UploadButton accept=".zip" multiple onFiles={async fs => {
+        for (const f of fs) await act(() => api(`/api/servers/${w.id}/packfiles?type=${type}&name=${encodeURIComponent(f.name)}`, { raw: f }), t('{name} hochgeladen', f))
+      }}>{t('Eigenes Paket hochladen (.zip)')}</UploadButton>
+    </div>
+    <p className="mt-2 text-[13px] text-muted-foreground">{t('Eigene Dateien werden nicht auf die Minecraft-Version geprüft.')}</p>
   </>
 }
 

@@ -11,6 +11,7 @@ import { docker, status, startServer, stopServer, removeServerContainer, rcon, c
 import * as backups from './backups.ts';
 import * as logs from './logs.ts';
 import * as files from './files.ts';
+import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
@@ -413,7 +414,11 @@ app.get('/api/servers/:id/friends.mrpack', async (req, res) => {
   if (w.modpack === '/data/modpack.mrpack') return res.attachment(file).sendFile(`${serverDir(w.id)}/modpack.mrpack`);
   if (w.modpack) throw bad('Freunde installieren dasselbe Modpack von Modrinth');
   const index = await buildIndex(w, modrinth, modsOnly).catch(e => { throw e.status ? e : bad(e.message); });
-  res.attachment(file).type('application/x-modrinth-modpack+zip').send(zipOne('modrinth.index.json', Buffer.from(JSON.stringify(index, null, 2))));
+  res.attachment(file).type('application/x-modrinth-modpack+zip');
+  const json = Buffer.from(JSON.stringify(index, null, 2));
+  const own = modsOnly ? [] : packfiles.overrides(w, serverDir(w.id));
+  if (!own.length) return res.send(zipOne('modrinth.index.json', json));
+  await pipeline(Readable.from(files.zipChunks([{ name: 'modrinth.index.json', data: json }, ...own])), res).catch(e => console.error(`[${w.id}] export:`, e.message));
 });
 
 // ---- Server software ----
@@ -475,6 +480,21 @@ app.get('/api/servers/:id/logs/:file', (req, res) => {
   const dir = `${serverDir(getServer(req.params.id).id)}/logs`;
   if (req.query.download) return res.download(`${dir}/${logs.checkName(req.params.file)}`);
   res.json(logs.read(dir, req.params.file, Number(req.query.from) || 0));
+});
+
+// ---- Own data, resource and shader packs ----
+app.post('/api/servers/:id/packfiles', upload, async (req, res) => {
+  const w = getServer(req.params.id);
+  const root = writable(w.id);
+  packfiles.add(w, root, String(req.query.name ?? ''), Buffer.from(req.body?.length ? req.body : ''), str(req.query.type, 20) || undefined);
+  save();
+  res.json(await view(w));
+});
+app.delete('/api/servers/:id/packfiles/:type/:name', async (req, res) => {
+  const w = getServer(req.params.id);
+  packfiles.remove(w, writable(w.id), req.params.type, req.params.name);
+  save();
+  res.json(await view(w));
 });
 
 // ---- Files: the explorer of the server's folder. Paths come as ?path= or in the body, relative to that folder. ----

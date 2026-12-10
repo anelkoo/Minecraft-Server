@@ -10,7 +10,7 @@ export type Server = {
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
   online?: number; backups: number; error?: string; address?: string; tunnelId?: string; modpack?: string
   settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean; properties?: string }
-  mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]
+  mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]; ownPacks?: { name: string; type: string }[]
 }
 export type Status = {
   eula: boolean; hostIp: string; servers: Server[]

@@ -55,7 +55,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t('Spieler online')} value={w.online ?? '–'} sub={t('von max. {n}', { n: w.settings.maxPlayers })} />
         <Stat label={t('Arbeitsspeicher')} value={w.memory} />
-        <Stat label={t('Version')} value={versionText(w)} sub={LOADERS[loaderOf(w)].kind === 'none' ? `${(w.extras ?? []).filter(e => e.type === 'datapack').length} ${t('Datenpakete')}` : `${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
+        <Stat label={t('Version')} value={versionText(w)} sub={LOADERS[loaderOf(w)].kind === 'none' ? `${[...(w.extras ?? []), ...(w.ownPacks ?? [])].filter(e => e.type === 'datapack').length} ${t('Datenpakete')}` : `${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
         <Stat label={t('Backups')} value={w.backups} sub={t('letzte 10 bleiben')} />
       </div>
 

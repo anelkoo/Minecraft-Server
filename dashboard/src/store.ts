@@ -30,6 +30,7 @@ export type Server = {
   clientMods: { slug: string; title: string }[];  // client-only, shown to friends
   extras?: { slug: string; title: string; type: Extra }[]; // shaders/resource packs for friends, datapacks for the server
   jars: string[];                                  // uploaded .jar files
+  ownPacks?: { name: string; type: Extra }[];      // uploaded data, resource and shader packs (packfiles.ts)
   packs?: { name: string; mc: string; count: number; date: number; slug?: string; slugs?: string[]; jars?: string[]; uses?: string[]; usesJars?: string[] }[]; // unpacked modpacks: slugs/jars = what this pack added, uses/usesJars = everything in it
   modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
   tunnelId?: string; address?: string; lastBackup?: number;

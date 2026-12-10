@@ -73,12 +73,13 @@ export async function buildIndex(w: Server, get: GetJson, modsOnly = false) {
     ...w.mods.filter(m => m.clientToo).map(m => ({ id: m.slug, env: 'required', dir: 'mods', loader: client })),
     ...w.clientMods.map(m => ({ id: m.slug, env: 'optional', dir: 'mods', loader: client })),
     // Shaders need Iris (which pulls in Sodium as its dependency).
-    ...(extras.some(e => e.type === 'shader') ? [{ id: 'iris', env: 'optional', dir: 'mods', loader: client }] : []),
+    ...(extras.some(e => e.type === 'shader') || (!modsOnly && w.ownPacks?.some(p => p.type === 'shader')) ? [{ id: 'iris', env: 'optional', dir: 'mods', loader: client }] : []),
     ...extras.map(e => e.type === 'shader'
       ? { id: e.slug, env: 'optional', dir: 'shaderpacks', loader: 'iris' }
       : { id: e.slug, env: 'optional', dir: 'resourcepacks', loader: 'minecraft' }),
   ];
-  if (!queue.length) throw new Error('Dieser Server braucht keine Mods bei Freunden');
+  const ownFiles = !modsOnly && w.ownPacks?.some(p => p.type !== 'datapack'); // added to the zip by the caller
+  if (!queue.length && !ownFiles) throw new Error('Dieser Server braucht keine Mods bei Freunden');
   const seen = new Set<string>();
   const files = [];
   while (queue.length) {

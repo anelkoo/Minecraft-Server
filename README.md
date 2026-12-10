@@ -120,7 +120,7 @@ Minecraft does not download mods to your friends' computers. Pure server mods li
 
 The picker next to the search also finds shaders, resource packs and data packs. Shaders and resource packs go into the modpack for friends, and shaders bring Iris along automatically. Data packs like Terralith are installed by the server itself.
 
-You upload your own `.jar` files in the same tab. They are not part of the modpack for friends. An uploaded `.mrpack` file is unpacked by the dashboard: mods, shaders and resource packs land in the lists one by one, and `.jar` files from the pack go to the uploaded files. The bottom of the tab lists the modpacks you added. Config files from the pack are not taken over. Modpacks from the Modrinth search are unpacked the same way, and you can combine several. When you remove a modpack, the dashboard takes out exactly the entries it added.
+You upload your own `.jar` files in the same tab. They are not part of the modpack for friends. Your own data, resource and shader packs (`.zip`) go there too: data packs run on the server, resource and shader packs are put into the modpack for friends. An uploaded `.mrpack` file is unpacked by the dashboard: mods, shaders and resource packs land in the lists one by one, and `.jar` files from the pack go to the uploaded files. The bottom of the tab lists the modpacks you added. Config files from the pack are not taken over. Modpacks from the Modrinth search are unpacked the same way, and you can combine several. When you remove a modpack, the dashboard takes out exactly the entries it added.
 
 Changes take effect on the next server start.
 

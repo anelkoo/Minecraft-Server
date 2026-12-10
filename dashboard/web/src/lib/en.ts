@@ -330,6 +330,18 @@ const EN: Record<string, string> = {
   'Server nicht gefunden': 'Server not found',
   'Zu viele Server': 'Too many servers',
 
+  // Own packs
+  'eigene Datei': 'own file',
+  'Art des eigenen Pakets': 'Type of your own pack',
+  'Art automatisch erkennen': 'Detect type automatically',
+  'Eigenes Paket hochladen (.zip)': 'Upload your own pack (.zip)',
+  'Eigene Dateien werden nicht auf die Minecraft-Version geprüft.': 'Your own files are not checked against the Minecraft version.',
+  'Nur .zip-Dateien': 'Only .zip files',
+  'Das ist kein Datenpaket (pack.mcmeta und data/ fehlen)': 'This is not a data pack (pack.mcmeta and data/ are missing)',
+  'Das ist kein Ressourcenpaket (pack.mcmeta und assets/ fehlen)': 'This is not a resource pack (pack.mcmeta and assets/ are missing)',
+  'Das ist kein Shaderpaket (Ordner shaders/ fehlt)': 'This is not a shader pack (the shaders/ folder is missing)',
+  'Kein Paket erkannt. pack.mcmeta oder shaders/ muss ganz oben in der ZIP-Datei liegen.': 'No pack recognised. pack.mcmeta or shaders/ must be at the top level of the ZIP file.',
+
   // Files tab
   'Nur Namen, die mit „{filter}“ anfangen.': 'Only names starting with “{filter}”.',
   'Alle zeigen': 'Show all',

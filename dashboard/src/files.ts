@@ -50,7 +50,7 @@ function checkName(name: string) {
 function own(p: string) {
   try { const s = fs.statSync(path.dirname(p)); fs.chownSync(p, s.uid, s.gid); } catch { /* not allowed, e.g. on Windows */ }
 }
-function mkdirs(dir: string) {
+export function mkdirs(dir: string) {
   if (fs.existsSync(dir)) return;
   mkdirs(path.dirname(dir));
   fs.mkdirSync(dir);
@@ -141,11 +141,11 @@ export function zip(root: string, rels: string[]) {
   return zipChunks(files);
 }
 
-async function* zipChunks(files: { path: string; name: string; dir: boolean }[]) {
+export async function* zipChunks(files: { name: string; path?: string; data?: Buffer; dir?: boolean }[]) {
   const central: Buffer[] = [];
   let offset = 0;
   for (const f of files) {
-    const data = f.dir ? Buffer.alloc(0) : await fs.promises.readFile(f.path);
+    const data = f.data ?? (f.dir ? Buffer.alloc(0) : await fs.promises.readFile(f.path!));
     const small = data.length ? await deflate(data) : data;
     const method = small.length < data.length ? 8 : 0;
     const body = method ? small : data;
