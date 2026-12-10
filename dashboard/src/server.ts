@@ -76,6 +76,8 @@ function applySettings(w: World, b: any) {
   if ('motd' in s) w.settings.motd = str(s.motd, 60);
   if (s.maxPlayers) w.settings.maxPlayers = Math.min(100, Math.max(1, Number(s.maxPlayers) || 10));
   for (const k of ['pvp', 'whitelist', 'onlineMode'] as const) if (k in s) w.settings[k] = !!s[k];
+  // Only plain key=value lines; anything else would break server.properties.
+  if ('properties' in s) w.settings.properties = str(s.properties, 4000).split(/\r?\n/).map(l => l.trim()).filter(l => /^[a-z0-9.-]+=/i.test(l)).join('\n');
 }
 
 app.post('/api/worlds', async (req, res) => {

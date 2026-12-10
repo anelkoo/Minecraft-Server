@@ -30,7 +30,7 @@ export function SettingsTab({ w }: { w: World }) {
       name: f.get('name'), memory: `${f.get('memory')}G`, address: f.get('address'),
       settings: {
         mode: f.get('mode'), difficulty: f.get('difficulty'), maxPlayers: f.get('maxPlayers'), motd: f.get('motd'), seed: f.get('seed'),
-        whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode'),
+        whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode'), properties: f.get('properties'),
       },
     }
     if (f.get('version')) body.version = f.get('version')
@@ -69,6 +69,12 @@ export function SettingsTab({ w }: { w: World }) {
         <Check name="onlineMode" checked={s.onlineMode}>Nur gekaufte Accounts (online-mode)</Check>
         <Field label="Adresse für Freunde" hint={<>Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu <code className="font-mono">10.77.1.{w.port - 25555}</code> Port 25565 an und trag die Adresse hier ein. LAN-Port: {w.port}.</>}>
           <Input name="address" defaultValue={w.address} placeholder="z.B. abc-xyz.gl.joinmc.link" />
+        </Field>
+      </Group>
+      <Group legend="server.properties">
+        <Field label="Weitere Einstellungen" hint={<>Eine pro Zeile als <code className="font-mono">schlüssel=wert</code>, z.B. <code className="font-mono">view-distance=16</code>. Die Liste aller Schlüssel steht im <a className="underline" href="https://minecraft.wiki/w/Server.properties" target="_blank" rel="noreferrer">Minecraft-Wiki</a>.</>}>
+          <textarea name="properties" defaultValue={s.properties} rows={5} maxLength={4000} spellCheck={false} placeholder={'view-distance=16\nspawn-protection=0'}
+            className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-[13px] shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" />
         </Field>
       </Group>
       <div><Button type="submit" disabled={busy}>Änderungen speichern</Button></div>

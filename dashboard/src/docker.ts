@@ -49,6 +49,7 @@ export function envFor(w: World): string[] {
   if (w.modpack) env.MODRINTH_MODPACK = w.modpack;
   else env.VERSION = w.version;
   if (s.seed) env.SEED = s.seed;
+  if (s.properties) env.CUSTOM_SERVER_PROPERTIES = s.properties;
   return Object.entries(env).filter(([, v]) => v !== '').map(([k, v]) => `${k}=${v}`);
 }
 

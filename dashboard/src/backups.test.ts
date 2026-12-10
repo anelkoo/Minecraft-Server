@@ -20,7 +20,8 @@ test('env: fabric world vs modpack world', () => {
     settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: 'Hi', maxPlayers: 10, pvp: true, whitelist: true, onlineMode: true } };
   const env = envFor(w);
   assert.ok(env.includes('TYPE=FABRIC') && env.includes('VERSION=1.21.4') && env.includes('MODRINTH_PROJECTS=lithium') && env.includes('MODS=/data/uploads/x.jar'));
-  assert.ok(!env.some(e => e.startsWith('SEED=')));
+  assert.ok(!env.some(e => e.startsWith('SEED=') || e.startsWith('CUSTOM_SERVER_PROPERTIES=')));
+  assert.ok(envFor({ ...w, settings: { ...w.settings, properties: 'view-distance=16\nspawn-protection=0' } }).includes('CUSTOM_SERVER_PROPERTIES=view-distance=16\nspawn-protection=0'));
   const pack = envFor({ ...w, modpack: 'fabulously-optimized' });
   assert.ok(pack.includes('TYPE=MODRINTH') && pack.includes('MODRINTH_MODPACK=fabulously-optimized') && !pack.some(e => e.startsWith('VERSION=')));
 });

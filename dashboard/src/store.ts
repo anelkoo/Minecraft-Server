@@ -6,6 +6,7 @@ const FILE = `${DATA}/worlds.json`;
 export type Settings = {
   difficulty: string; mode: string; seed: string; motd: string;
   maxPlayers: number; pvp: boolean; whitelist: boolean; onlineMode: boolean;
+  properties?: string; // extra server.properties lines (key=value), passed to itzg as CUSTOM_SERVER_PROPERTIES
 };
 export type Extra = 'shader' | 'resourcepack' | 'datapack';
 export type World = {
