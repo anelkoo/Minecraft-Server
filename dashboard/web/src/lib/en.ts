@@ -331,6 +331,12 @@ const EN: Record<string, string> = {
   'Zu viele Server': 'Too many servers',
 
   // Files tab
+  'Nur Namen, die mit „{filter}“ anfangen.': 'Only names starting with “{filter}”.',
+  'Alle zeigen': 'Show all',
+  'Keine passende Config für {title} gefunden.': 'No matching config found for {title}.',
+  'Erst nach dem ersten Start vorhanden': 'Only there after the first start',
+  'Konfiguration bearbeiten': 'Edit configuration',
+  'Konfiguration von {title} bearbeiten': 'Edit configuration of {title}',
   'Dateien': 'Files',
   'Zu groß (höchstens 500 MB): {list}': 'Too large (500 MB at most): {list}',
   'Vorhandene Dateien ersetzen?': 'Replace existing files?',

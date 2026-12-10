@@ -88,11 +88,12 @@ export const cmpVersion = (a: string, b: string) => {
   return 0
 }
 
-/** Link that opens the Files tab in a folder (relative to the server's folder). */
-export const filesLink = (w: Server, dir = '') => `#/server/${w.id}/files${dir ? `/${dir.split('/').map(encodeURIComponent).join('/')}` : ''}`
+/** Link that opens the Files tab in a folder (relative to the server's folder), optionally showing only names starting with `filter`. */
+export const filesLink = (w: Server, dir = '', filter = '') => `#/server/${w.id}/files${dir ? `/${dir.split('/').map(encodeURIComponent).join('/')}` : ''}${filter ? `?q=${encodeURIComponent(filter)}` : ''}`
+export const filesFilter = () => new URLSearchParams(location.hash.split('?')[1]).get('q') ?? ''
 /** The folder named in such a link; null if the address isn't one. */
 export function filesDir() {
-  const m = location.hash.match(/^#\/server\/\w+\/files(?:\/(.*))?$/)
+  const m = location.hash.split('?')[0].match(/^#\/server\/\w+\/files(?:\/(.*))?$/)
   if (!m) return null
   try { return decodeURIComponent(m[1] ?? '').replace(/^\/+|\/+$/g, '') } catch { return '' }
 }

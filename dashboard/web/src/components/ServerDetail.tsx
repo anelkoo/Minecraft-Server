@@ -74,7 +74,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
           {tab === 'console' ? <ConsoleTab w={w} />
             : tab === 'logs' ? <LogsTab w={w} />
             : tab === 'players' ? <PlayersTab w={w} />
-            : tab === 'mods' ? <ModsTab w={w} />
+            : tab === 'mods' ? <ModsTab w={w} openFiles={link => { history.replaceState(null, '', link); setTab('files') }} />
             : tab === 'files' ? <FilesTab w={w} />
             : tab === 'backups' ? <BackupsTab w={w} />
             : <SettingsTab w={w} />}

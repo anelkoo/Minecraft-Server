@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ChevronRight, Upload } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ChevronRight, Settings, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,8 @@ import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, SearchInput, confirm } from '@/components/bits'
 import { Select } from '@/components/CreateServerDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
-import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type Server } from '@/lib/api'
+import { LOADERS, abc, act, api, filesLink, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type Server } from '@/lib/api'
+import { findConfig } from '@/lib/config'
 import { locale, t, tr } from '@/lib/i18n'
 
 /** Step 2 of adding a modpack: say what doesn't fit the server's version, then add the rest if wanted. */
@@ -79,12 +80,33 @@ const UploadButton = ({ accept, multiple, onFiles, children }: { accept: string;
   </Button>
 )
 
-export function ModsTab({ w }: { w: Server }) {
+/** What is in plugins/ or config/: undefined while loading, null if the server never made that folder. */
+function useConfigFolder(w: Server) {
+  const dir = plugins(loaderOf(w)) ? 'plugins' : 'config'
+  const [entries, setEntries] = useState<{ name: string; dir: boolean }[] | null | undefined>()
+  useEffect(() => {
+    api<{ name: string; dir: boolean }[]>(`/api/servers/${w.id}/files?path=${dir}`).then(setEntries, () => setEntries(null))
+  }, [w.id, w.status, dir])
+  return entries
+}
+
+export function ModsTab({ w, openFiles }: { w: Server; openFiles: (link: string) => void }) {
+  const folder = useConfigFolder(w)
+  const configure = (m: Mod) => {
+    const c = findConfig(folder!, m, plugins(loaderOf(w)))
+    if (!c.found) toast.info(t('Keine passende Config für {title} gefunden.', m))
+    openFiles(filesLink(w, c.dir, c.filter))
+  }
+  // The title sits on the wrapper: a disabled button gets no hover.
+  const gear = (m: Mod) => <span title={folder === null ? t('Erst nach dem ersten Start vorhanden') : t('Konfiguration bearbeiten')}>
+    <Button variant="ghost" size="icon" disabled={!folder} onClick={() => configure(m)} aria-label={t('Konfiguration von {title} bearbeiten', m)} className="relative before:absolute before:-inset-1.5"><Settings /></Button>
+  </span>
   const del = (path: string) => () => act(() => api(path, { method: 'DELETE' }), t('Entfernt'))
-  const modRow = (m: Mod, tag?: string) => (
+  const modRow = (m: Mod, tag?: string, extra?: React.ReactNode) => (
     <Row key={m.slug}>
       <a className="flex-1 hover:text-primary" href={`https://modrinth.com/mod/${m.slug}`} target="_blank" rel="noopener">{m.title}</a>
       {tag && <Tag>{tag}</Tag>}
+      {extra}
       <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/mods/${m.slug}`)}>{t('Entfernen')}</ActButton>
     </Row>
   )
@@ -104,7 +126,7 @@ export function ModsTab({ w }: { w: Server }) {
     <Search w={w} key={loaderOf(w)} />
 
     {kind !== 'none' && <Section id="server" title={words.list} count={w.mods.length}>
-      <List>{abc(w.mods, byTitle).map(m => modRow(m))}{!w.mods.length && <Empty>{t('Keine')}</Empty>}</List>
+      <List>{abc(w.mods, byTitle).map(m => modRow(m, undefined, gear(m)))}{!w.mods.length && <Empty>{t('Keine')}</Empty>}</List>
     </Section>}
 
     {(loadsMods || friends.length > 0) && <Section id="friends" title={t('Mods für Freunde')} count={friends.length}>

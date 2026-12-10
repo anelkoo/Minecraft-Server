@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, Download, File, FilePlus, Folder, FolderPlus, Pencil, Trash2, Upload } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Download, File, FilePlus, Folder, FolderPlus, Pencil, Trash2, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { ActButton, confirm } from '@/components/bits'
 import { Empty, List } from '@/components/tabs/PlayersTab'
-import { act, api, filesDir, filesLink, type Server } from '@/lib/api'
+import { act, api, filesDir, filesFilter, filesLink, type Server } from '@/lib/api'
+import { squash } from '@/lib/config'
 import { locale, t, tr } from '@/lib/i18n'
 
 type Entry = { name: string; dir: boolean; size: number; time: number }
@@ -31,6 +32,7 @@ export function FilesTab({ w }: { w: Server }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [filter, setFilter] = useState(filesFilter)
   const current = useRef(dir)
   current.current = dir
 
@@ -46,13 +48,13 @@ export function FilesTab({ w }: { w: Server }) {
   useEffect(() => { load() }, [load])
 
   const go = (d: string) => {
-    setDir(d); setEntries(null); setPicked([]); setEditing(null)
+    setDir(d); setEntries(null); setPicked([]); setEditing(null); setFilter('')
     history.replaceState(null, '', filesLink(w, d)) // no hashchange, so the page doesn't jump to the top
   }
   // A link from elsewhere (…/files/config) while this tab is already open.
   useEffect(() => {
-    history.replaceState(null, '', filesLink(w, current.current))
-    const on = () => { const d = filesDir(); if (d !== null) { setDir(d); setEntries(null); setPicked([]); setEditing(null) } }
+    history.replaceState(null, '', filesLink(w, current.current, filesFilter()))
+    const on = () => { const d = filesDir(); if (d !== null) { setDir(d); setEntries(null); setPicked([]); setEditing(null); setFilter(filesFilter()) } }
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [w.id])
@@ -112,7 +114,8 @@ export function FilesTab({ w }: { w: Server }) {
     download([e.name])
   }
   const parts = dir ? dir.split('/') : []
-  const all = !!entries?.length && picked.length === entries.length
+  const shown = entries?.filter(e => !filter || squash(e.name).startsWith(filter))
+  const all = !!shown?.length && picked.length === shown.length
 
   return <>
     {w.status !== 'stopped' && <p className="mb-3 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-[13px] text-amber">
@@ -144,18 +147,22 @@ export function FilesTab({ w }: { w: Server }) {
         </>}
       </div>
 
+      {filter && <p className="mb-3 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+        {t('Nur Namen, die mit „{filter}“ anfangen.', { filter })}
+        <Button variant="outline" size="sm" onClick={() => { setFilter(''); history.replaceState(null, '', filesLink(w, dir)) }}><X />{t('Alle zeigen')}</Button>
+      </p>}
       {error && <p role="alert" className="mb-3 text-[13px] text-destructive">{error}</p>}
       <div onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
         onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false) }} onDrop={drop}
         className={dragging ? 'rounded-xl ring-2 ring-primary' : ''}>
         <List>
-          {!!entries?.length && <li className="flex min-h-11 items-center gap-3 px-4 text-[13px] text-muted-foreground">
+          {!!shown?.length && <li className="flex min-h-11 items-center gap-3 px-4 text-[13px] text-muted-foreground">
             <label className="flex min-h-11 items-center gap-3">
-              <Checkbox checked={all} onCheckedChange={() => setPicked(all ? [] : entries.map(e => e.name))} />
+              <Checkbox checked={all} onCheckedChange={() => setPicked(all ? [] : shown.map(e => e.name))} />
               {picked.length ? t('{n} ausgewählt', { n: picked.length }) : t('Alle auswählen')}
             </label>
           </li>}
-          {entries?.map(e => <li key={e.name} className="flex min-h-12 items-center gap-3 px-4">
+          {shown?.map(e => <li key={e.name} className="flex min-h-12 items-center gap-3 px-4">
             {/* The label makes the whole left edge tappable, not just the 16 px box. */}
             <label className="flex min-h-11 shrink-0 items-center">
               <Checkbox checked={picked.includes(e.name)} aria-label={t('{name} auswählen', e)}
@@ -170,7 +177,7 @@ export function FilesTab({ w }: { w: Server }) {
               <span className="block max-sm:text-xs">{new Date(e.time).toLocaleDateString(locale())}<span className="max-sm:hidden"> {new Date(e.time).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></span>
             </span>
           </li>)}
-          {!entries ? <Empty>{t('Lade …')}</Empty> : !entries.length && <Empty>{t('Dieser Ordner ist leer.')}</Empty>}
+          {!entries ? <Empty>{t('Lade …')}</Empty> : !shown?.length && <Empty>{t('Dieser Ordner ist leer.')}</Empty>}
         </List>
       </div>
       <p className="mt-2 text-[13px] text-muted-foreground">{t('Textdateien öffnen sich im Editor, alles andere wird heruntergeladen. Am PC kannst du Dateien auch hierher ziehen.')}</p>
