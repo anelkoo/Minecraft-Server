@@ -14,12 +14,12 @@ Nutzt du nur die `docker-compose.yml` mit dem fertigen Image:
 docker compose pull
 docker compose up -d
 ```
-Danach http://localhost:8080 neu laden. Beim Anlegen einer Welt gibt es jetzt das Feld „Server-Software“.
+Danach http://localhost:8080 neu laden. Beim Anlegen eines Servers gibt es jetzt das Feld „Server-Software“.
 
 ## 2. Jede Software einmal starten
 
-Leg für den Test eine eigene Welt an, nicht deine richtige. Für jede Zeile:
-1. Welt stoppen (falls sie läuft).
+Leg für den Test einen eigenen Server an, nicht deinen richtigen. Für jede Zeile:
+1. Server stoppen (falls er läuft).
 2. Einstellungen → Server-Software → Software und Version wählen → „Wechseln …“.
 3. Warten, bis das Backup durch ist, dann starten.
 4. Warten, bis „Läuft“ dasteht, und mit dem genannten Client beitreten.
@@ -44,7 +44,7 @@ Bei Zeile 10 vorher auf Paper im Nether einen Block setzen und schauen, ob er na
 
 Schick für jede kaputte Zeile:
 - welche Zeile,
-- die letzten ~50 Zeilen aus dem Tab Konsole (oder `docker logs --tail 50 mc-<welt-id>`),
-- die Ausgabe von `docker run --rm -v mcserver-data:/d alpine ls -a /d/worlds/<welt-id> /d/worlds/<welt-id>/mods /d/worlds/<welt-id>/plugins`.
+- die letzten ~50 Zeilen aus dem Tab Konsole (oder `docker logs --tail 50 mc-<server-id>`),
+- die Ausgabe von `docker run --rm -v mcserver-data:/d alpine ls -a /d/servers/<server-id> /d/servers/<server-id>/mods /d/servers/<server-id>/plugins`.
 
-Die Welt-ID steht in der Adresszeile hinter `#/welt/`. Wie man Probleme selbst behebt, steht in [server-software.md](server-software.md).
+Die Server-ID steht in der Adresszeile hinter `#/server/`. Wie man Probleme selbst behebt, steht in [server-software.md](server-software.md).

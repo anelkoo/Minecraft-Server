@@ -14,11 +14,11 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type World } from '@/lib/api'
+import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 
 const TABS = { console: 'Konsole', players: 'Spieler', mods: 'Mods', backups: 'Backups', settings: 'Einstellungen' }
 
-export function WorldDetail({ s, w }: { s: Status; w: World }) {
+export function ServerDetail({ s, w }: { s: Status; w: Server }) {
   const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS ? localStorage.getItem('tab')! : 'console')
   const select = (t: string) => { setTab(t); localStorage.setItem('tab', t) }
   return (
@@ -65,7 +65,7 @@ export function WorldDetail({ s, w }: { s: Status; w: World }) {
   )
 }
 
-function Addresses({ s, w }: { s: Status; w: World }) {
+function Addresses({ s, w }: { s: Status; w: Server }) {
   const row = (label: string, value: React.ReactNode, copyText?: string) => (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[220px_minmax(0,1fr)_auto]">
       <span className="col-span-2 text-[13px] text-muted-foreground md:col-span-1">{label}</span>
@@ -80,7 +80,7 @@ function Addresses({ s, w }: { s: Status; w: World }) {
       {row('Im gleichen WLAN/LAN', lanAddr(s, w), lanAddr(s, w))}
       {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
         ? (w.tunnelId ? 'playit.gg vergibt gerade eine Adresse …'
-          : <>Noch kein Tunnel. <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/worlds/${w.id}/tunnel`, { body: {} }), 'Tunnel angelegt')}>Tunnel anlegen</ActButton></>)
+          : <>Noch kein Tunnel. <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}/tunnel`, { body: {} }), 'Tunnel angelegt')}>Tunnel anlegen</ActButton></>)
         : <ActButton size="sm" variant="outline" run={connectPlayit}>Für Freunde freigeben …</ActButton>)}
       <p className="text-[13px] text-muted-foreground">In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.</p>
       <FriendsPack w={w} />
@@ -88,18 +88,18 @@ function Addresses({ s, w }: { s: Status; w: World }) {
   )
 }
 
-// Export buttons for friends, visible on every tab of a world.
-function FriendsPack({ w }: { w: World }) {
+// Export buttons for friends, visible on every tab of a server.
+function FriendsPack({ w }: { w: Server }) {
   if (w.modpack && w.modpack !== '/data/modpack.mrpack') return (
     <p className="border-t pt-3.5 text-[13px] text-muted-foreground">
-      Diese Welt läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe:{' '}
+      Dieser Server läuft mit einem ganzen Modpack. Deine Freunde installieren dasselbe:{' '}
       <a className="text-primary hover:underline" href={`https://modrinth.com/modpack/${w.modpack}`} target="_blank" rel="noopener">{w.modpack} auf Modrinth</a>.
     </p>
   )
   const download = async (modsOnly: boolean) => await checkFirst(w) && act(async () => {
-    const r = await fetch(`/api/worlds/${w.id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`)
+    const r = await fetch(`/api/servers/${w.id}/friends.mrpack${modsOnly ? '?only=mods' : ''}`)
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Fehler ${r.status}`)
-    const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'welt.mrpack'
+    const name = r.headers.get('content-disposition')?.match(/filename="?([^";]+)/)?.[1] ?? 'server.mrpack'
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await r.blob()), download: name })
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)

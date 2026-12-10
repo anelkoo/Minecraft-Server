@@ -1,4 +1,4 @@
-// Server software a world can run on. itzg/minecraft-server installs each one, we only pick TYPE and friends.
+// Server software a server can run on. itzg/minecraft-server installs each one, we only pick TYPE and friends.
 // Why each entry looks the way it does: docs/server-software.md.
 import fs from 'node:fs';
 
@@ -33,7 +33,7 @@ export const LOADERS: Record<LoaderId, Loader> = {
 };
 
 export const isLoader = (x: unknown): x is LoaderId => typeof x === 'string' && Object.hasOwn(LOADERS, x);
-/** Worlds from before loaders existed run Fabric. */
+/** Servers from before loaders existed run Fabric. */
 export const loaderOf = (w: { loader?: LoaderId }): LoaderId => w.loader ?? 'fabric';
 /** Modrinth loader for what friends install (client mods, shaders): Fabric unless the server needs another. */
 export const clientLoader = (id: LoaderId) => LOADERS[id].client ?? 'fabric';
@@ -123,7 +123,7 @@ export type Parked = { mods: Mod[]; clientMods: Mod[]; jars: string[]; packs: an
 type Switchable = { id: string; loader?: LoaderId; version: string; mods: Mod[]; clientMods: Mod[]; jars: string[]; packs?: any[]; stash?: Partial<Record<LoaderId, Parked>> };
 
 /**
- * Switches a world's lists to another software. Nothing is deleted: mods/plugins that don't run on the new one,
+ * Switches a server's lists to another software. Nothing is deleted: mods/plugins that don't run on the new one,
  * client mods for another client loader and all uploaded jars go to w.stash[old]; whatever was parked for the new
  * one comes back. `stay` = slugs of server mods that also run on the new software. Files: moveFiles.
  */
@@ -144,7 +144,7 @@ export function switchLoader(w: Switchable, to: LoaderId, version: string, stay:
   return { parked: [...parked.mods, ...parked.clientMods].map(m => m.title).concat(parked.jars), restored: [...(back?.mods ?? []), ...(back?.clientMods ?? [])].map(m => m.title).concat(back?.jars ?? []) };
 }
 
-/** Files of a stopped world when it switches software:
+/** Files of a stopped server when it switches software:
  * - the jars itzg put in mods/ and plugins/ move to mods.<old>/ and plugins.<old>/ (re-downloaded anyway);
  *   plugin data folders like plugins/LuckPerms/ stay, so switching back keeps them,
  * - nether and end move back into world/ when leaving a Bukkit-style server. */

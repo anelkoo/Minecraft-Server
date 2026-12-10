@@ -9,7 +9,7 @@ if (-not (Test-Path .env) -or -not (Select-String -Path .env -Pattern '^EULA=TRU
     Write-Host "Minecraft-Server brauchen deine Zustimmung zur Minecraft-EULA:"
     Write-Host "  https://aka.ms/MinecraftEULA"
     $answer = Read-Host "Akzeptierst du die EULA? (ja/nein)"
-    if ($answer -notmatch '^(j|ja|y|yes)$') { Write-Host "Abgebrochen. Ohne EULA starten keine Welten."; exit 1 }
+    if ($answer -notmatch '^(j|ja|y|yes)$') { Write-Host "Abgebrochen. Ohne EULA starten keine Server."; exit 1 }
     Set-Content -Path .env -Value "EULA=TRUE" -Encoding ascii
 }
 

@@ -8,15 +8,15 @@ import { AnimatedGridPattern } from '@/components/ui/animated-grid-pattern'
 import { AnimatedGradientText } from '@/components/ui/animated-gradient-text'
 import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { ConfirmHost, GrassBlock, StatusDot } from '@/components/bits'
-import { CreateWorldDialog } from '@/components/CreateWorldDialog'
+import { CreateServerDialog } from '@/components/CreateServerDialog'
 import { Playit } from '@/components/Playit'
 import { Overview } from '@/components/Overview'
-import { WorldDetail } from '@/components/WorldDetail'
+import { ServerDetail } from '@/components/ServerDetail'
 import { useStatus } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-// Routes: #/ = overview, #/welt/<id> = one world. Same links as the old dashboard.
-const routeId = () => location.hash.match(/^#\/welt\/(\w+)/)?.[1] ?? null
+// Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
+const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
 function useRoute() {
   const [id, setId] = useState(routeId)
   useEffect(() => {
@@ -38,10 +38,10 @@ export default function App() {
     document.documentElement.classList.toggle('dark', dark)
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
-  const world = s?.worlds.find(w => w.id === id)
+  const server = s?.servers.find(w => w.id === id)
 
-  useEffect(() => { if (s && id && !world) location.hash = '#/' }, [s, id, world]) // deleted world or bad link
-  useEffect(() => { document.title = world ? `${world.name} · McServer` : 'McServer' }, [world])
+  useEffect(() => { if (s && id && !server) location.hash = '#/' }, [s, id, server]) // deleted server or bad link
+  useEffect(() => { document.title = server ? `${server.name} · McServer` : 'McServer' }, [server])
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
@@ -58,29 +58,29 @@ export default function App() {
         </a>
         <nav aria-label="Navigation" className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
           <NavLink href="#/" current={!id}>Übersicht</NavLink>
-          <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Welten</p>
-          {s?.worlds.map(w => (
-            <NavLink key={w.id} href={`#/welt/${w.id}`} current={w.id === id}>
+          <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Server</p>
+          {s?.servers.map(w => (
+            <NavLink key={w.id} href={`#/server/${w.id}`} current={w.id === id}>
               <StatusDot status={w.status} />
               <span className="min-w-0 flex-1 truncate">{w.name}</span>
               {!!w.online && <span className="min-w-5 rounded-full bg-primary/15 px-1.5 text-center text-xs text-primary" aria-label={`${w.online} Spieler online`}>{w.online}</span>}
             </NavLink>
           ))}
-          {s && !s.worlds.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
+          {s && !s.servers.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">Noch keine</p>}
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
         <div className="order-2 md:order-none">
         <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
           <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
-            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />Neue Welt</span>
+            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />Neuer Server</span>
           </GlassButton>
         </GlassSystemProvider>
         </div>
-        {/* Phones have no world list in the sidebar; this picker takes its place. */}
-        {s && <NativeSelect aria-label="Welt wählen" value={world ? world.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
-          onChange={e => { location.hash = e.target.value ? `#/welt/${e.target.value}` : '#/' }}>
+        {/* Phones have no server list in the sidebar; this picker takes its place. */}
+        {s && <NativeSelect aria-label="Server wählen" value={server ? server.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
+          onChange={e => { location.hash = e.target.value ? `#/server/${e.target.value}` : '#/' }}>
           <NativeSelectOption value="">Übersicht</NativeSelectOption>
-          {s.worlds.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ' · läuft' : ''}</NativeSelectOption>)}
+          {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ' · läuft' : ''}</NativeSelectOption>)}
         </NativeSelect>}
         {s && <Playit s={s} />}
         {/* View switches; on phones only the icons. */}
@@ -102,16 +102,16 @@ export default function App() {
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
-              Die Minecraft-EULA ist nicht akzeptiert. Führe <code className="font-mono text-sm">scripts/install</code> erneut aus, sonst starten keine Welten.
+              Die Minecraft-EULA ist nicht akzeptiert. Führe <code className="font-mono text-sm">scripts/install</code> erneut aus, sonst starten keine Server.
             </p>
           )}
           {!s ? <p className="text-muted-foreground">Lade …</p>
-            : world ? <WorldDetail key={world.id} s={s} w={world} />
+            : server ? <ServerDetail key={server.id} s={s} w={server} />
             : <Overview s={s} onCreate={() => setCreating(true)} />}
         </div>
       </main>
 
-      <CreateWorldDialog open={creating} onOpenChange={setCreating} />
+      <CreateServerDialog open={creating} onOpenChange={setCreating} />
       <ConfirmHost />
       <Toaster position="bottom-center" richColors theme={dark ? 'dark' : 'light'} />
     </div>

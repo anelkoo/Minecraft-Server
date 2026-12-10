@@ -7,12 +7,12 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
-import { Select } from '@/components/CreateWorldDialog'
+import { Select } from '@/components/CreateServerDialog'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
-import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type World } from '@/lib/api'
+import { LOADERS, abc, act, api, loaderOf, packDone, plugins, whyNot, type Incompatible, type Mod, type Server } from '@/lib/api'
 
-/** Step 2 of adding a modpack: say what doesn't fit the world's version, then add the rest if wanted. */
-async function addPack(w: World, check: Promise<{ token: string; name: string; incompatible: Incompatible[] }>) {
+/** Step 2 of adding a modpack: say what doesn't fit the server's version, then add the rest if wanted. */
+async function addPack(w: Server, check: Promise<{ token: string; name: string; incompatible: Incompatible[] }>) {
   const r = await check
   const n = r.incompatible.length
   if (n && !(await confirm({
@@ -20,13 +20,13 @@ async function addPack(w: World, check: Promise<{ token: string; name: string; i
     text: `Für Minecraft ${w.version} gibt es davon keine Version:\n\n${r.incompatible.map(i => `• ${whyNot(i)}`).join('\n')}\n\nDen Rest trotzdem hinzufügen? Was nicht passt, bleibt draußen.`,
     ok: 'Rest hinzufügen',
   }))) return
-  packDone(await api(`/api/worlds/${w.id}/packs/apply`, { body: { token: r.token } }))
+  packDone(await api(`/api/servers/${w.id}/packs/apply`, { body: { token: r.token } }))
 }
 
 type Hit = { slug: string; title: string; description: string; icon?: string; clientOnly: boolean; clientToo: boolean }
 const TYPES = { mod: 'Mods', shader: 'Shader', resourcepack: 'Ressourcenpakete', datapack: 'Datenpakete', modpack: 'Modpacks' }
-/** Search types for the world's software: plugins instead of mods on Paper & co., neither on Vanilla, modpacks only for mod loaders. */
-const typesFor = (w: World): Partial<typeof TYPES> => {
+/** Search types for the server's software: plugins instead of mods on Paper & co., neither on Vanilla, modpacks only for mod loaders. */
+const typesFor = (w: Server): Partial<typeof TYPES> => {
   const { kind } = LOADERS[loaderOf(w)]
   const { mod, modpack, ...rest } = TYPES
   return kind === 'none' ? rest : kind === 'plugins' ? { mod: 'Plugins', ...rest } : kind === 'hybrid' ? { mod, ...rest } : TYPES
@@ -64,13 +64,13 @@ const UploadButton = ({ accept, multiple, onFiles, children }: { accept: string;
   </Button>
 )
 
-export function ModsTab({ w }: { w: World }) {
+export function ModsTab({ w }: { w: Server }) {
   const del = (path: string) => () => act(() => api(path, { method: 'DELETE' }), 'Entfernt')
   const modRow = (m: Mod, tag?: string) => (
     <Row key={m.slug}>
       <a className="flex-1 hover:text-primary" href={`https://modrinth.com/mod/${m.slug}`} target="_blank" rel="noopener">{m.title}</a>
       {tag && <Tag>{tag}</Tag>}
-      <ActButton size="sm" variant="outline" run={del(`/api/worlds/${w.id}/mods/${m.slug}`)}>Entfernen</ActButton>
+      <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/mods/${m.slug}`)}>Entfernen</ActButton>
     </Row>
   )
   const byTitle = (m: Mod) => m.title ?? m.slug
@@ -79,7 +79,7 @@ export function ModsTab({ w }: { w: World }) {
   const packs = abc(w.packs ?? [], p => p.name)
 
   return <>
-    <Hint>Änderungen an Mods wirken beim nächsten Start der Welt.</Hint>
+    <Hint>Änderungen an Mods wirken beim nächsten Start des Servers.</Hint>
     <h3 className="mt-5 mb-2.5 font-semibold">{plugins(loaderOf(w)) ? 'Plugins' : 'Mods'} suchen (Modrinth)</h3>
     <Search w={w} key={loaderOf(w)} />
 
@@ -101,11 +101,11 @@ export function ModsTab({ w }: { w: World }) {
       {LOADERS[loaderOf(w)].kind !== 'mods' && <Hint>{LOADERS[loaderOf(w)].kind === 'none' ? 'Vanilla lädt keine .jar-Dateien.' : `Hochgeladene .jar-Dateien laufen auf ${LOADERS[loaderOf(w)].name} als Plugins.`}</Hint>}
       <List>
         {abc(w.jars, j => j).map(j => <Row key={j}><span className="flex-1 break-all">{j}</span>
-          <ActButton size="sm" variant="outline" run={del(`/api/worlds/${w.id}/jars/${encodeURIComponent(j)}`)}>Entfernen</ActButton></Row>)}
+          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/jars/${encodeURIComponent(j)}`)}>Entfernen</ActButton></Row>)}
         {!w.jars.length && <Empty>Keine</Empty>}
       </List>
       <UploadButton accept=".jar" multiple onFiles={async fs => {
-        for (const f of fs) await act(() => api(`/api/worlds/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), `${f.name} hochgeladen`)
+        for (const f of fs) await act(() => api(`/api/servers/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), `${f.name} hochgeladen`)
       }}>.jar hochladen</UploadButton>
     </Section>
 
@@ -115,24 +115,24 @@ export function ModsTab({ w }: { w: World }) {
         {packs.map(p => <Row key={p.date}>
           <span className="flex-1 py-2">{p.name}<span className="block text-[13px] text-muted-foreground">
             Minecraft {p.mc} · {p.count} hinzugefügt · {p.slug ? 'von Modrinth' : 'hochgeladen'} am {new Date(p.date).toLocaleDateString('de-DE')}</span></span>
-          <ActButton size="sm" variant="outline" run={del(`/api/worlds/${w.id}/packs/${p.date}`)}>Entfernen</ActButton>
+          <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/packs/${p.date}`)}>Entfernen</ActButton>
         </Row>)}
         {w.modpack && <Row>
           <span className="flex-1 py-2">{w.modpack === '/data/modpack.mrpack' ? 'Hochgeladene .mrpack-Datei' : w.modpack}
             <span className="block text-[13px] text-muted-foreground">Ganzes Modpack, legt die Minecraft-Version fest</span></span>
-          <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { modpack: null } }), 'Entfernt')}>Entfernen</ActButton>
+          <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body: { modpack: null } }), 'Entfernt')}>Entfernen</ActButton>
         </Row>}
         {!packs.length && !w.modpack && <Empty>Noch keine</Empty>}
       </List>
       <UploadButton accept=".mrpack" onFiles={([f]) => f && act(() => {
         toast(`${f.name} wird ausgepackt …`)
-        return addPack(w, api(`/api/worlds/${w.id}/mrpack`, { raw: f }))
+        return addPack(w, api(`/api/servers/${w.id}/mrpack`, { raw: f }))
       })}>.mrpack hochladen</UploadButton>
     </Section>
   </>
 }
 
-function Search({ w }: { w: World }) {
+function Search({ w }: { w: Server }) {
   const [q, setQ] = useState('')
   const types = typesFor(w)
   const [type, setType] = useState(Object.keys(types)[0] as keyof typeof TYPES)
@@ -155,8 +155,8 @@ function Search({ w }: { w: World }) {
     ? (w.packs ?? []).some(p => p.slug === m.slug)
     : [...w.mods, ...w.clientMods, ...(w.extras ?? [])].some(x => x.slug === m.slug)
   const add = (m: Hit) => res!.type === 'modpack'
-    ? act(() => { toast(`${m.title} wird geladen und ausgepackt …`); return addPack(w, api(`/api/worlds/${w.id}/modpacks`, { body: { slug: m.slug } })) })
-    : act(() => api(`/api/worlds/${w.id}/mods`, { body: { ...m, type: res!.type } }),
+    ? act(() => { toast(`${m.title} wird geladen und ausgepackt …`); return addPack(w, api(`/api/servers/${w.id}/modpacks`, { body: { slug: m.slug } })) })
+    : act(() => api(`/api/servers/${w.id}/mods`, { body: { ...m, type: res!.type } }),
       res!.type === 'mod' && m.clientOnly ? `${m.title} steht jetzt in der Liste für Freunde` : `${m.title} hinzugefügt`)
 
   return <>

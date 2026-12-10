@@ -49,7 +49,7 @@ a { color: var(--accent); }
 .brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nav { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; }
 .nav-label { margin: 16px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.world-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.server-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-item { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 10px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-size: 14px; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .nav-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-item:hover { background: var(--raised); color: var(--text); }
@@ -57,7 +57,7 @@ a { color: var(--accent); }
 .nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .nav-count { font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 10px; text-align: center; background: var(--accent-soft); color: var(--accent); }
 .nav-empty { padding: 6px 10px; font-size: 13px; color: var(--muted); }
-#new-world { width: 100%; }
+#new-server { width: 100%; }
 .playit-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); font-size: 13px; color: var(--text-2); }
 .playit-box p { margin: 0; }
 
@@ -89,13 +89,13 @@ main { padding: 32px 40px 48px; max-width: 1200px; width: 100%; min-width: 0; }
 .stat-sub { font-size: 12px; color: var(--muted); }
 
 /* ---------- overview cards ---------- */
-.world-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.server-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
 .card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 16px; }
 .card-top { display: flex; align-items: center; justify-content: space-between; }
 .card-players { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
 .card h3 { margin: 0; font-size: 18px; }
 .card h3 a { color: var(--text); text-decoration: none; }
-.card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; } /* whole card opens the world */
+.card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; } /* whole card opens the server */
 .card h3 a:focus-visible { outline: none; }
 .card:has(h3 a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card .sub { margin: 0; }
@@ -225,7 +225,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 }
 .card:hover, .stat:hover { --spot: rgba(34, 197, 94, .07); }
 
-/* Border Beam: a light runs around the edge of worlds that are running. */
+/* Border Beam: a light runs around the edge of servers that are running. */
 @property --beam { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 .card.live::before {
   content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
@@ -236,17 +236,17 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
 }
 @keyframes beam { to { --beam: 360deg; } }
 
-/* Shimmer Button: a light sweeps across primary buttons on hover, and keeps looping on "Neue Welt". */
+/* Shimmer Button: a light sweeps across primary buttons on hover, and keeps looping on "Neuer Server". */
 .btn.primary::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-110%); }
 .btn.primary:hover:not(:disabled)::after { transition: transform .7s var(--ease); transform: translateX(110%); }
-#new-world::after { animation: shimmer 3.5s var(--ease) infinite; }
+#new-server::after { animation: shimmer 3.5s var(--ease) infinite; }
 .btn.primary:disabled::after { display: none; }
 @keyframes shimmer { 0%, 55% { transform: translateX(-110%); } 100% { transform: translateX(110%); } }
 
 /* Pulsating dot for "running". */
 @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } to { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } }
 
-/* Blur Fade: pages fade in when you switch between overview and a world. */
+/* Blur Fade: pages fade in when you switch between overview and a server. */
 #overview:not([hidden]), #detail:not([hidden]) { animation: blur-in .4s var(--ease); }
 @keyframes blur-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
 /* Animated List: search results drop in one after another. */
@@ -261,7 +261,7 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
   .app { display: block; }
   .sidebar { position: sticky; z-index: 10; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 16px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
   .nav { display: none; }
-  #new-world { width: auto; margin-left: auto; }
+  #new-server { width: auto; margin-left: auto; }
   .playit-box { order: 3; width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 8px 10px; }
   main { padding: 20px 16px 40px; }
   .back { display: inline-block; }
@@ -271,5 +271,5 @@ dialog footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 
   .address-row .join { grid-template-columns: 1fr auto; }
   .address-row .join .label { grid-column: 1 / -1; }
   .row, .cols { grid-template-columns: 1fr; }
-  .world-grid { grid-template-columns: 1fr; }
+  .server-grid { grid-template-columns: 1fr; }
 }

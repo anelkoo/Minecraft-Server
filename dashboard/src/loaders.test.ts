@@ -6,20 +6,20 @@ process.env.DATA_DIR = './.test-data';
 const { parse, neoforgeMc, switchLoader, moveFiles, toVanillaLayout } = await import('./loaders.ts');
 const { envFor } = await import('./docker.ts');
 
-const world = (extra: object = {}): any => ({
+const server = (extra: object = {}): any => ({
   id: 'a', version: '1.21.4', memory: '3G', mods: [{ slug: 'lithium', title: 'Lithium' }], clientMods: [{ slug: 'sodium', title: 'Sodium' }], jars: ['x.jar'],
   settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: 'Hi', maxPlayers: 10, pvp: true, whitelist: true, onlineMode: true }, ...extra,
 });
 
 test('env per software', () => {
-  const env = (loader: string) => envFor(world({ loader }));
+  const env = (loader: string) => envFor(server({ loader }));
   assert.ok(env('forge').includes('TYPE=FORGE') && env('forge').includes('MODS=/data/uploads/x.jar'));
   assert.ok(env('neoforge').includes('TYPE=NEOFORGE'));
   const paper = env('paper');
   assert.ok(paper.includes('TYPE=PAPER') && paper.includes('PLUGINS=/data/uploads/x.jar') && !paper.some(e => e.startsWith('MODS=')));
   assert.ok(env('spigot').includes('BUILD_FROM_SOURCE=true') && !env('paper').some(e => e.startsWith('BUILD_FROM_SOURCE')));
   assert.ok(env('magma').includes('TYPE=KETTING') && env('magma').includes('PLUGINS=/data/uploads/x.jar'));
-  assert.ok(envFor(world()).includes('TYPE=FABRIC')); // old worlds without loader
+  assert.ok(envFor(server()).includes('TYPE=FABRIC')); // old servers without loader
 });
 
 test('version lists from each API', () => {
@@ -33,7 +33,7 @@ test('version lists from each API', () => {
 });
 
 test('switching parks what does not fit and brings it back', () => {
-  const w = world({ packs: [{ name: 'P' }] });
+  const w = server({ packs: [{ name: 'P' }] });
   const r = switchLoader(w, 'paper', '1.21.4', new Set());
   assert.deepStrictEqual(r.parked, ['Lithium', 'x.jar']); // friends still use Fabric client mods on Paper
   assert.ok(w.loader === 'paper' && !w.mods.length && w.clientMods.length === 1 && !w.jars.length && !w.packs.length);

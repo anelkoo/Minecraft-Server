@@ -12,27 +12,27 @@
     <a class="brand" href="#/"><span class="block logo" aria-hidden="true"></span><h1>McServer</h1></a>
     <nav class="nav" aria-label="Navigation">
       <a href="#/" class="nav-item" id="nav-overview">Übersicht</a>
-      <p class="nav-label">Welten</p>
-      <ul id="world-nav" class="world-nav"></ul>
+      <p class="nav-label">Server</p>
+      <ul id="server-nav" class="server-nav"></ul>
     </nav>
-    <button id="new-world" class="btn primary">+ Neue Welt</button>
+    <button id="new-server" class="btn primary">+ Neuer Server</button>
     <section id="playit" class="playit-box" aria-live="polite"></section>
   </aside>
 
   <main id="main">
     <div id="eula-warning" class="notice warn" hidden>
-      Die Minecraft-EULA ist nicht akzeptiert. Führe <code>scripts/install</code> erneut aus, sonst starten keine Welten.
+      Die Minecraft-EULA ist nicht akzeptiert. Führe <code>scripts/install</code> erneut aus, sonst starten keine Server.
     </div>
     <section id="overview" aria-labelledby="ov-title">
       <header class="page-head">
         <h2 id="ov-title">Übersicht</h2>
       </header>
       <div class="stats" id="ov-stats"></div>
-      <ul id="world-grid" class="world-grid"></ul>
+      <ul id="server-grid" class="server-grid"></ul>
       <div id="empty" class="empty" hidden>
-        <h2>Noch keine Welt</h2>
-        <p>Leg deine erste Welt an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.</p>
-        <button class="btn primary" onclick="openCreate()">Neue Welt anlegen</button>
+        <h2>Noch kein Server</h2>
+        <p>Leg deinen ersten Server an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.</p>
+        <button class="btn primary" onclick="openCreate()">Neuen Server anlegen</button>
       </div>
     </section>
     <div id="detail" hidden>
@@ -61,7 +61,7 @@
 
   <dialog id="create-dialog">
     <form id="create-form" method="dialog">
-      <h2>Neue Welt</h2>
+      <h2>Neuer Server</h2>
       <label>Name <input name="name" required maxlength="40" placeholder="z.B. Survival mit Freunden"></label>
       <label>Minecraft-Version <select name="version" id="version-select"></select></label>
       <div class="row">
@@ -81,7 +81,7 @@
       <p class="error" id="create-error" role="alert"></p>
       <footer>
         <button type="button" class="btn" onclick="this.closest('dialog').close()">Abbrechen</button>
-        <button type="submit" class="btn primary" value="ok">Welt anlegen</button>
+        <button type="submit" class="btn primary" value="ok">Server anlegen</button>
       </footer>
     </form>
   </dialog>

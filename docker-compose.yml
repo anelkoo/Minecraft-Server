@@ -4,7 +4,7 @@ services:
   dashboard:
     build: ./dashboard
     restart: unless-stopped
-    # On stop the dashboard first stops all worlds with a backup, which takes a while.
+    # On stop the dashboard first stops all servers with a backup, which takes a while.
     stop_grace_period: 5m
     # Only reachable from this computer: the dashboard controls Docker and has no login.
     ports:

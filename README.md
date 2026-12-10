@@ -1,6 +1,6 @@
 # McServer
 
-Ein Minecraft-Java-Server mit Fabric für dich und deine Freunde. Du steuerst ihn über ein Web-Dashboard: Welten anlegen und starten, Mods von Modrinth holen, Backups zurückspielen. Freunde von außerhalb kommen über playit.gg rein, am Router musst du nichts einstellen.
+Ein Minecraft-Java-Server mit Fabric für dich und deine Freunde. Du steuerst ihn über ein Web-Dashboard: Server anlegen und starten, Mods von Modrinth holen, Backups zurückspielen. Freunde von außerhalb kommen über playit.gg rein, am Router musst du nichts einstellen.
 
 Das Ganze läuft in Docker, auf Windows genauso wie auf Linux.
 
@@ -44,7 +44,7 @@ services:
   dashboard:
     image: ghcr.io/anelkoo/minecraft-server:latest
     restart: unless-stopped
-    stop_grace_period: 5m        # Zeit, damit beim Stoppen alle Welten sauber mit Backup herunterfahren
+    stop_grace_period: 5m        # Zeit, damit beim Stoppen alle Server sauber mit Backup herunterfahren
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -74,13 +74,13 @@ Die Datei ist auf Windows und Linux dieselbe. Im Ordner startest du dann mit:
 ```bash
 docker compose up -d
 ```
-Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`. Das Dashboard fährt dabei alle Welten mit Backup herunter, das kann bis zu ein paar Minuten dauern.
+Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`. Das Dashboard fährt dabei alle Server mit Backup herunter, das kann bis zu ein paar Minuten dauern.
 
-Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Welten stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
+Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Server stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
 
 ## Alltag
 
-Die Startseite des Dashboards zeigt alle Welten als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet die Welt mit Konsole, Spielern, Mods, Backups und Einstellungen.
+Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet den Server mit Konsole, Spielern, Mods, Backups und Einstellungen.
 
 | Was | Windows | Linux |
 |---|---|---|
@@ -90,11 +90,11 @@ Die Startseite des Dashboards zeigt alle Welten als Karten, mit Status, Adresse 
 
 Blockiert PowerShell die Skripte, nimm `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`.
 
-Nach einem Neustart des Rechners ist das Dashboard von selbst wieder da, die Welten bleiben aus. Dafür muss Docker beim Anmelden mitstarten:
+Nach einem Neustart des Rechners ist das Dashboard von selbst wieder da, die Server bleiben aus. Dafür muss Docker beim Anmelden mitstarten:
 - Windows: Docker Desktop, Settings, General, „Start Docker Desktop when you sign in“
 - Linux: `sudo systemctl enable docker`
 
-Unter Windows bekommt Docker Desktop nur einen Teil deines Arbeitsspeichers. Laufen mehrere Welten mit je 3 GB gleichzeitig, kann eine abstürzen. Trag dann Folgendes in `%UserProfile%\.wslconfig` ein und starte Docker Desktop neu:
+Unter Windows bekommt Docker Desktop nur einen Teil deines Arbeitsspeichers. Laufen mehrere Server mit je 3 GB gleichzeitig, kann einer abstürzen. Trag dann Folgendes in `%UserProfile%\.wslconfig` ein und starte Docker Desktop neu:
 ```ini
 [wsl2]
 memory=10GB
@@ -103,16 +103,16 @@ memory=10GB
 ## Freunde einladen
 
 1. Klick im Dashboard auf „Für Freunde freigeben …“, melde dich mit einem kostenlosen playit.gg-Konto an und bestätige.
-2. Jede Welt bekommt danach ihre eigene Adresse, zum Beispiel `xyz.joinmc.link`. Sie steht oben bei der Welt unter „Internet“, mit Knopf zum Kopieren. Diese Adresse schickst du deinen Freunden.
+2. Jeder Server bekommt danach seine eigene Adresse, zum Beispiel `xyz.joinmc.link`. Sie steht oben beim Server unter „Internet“, mit Knopf zum Kopieren. Diese Adresse schickst du deinen Freunden.
 3. Wenn du willst, schaltest du im Tab Spieler die Whitelist ein. Dann kommen nur eingetragene Spieler rein. Am Anfang ist sie aus.
 
 Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
 
-Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP der Welt (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
+Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP des Servers (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
 
 ## Mods
 
-Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version der Welt passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md), eine Testliste dafür in [docs/server-software-test.md](docs/server-software-test.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
+Im Tab Mods kannst du Modrinth durchsuchen. Angezeigt werden nur Mods (oder Plugins), die zur Server-Software und Version des Servers passen. Statt Fabric kannst du auch Forge, NeoForge, Vanilla, Paper, Purpur, Spigot, Bukkit oder Magma nehmen. Wie das Wechseln geht und was bei Problemen hilft, steht in [docs/server-software.md](docs/server-software.md), eine Testliste dafür in [docs/server-software-test.md](docs/server-software-test.md). Manche Mods wie Sodium oder Minimaps laufen nur im Client und nicht auf dem Server. Die landen in der Liste „Mods für Freunde“, die du weitergeben kannst. Installieren muss sie jeder selbst.
 
 Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Server-Mods wie Lithium oder Chunky brauchen sie nicht, Mods mit neuen Blöcken oder Items schon. Unter der Liste gibt es dafür den Knopf „Modpack für Freunde laden“. Die `.mrpack`-Datei öffnen deine Freunde in der Modrinth App oder im Prism Launcher und bekommen Fabric und alle nötigen Mods in der richtigen Version.
 
@@ -120,11 +120,11 @@ Minecraft lädt Mods nicht automatisch auf die Rechner deiner Freunde. Reine Ser
 
 Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind sie nicht dabei. Eine hochgeladene `.mrpack`-Datei packt das Dashboard aus: Mods, Shader und Ressourcenpakete landen einzeln in den Listen, eigene `.jar`-Dateien aus dem Pack bei den hochgeladenen Dateien. Ganz unten im Tab steht, welche Modpacks du hochgeladen hast. Konfigurationsdateien aus dem Pack werden nicht übernommen. Modpacks aus der Modrinth-Suche werden genauso ausgepackt, und du kannst mehrere kombinieren. Entfernst du ein Modpack, nimmt das Dashboard genau die Einträge wieder raus, die es hinzugefügt hat.
 
-Änderungen greifen beim nächsten Start der Welt.
+Änderungen greifen beim nächsten Start des Servers.
 
 ## Backups
 
-Ein Backup entsteht automatisch, wenn du eine Welt stoppst, und alle 6 Stunden, solange sie läuft. Pro Welt bleiben die letzten 10 erhalten, im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestoppter Welt. Den aktuellen Stand sichert das Dashboard vorher noch einmal.
+Ein Backup entsteht automatisch, wenn du einen Server stoppst, und alle 6 Stunden, solange sie läuft. Pro Server bleiben die letzten 10 erhalten, im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestopptem Server. Den aktuellen Stand sichert das Dashboard vorher noch einmal.
 
 ## Wie es aufgebaut ist
 
@@ -132,23 +132,23 @@ Ein Backup entsteht automatisch, wenn du eine Welt stoppst, und alle 6 Stunden, 
 docker compose
 ├─ dashboard        Node.js, nur auf 127.0.0.1:8080, steuert Docker
 ├─ mcserver-playit  playit.gg-Agent, startet nach dem Verbinden
-└─ mc-<welt-id>     eine itzg/minecraft-server-Instanz pro laufender Welt
+└─ mc-<server-id>     eine itzg/minecraft-server-Instanz pro laufendem Server
 ```
 
-Die Weltdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
+Die Serverdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
 
 Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei.
 
 Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Das alte Dashboard aus `dashboard/public` (reines HTML und JS) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 
-Um alles zu löschen, auch alle Welten, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
+Um alles zu löschen, auch alle Server, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.
 
 ## Fehlersuche
 
 | Was | Befehl |
 |---|---|
-| Server-Log einer Welt | im Dashboard Tab Konsole, oder `docker logs -f mc-<welt-id>` |
+| Server-Log | im Dashboard Tab Konsole, oder `docker logs -f mc-<server-id>` |
 | playit-Tunnel (Freunde kommen nicht rein) | `docker logs -f mcserver-playit` |
 | Dashboard | `docker compose logs -f dashboard` |
 
-Die Container-Namen der laufenden Welten (`mc-…`) zeigt `docker ps --filter label=mcserver.world`. Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel die Welt nicht. Starte die Welt dann im Dashboard neu.
+Die Container-Namen der laufenden Server (`mc-…`) zeigt `docker ps --filter label=mcserver.world`. Steht im playit-Log `timed out connecting to local TCP server`, erreicht der Tunnel den Server nicht. Starte den Server dann im Dashboard neu.

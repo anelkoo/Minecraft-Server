@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 
 export type Mod = { slug: string; title: string; clientToo?: boolean; type?: string }
 export type Pack = { name: string; mc: string; count: number; date: number; slug?: string }
-export type World = {
+export type Server = {
   id: string; name: string; version: string; memory: string; port: number; loader?: Loader
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
   online?: number; backups: number; error?: string; address?: string; tunnelId?: string; modpack?: string
@@ -12,11 +12,11 @@ export type World = {
   mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]
 }
 export type Status = {
-  eula: boolean; hostIp: string; worlds: World[]
+  eula: boolean; hostIp: string; servers: Server[]
   playit: { connected?: boolean; claim?: { status: string; url: string; error?: string } }
 }
 
-export const STATUS: Record<World['status'], string> = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' }
+export const STATUS: Record<Server['status'], string> = { stopped: 'Gestoppt', starting: 'Startet …', running: 'Läuft', stopping: 'Stoppt …', backup: 'Backup läuft …' }
 export const MODES: Record<string, string> = { survival: 'Überleben', creative: 'Kreativ', adventure: 'Abenteuer', spectator: 'Zuschauer' }
 export const DIFFICULTIES: Record<string, string> = { peaceful: 'Friedlich', easy: 'Leicht', normal: 'Normal', hard: 'Schwer' }
 
@@ -68,7 +68,7 @@ export const LOADERS: Record<Loader, LoaderInfo> = {
   bukkit: { name: 'Bukkit', kind: 'plugins', experimental: 'Bukkit lässt sich nicht mehr automatisch herunterladen und startet meist nicht. Nimm Paper, das lädt alle Bukkit-Plugins.' },
   magma: { name: 'Magma (Ketting)', kind: 'hybrid', heavy: true, experimental: 'Magma wird nicht mehr entwickelt, gestartet wird der Nachfolger Ketting. Nur Minecraft 1.20.1.' },
 }
-export const loaderOf = (w: World): Loader => w.loader ?? 'fabric'
+export const loaderOf = (w: Server): Loader => w.loader ?? 'fabric'
 /** Paper & co. load plugins, the rest mods. */
 export const plugins = (l: Loader) => LOADERS[l].kind === 'plugins'
 
@@ -86,30 +86,30 @@ export const cmpVersion = (a: string, b: string) => {
   return 0
 }
 
-export const lanAddr = (s: Status, w: World) => `${s.hostIp || 'IP-deines-PCs'}:${w.port}`
-export const versionText = (w: World) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
+export const lanAddr = (s: Status, w: Server) => `${s.hostIp || 'IP-deines-PCs'}:${w.port}`
+export const versionText = (w: Server) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
 export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success('Kopiert'))
 export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), 'de', { sensitivity: 'base' }))
 
-/** Something that has no file for the world's Minecraft version; `missing` = the dependency that hasn't. */
+/** Something that has no file for the server's Minecraft version; `missing` = the dependency that hasn't. */
 export type Incompatible = { slug: string; title: string; type?: string; missing?: string }
 export const whyNot = (i: Incompatible) => (i.missing ? `${i.title} (braucht ${i.missing})` : i.title)
 
-/** Checks the world's lists before a start or export. What doesn't fit gets a toast with a remove button. */
-export async function checkFirst(w: World) {
-  const r = await api<{ incompatible: Incompatible[] }>(`/api/worlds/${w.id}/check`).catch(() => null) // Modrinth down: don't block
+/** Checks the server's lists before a start or export. What doesn't fit gets a toast with a remove button. */
+export async function checkFirst(w: Server) {
+  const r = await api<{ incompatible: Incompatible[] }>(`/api/servers/${w.id}/check`).catch(() => null) // Modrinth down: don't block
   for (const i of r?.incompatible ?? []) toast.warning(`${whyNot(i)} passt nicht zu Minecraft ${w.version}.`, {
     duration: 30000,
-    action: { label: 'Entfernen', onClick: () => act(() => api(`/api/worlds/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), `${i.title} entfernt`) },
+    action: { label: 'Entfernen', onClick: () => act(() => api(`/api/servers/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), `${i.title} entfernt`) },
   })
   return !r?.incompatible.length
 }
 
 /** Toast after a modpack was unpacked, with what didn't fit. */
-export function packDone(r: { world: World; mc: string; skipped: string[] }) {
-  const w = r.world
+export function packDone(r: { server: Server; mc: string; skipped: string[] }) {
+  const w = r.server
   const notes = [
-    r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, die Welt für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
+    r.mc && r.mc !== w.version && !w.modpack ? `Das Modpack ist für Minecraft ${r.mc}, der Server für ${w.version}. Geladen wird jeweils die Version für ${w.version}.` : '',
     r.skipped.length ? `Nicht übernommen: ${r.skipped.join(', ')}` : '',
   ].filter(Boolean)
   if (notes.length) toast.warning(`Modpack ausgepackt. ${notes.join(' ')}`, { duration: 10000 })

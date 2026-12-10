@@ -4,8 +4,8 @@ import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { ActButton } from '@/components/bits'
-import { Select } from '@/components/CreateWorldDialog'
-import { act, api, type World } from '@/lib/api'
+import { Select } from '@/components/CreateServerDialog'
+import { act, api, type Server } from '@/lib/api'
 
 type Players = { online: string[]; whitelist: string[]; ops: string[] }
 
@@ -17,15 +17,15 @@ export const Row = ({ children }: { children: React.ReactNode }) =>
 export const Empty = ({ children }: { children: React.ReactNode }) =>
   <li className="flex min-h-12 items-center px-4 text-muted-foreground">{children}</li>
 
-export function PlayersTab({ w }: { w: World }) {
+export function PlayersTab({ w }: { w: Server }) {
   const [p, setP] = useState<Players | { error: string } | null>(null)
-  const load = useCallback(() => api<Players>(`/api/worlds/${w.id}/players`).then(setP, e => setP({ error: e.message })), [w.id])
+  const load = useCallback(() => api<Players>(`/api/servers/${w.id}/players`).then(setP, e => setP({ error: e.message })), [w.id])
   useEffect(() => { load() }, [load])
   const name = useRef<HTMLInputElement>(null), action = useRef<HTMLSelectElement>(null)
   const running = w.status === 'running'
 
   // Files on disk update a moment after the command.
-  const player = (a: string, n: string) => act(() => api(`/api/worlds/${w.id}/players`, { body: { action: a, name: n } }), 'Erledigt').then(() => setTimeout(load, 500))
+  const player = (a: string, n: string) => act(() => api(`/api/servers/${w.id}/players`, { body: { action: a, name: n } }), 'Erledigt').then(() => setTimeout(load, 500))
 
   if (!p) return <p className="text-[13px] text-muted-foreground">Lade …</p>
   if ('error' in p) return <p className="text-[13px] text-destructive">{p.error}</p>
@@ -37,9 +37,9 @@ export function PlayersTab({ w }: { w: World }) {
     <div className="flex items-center justify-between gap-4 rounded-xl border bg-card px-4.5 py-3.5">
       <div><p className="font-medium">Whitelist</p><p className="text-[13px] text-muted-foreground">Nur eingetragene Spieler dürfen rein. Wirkt sofort.</p></div>
       <Switch aria-label="Whitelist" checked={w.settings.whitelist}
-        onCheckedChange={on => act(() => api(`/api/worlds/${w.id}`, { method: 'PATCH', body: { settings: { whitelist: on } } }), on ? 'Whitelist an' : 'Whitelist aus').then(load)} />
+        onCheckedChange={on => act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body: { settings: { whitelist: on } } }), on ? 'Whitelist an' : 'Whitelist aus').then(load)} />
     </div>
-    {!running && <p className="rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">Starte die Welt, um Spieler hinzuzufügen oder zu ändern.</p>}
+    {!running && <p className="rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">Starte den Server, um Spieler hinzuzufügen oder zu ändern.</p>}
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); player(action.current!.value, name.current!.value.trim()) }}>
       <Input ref={name} placeholder="Minecraft-Name" pattern="\w{3,16}" required aria-label="Minecraft-Name" disabled={!running} className="h-9 min-w-48 flex-1" />
       <Select ref={action} aria-label="Aktion" disabled={!running} className="w-auto [&>select]:h-9">

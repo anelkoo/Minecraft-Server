@@ -2,7 +2,17 @@ import fs from 'node:fs';
 import type { LoaderId, Parked } from './loaders.ts';
 
 export const DATA = process.env.DATA_DIR || '/data';
-const FILE = `${DATA}/worlds.json`;
+const FILE = `${DATA}/servers.json`;
+
+// Servers used to be called worlds: move the old file and folder over once. Folder first, so a crash in between is redone.
+export function migrate() {
+  if (fs.existsSync(FILE) || !fs.existsSync(`${DATA}/worlds.json`)) return;
+  if (fs.existsSync(`${DATA}/worlds`)) fs.renameSync(`${DATA}/worlds`, `${DATA}/servers`);
+  const { worlds, ...rest } = JSON.parse(fs.readFileSync(`${DATA}/worlds.json`, 'utf8'));
+  fs.writeFileSync(FILE, JSON.stringify({ ...rest, servers: worlds ?? [] }, null, 2));
+  fs.rmSync(`${DATA}/worlds.json`);
+}
+migrate();
 
 export type Settings = {
   difficulty: string; mode: string; seed: string; motd: string;
@@ -10,7 +20,7 @@ export type Settings = {
   properties?: string; // extra server.properties lines (key=value), passed to itzg as CUSTOM_SERVER_PROPERTIES
 };
 export type Extra = 'shader' | 'resourcepack' | 'datapack';
-export type World = {
+export type Server = {
   id: string; name: string; version: string; memory: string; port: number;
   loader?: LoaderId;                               // server software, missing = fabric
   stash?: Partial<Record<LoaderId, Parked>>;       // what was set up for another software, back when switching to it
@@ -24,9 +34,9 @@ export type World = {
   tunnelId?: string; address?: string; lastBackup?: number;
 };
 
-export const state: { worlds: World[] } = fs.existsSync(FILE)
+export const state: { servers: Server[] } = fs.existsSync(FILE)
   ? JSON.parse(fs.readFileSync(FILE, 'utf8'))
-  : { worlds: [] };
+  : { servers: [] };
 
 export function save() {
   fs.mkdirSync(DATA, { recursive: true });
@@ -34,18 +44,18 @@ export function save() {
   fs.renameSync(`${FILE}.tmp`, FILE);
 }
 
-export const worldDir = (id: string) => `${DATA}/worlds/${id}`;
+export const serverDir = (id: string) => `${DATA}/servers/${id}`;
 
-export function getWorld(id: string): World {
-  const w = state.worlds.find(w => w.id === id);
-  if (!w) throw Object.assign(new Error('Welt nicht gefunden'), { status: 404 });
+export function getServer(id: string): Server {
+  const w = state.servers.find(w => w.id === id);
+  if (!w) throw Object.assign(new Error('Server nicht gefunden'), { status: 404 });
   return w;
 }
 
 export function freePort(): number {
-  const used = new Set(state.worlds.map(w => w.port));
+  const used = new Set(state.servers.map(w => w.port));
   let p = 25565;
   while (used.has(p)) p++;
-  if (p > 25800) throw new Error('Zu viele Welten'); // keeps the fixed IP (port - 25555) valid
+  if (p > 25800) throw new Error('Zu viele Server'); // keeps the fixed IP (port - 25555) valid
   return p;
 }

@@ -18,7 +18,7 @@ test('backup file names cannot escape the folder', () => {
   assert.equal(checkFile('2026-01-01T00-00-00-000Z.tar.gz'), '2026-01-01T00-00-00-000Z.tar.gz');
 });
 
-test('env: fabric world vs modpack world', () => {
+test('env: fabric server vs modpack server', () => {
   const w: any = { id: 'a', version: '1.21.4', memory: '3G', mods: [{ slug: 'lithium' }], clientMods: [], jars: ['x.jar'],
     settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: 'Hi', maxPlayers: 10, pvp: true, whitelist: true, onlineMode: true } };
   const env = envFor(w);
@@ -29,13 +29,13 @@ test('env: fabric world vs modpack world', () => {
   assert.ok(pack.includes('TYPE=MODRINTH') && pack.includes('MODRINTH_MODPACK=fabulously-optimized') && !pack.some(e => e.startsWith('VERSION=')));
 });
 
-test('orphans: backups of deleted worlds only', () => {
+test('orphans: backups of deleted servers only', () => {
   fs.rmSync('./.test-data/backups', { recursive: true, force: true });
   for (const id of ['aaaaaa', 'bbbbbb', 'cccccc']) fs.mkdirSync(`./.test-data/backups/${id}`, { recursive: true });
   fs.writeFileSync('./.test-data/backups/aaaaaa/x.tar.gz', '');
-  fs.writeFileSync('./.test-data/backups/bbbbbb/x.tar.gz', ''); // still a world
-  state.worlds.push({ id: 'bbbbbb' } as any);                 // cccccc has no backups
+  fs.writeFileSync('./.test-data/backups/bbbbbb/x.tar.gz', ''); // still a server
+  state.servers.push({ id: 'bbbbbb' } as any);                 // cccccc has no backups
   assert.deepStrictEqual(orphans().map(o => [o.id, o.count]), [['aaaaaa', 1]]);
-  state.worlds.pop();
+  state.servers.pop();
   fs.rmSync('./.test-data/backups', { recursive: true, force: true });
 });

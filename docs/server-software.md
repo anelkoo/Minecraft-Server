@@ -1,10 +1,10 @@
 # Server-Software wechseln
 
-Jede Welt läuft mit einer Server-Software. Du wählst sie beim Anlegen und kannst sie später im Tab **Einstellungen → Server-Software** wechseln, solange die Welt gestoppt ist.
+Jeder Server läuft mit einer Server-Software. Du wählst sie beim Anlegen und kannst sie später im Tab **Einstellungen → Server-Software** wechseln, solange der Server gestoppt ist.
 
 | Software | Lädt | Freunde brauchen | Hinweis |
 |---|---|---|---|
-| Fabric | Mods | Fabric + dieselben Mods | Standard, auch für alte Welten |
+| Fabric | Mods | Fabric + dieselben Mods | Standard, auch für alte Server |
 | Forge | Mods | Forge + dieselben Mods | mindestens 4 GB RAM |
 | NeoForge | Mods | NeoForge + dieselben Mods | mindestens 4 GB RAM |
 | Vanilla | nur Datenpakete | normales Minecraft | |
@@ -21,15 +21,15 @@ Jede Welt läuft mit einer Server-Software. Du wählst sie beim Anlegen und kann
 Das Docker-Image `itzg/minecraft-server` kann alle Programme oben installieren. Das Dashboard setzt beim Start nur die Variable `TYPE` (z.B. `PAPER`) und lädt das Image keine Server-Jars selbst herunter. Welche Software welche Variablen bekommt, steht an einer Stelle: in der Tabelle `LOADERS` in [`dashboard/src/loaders.ts`](../dashboard/src/loaders.ts). Mod-Suche, Prüfung vor dem Start und Modpack für Freunde lesen alle aus dieser Tabelle.
 
 - **Versionen:** Die Liste der Minecraft-Versionen kommt von der jeweiligen Software (Fabric-Meta, Forge-Promotions, NeoForge-Maven, Paper- und Purpur-API, für Vanilla/Spigot/Bukkit die Mojang-Liste). Ist eine dieser Seiten nicht erreichbar, zeigt das Dashboard Mojangs Liste und schreibt „Versionsliste ungeprüft“ dazu.
-- **Mods und Plugins:** Die Modrinth-Suche zeigt nur, was auf der Software der Welt läuft. Bei Paper sucht sie Plugins für Paper, Spigot und Bukkit. Hochgeladene `.jar`-Dateien laufen bei Mod-Loadern als Mods, bei Plugin-Servern und Magma als Plugins.
+- **Mods und Plugins:** Die Modrinth-Suche zeigt nur, was auf der Software des Servers läuft. Bei Paper sucht sie Plugins für Paper, Spigot und Bukkit. Hochgeladene `.jar`-Dateien laufen bei Mod-Loadern als Mods, bei Plugin-Servern und Magma als Plugins.
 - **Modpacks** gibt es nur für Fabric, Forge und NeoForge.
-- **Alte Welten** ohne Eintrag laufen weiter mit Fabric. Es muss nichts umgestellt werden.
+- **Alte Server** ohne Eintrag laufen weiter mit Fabric. Es muss nichts umgestellt werden.
 
 ## Was beim Wechseln passiert
 
 Der Knopf „Wechseln …“ fragt einmal nach und zeigt, was passieren wird. Danach, in dieser Reihenfolge:
 
-1. **Backup** der ganzen Welt, wie beim Stoppen. Schlägt es fehl, wird nicht gewechselt und der Fehler steht in der Weltübersicht.
+1. **Backup** des ganzen Servers, wie beim Stoppen. Schlägt es fehl, wird nicht gewechselt und der Fehler steht in der Übersicht.
 2. **Parken:** Mods und Plugins, die auf der neuen Software nicht laufen, alle hochgeladenen `.jar`-Dateien und die ausgepackten Modpacks kommen in einen Parkplatz für die alte Software. Client-Mods für Freunde werden nur geparkt, wenn die Freunde einen anderen Loader brauchen (z.B. Fabric → Forge). Was auf beiden läuft, bleibt (Paper → Purpur behält alle Plugins).
 3. **Zurückholen:** Stand für die neue Software schon etwas auf dem Parkplatz, kommt es zurück. Fabric → Paper → Fabric endet also mit denselben Mods wie vorher.
 4. **Dateien:** Die `.jar`-Dateien in `mods/` und `plugins/` wandern nach `mods.<alte-software>/` bzw. `plugins.<alte-software>/`. Sie sind nicht in Backups, weil der Server sie beim Start neu lädt. Ordner mit Plugin-Daten wie `plugins/LuckPerms/` bleiben, wo sie sind.
@@ -54,6 +54,6 @@ Was beim Wechsel geparkt wurde und was zurückkam, steht im Hinweis unten rechts
 | Freunde kommen nicht rein („mod rejections“, falscher Loader) | Bei Forge, NeoForge und Magma brauchen sie denselben Loader und dieselben Mods | „Modpack für Freunde laden“ schicken. Das Pack enthält jetzt den richtigen Loader. Bei Paper & Co. reicht normales Minecraft. |
 | Ein Plugin taucht in der Suche nicht auf | Es steht nicht auf Modrinth oder nur für eine andere Software | Als `.jar` hochladen. |
 | „Modrinth antwortet mit 429“ | Zu viele Anfragen | Das Dashboard wartet von selbst. Sonst eine Minute später nochmal. |
-| Modpack-Welt lässt sich nicht umstellen | Bei Modpack-Welten bestimmt das Pack die Software | Neue Welt mit der gewünschten Software anlegen. |
+| Modpack-Server lässt sich nicht umstellen | Bei Modpack-Servern bestimmt das Pack die Software | Neuen Server mit der gewünschten Software anlegen. |
 
-Was der Server beim Start wirklich gemacht hat, steht im Tab Konsole oder in `docker logs -f mc-<welt-id>`. Wenn gar nichts hilft: Wechsel zurück auf die alte Software und das Backup von vor dem Wechsel zurückspielen. Damit ist alles wie vorher.
+Was der Server beim Start wirklich gemacht hat, steht im Tab Konsole oder in `docker logs -f mc-<server-id>`. Wenn gar nichts hilft: Wechsel zurück auf die alte Software und das Backup von vor dem Wechsel zurückspielen. Damit ist alles wie vorher.

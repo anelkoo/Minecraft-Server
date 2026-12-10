@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { api, type World } from '@/lib/api'
+import { api, type Server } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-export function ConsoleTab({ w }: { w: World }) {
+export function ConsoleTab({ w }: { w: Server }) {
   const log = useRef<HTMLPreElement>(null)
   const cmd = useRef<HTMLInputElement>(null)
   const [live, setLive] = useState(false)
@@ -24,7 +24,7 @@ export function ConsoleTab({ w }: { w: World }) {
     if (stick) el.scrollTop = el.scrollHeight
   }
 
-  // Live log; reconnects on its own, since the stream ends when the world stops or restarts.
+  // Live log; reconnects on its own, since the stream ends when the server stops or restarts.
   useEffect(() => {
     let socket: WebSocket | undefined, timer: ReturnType<typeof setTimeout>, done = false
     const connect = () => {
@@ -61,7 +61,7 @@ export function ConsoleTab({ w }: { w: World }) {
     pos.current = history.length
     cmd.current!.value = ''
     try {
-      const { output } = await api<{ output: string }>(`/api/worlds/${w.id}/command`, { body: { command } })
+      const { output } = await api<{ output: string }>(`/api/servers/${w.id}/command`, { body: { command } })
       append(`› ${command}\n`, true, true, 'text-[oklch(0.7_0.15_260)]')
       if (output) append(output + '\n', true)
     } catch (err) { toast.error((err as Error).message) }
@@ -87,6 +87,6 @@ export function ConsoleTab({ w }: { w: World }) {
       </div>
       <Button type="submit" className="h-9">Senden</Button>
     </form>
-    <p className="mt-2 text-[13px] text-muted-foreground">Befehle ohne / eingeben. Geht nur, wenn die Welt läuft.</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">Befehle ohne / eingeben. Geht nur, wenn der Server läuft.</p>
   </>
 }

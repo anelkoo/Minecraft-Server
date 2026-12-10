@@ -2,8 +2,8 @@
 // It is not an official public API: every call here can fail, the UI falls back to a manual address.
 import fs from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { DATA, save, type World } from './store.ts';
-import { docker, inspect, ensureImage, NETWORK, cname, worldIp } from './docker.ts';
+import { DATA, save, type Server } from './store.ts';
+import { docker, inspect, ensureImage, NETWORK, cname, serverIp } from './docker.ts';
 
 const API = 'https://api.playit.gg';
 const SECRET_FILE = `${DATA}/playit.secret`;
@@ -61,7 +61,7 @@ export async function ensureAgent() {
   const key = secret();
   if (!key) return;
   // On Linux playit recommends host networking: behind Docker's NAT its UDP control channel
-  // registers unreliably and joins never reach the agent. The host still routes to the world IPs.
+  // registers unreliably and joins never reach the agent. The host still routes to the server IPs.
   // Docker Desktop's "host" is its VM, so there the agent stays on our network.
   const desktop = String((await docker.info()).OperatingSystem).includes('Docker Desktop');
   const net = desktop ? NETWORK : 'host';
@@ -79,13 +79,13 @@ export async function ensureAgent() {
   await docker.getContainer(AGENT).start();
 }
 
-export async function createTunnel(w: World) {
+export async function createTunnel(w: Server) {
   const run = await call('/v1/agents/rundata', {});
   // The v1 create endpoint rejects the body its own client generates ("failed to parse body"),
   // the older /tunnels/create works but needs a plain IP, hence fixed IPs on mcnet.
   const { id } = await call('/tunnels/create', {
     name: cname(w.id), tunnel_type: 'minecraft-java', port_type: 'tcp', port_count: 1,
-    origin: { type: 'agent', data: { agent_id: run.agent_id, local_ip: worldIp(w), local_port: 25565 } },
+    origin: { type: 'agent', data: { agent_id: run.agent_id, local_ip: serverIp(w), local_port: 25565 } },
     enabled: true, alloc: null, firewall_id: null, proxy_protocol: null,
   });
   w.tunnelId = id;
@@ -95,9 +95,9 @@ export async function createTunnel(w: World) {
 }
 
 let cache: { at: number; display: any[]; list: any[] } = { at: 0, display: [], list: [] };
-/** Fills w.address from playit for worlds with an automatic tunnel. */
-export async function refreshAddresses(worlds: World[]) {
-  if (!secret() || !worlds.some(w => w.tunnelId)) return;
+/** Fills w.address from playit for servers with an automatic tunnel. */
+export async function refreshAddresses(servers: Server[]) {
+  if (!secret() || !servers.some(w => w.tunnelId)) return;
   if (Date.now() - cache.at > 30_000) {
     try {
       const [run, list] = await Promise.all([call('/v1/agents/rundata', {}), call('/v1/tunnels/list', {})]);
@@ -105,7 +105,7 @@ export async function refreshAddresses(worlds: World[]) {
     } catch { return; }
   }
   let changed = false;
-  for (const w of worlds) {
+  for (const w of servers) {
     // Minecraft tunnels check the name the client connects with (hostname_verify_level NoRawIp),
     // so friends must use the joinmc.link name playit shows, not the ip.gl.ply.gg:port fallback.
     const fallback = (cache.list.find(t => t.id === w.tunnelId)?.connect_addresses ?? [])
@@ -116,7 +116,7 @@ export async function refreshAddresses(worlds: World[]) {
   if (changed) save();
 }
 
-export async function deleteTunnel(w: World) {
+export async function deleteTunnel(w: Server) {
   if (!w.tunnelId) return;
   try { await call('/tunnels/delete', { tunnel_id: w.tunnelId }); } catch { /* user can delete it on playit.gg */ }
 }

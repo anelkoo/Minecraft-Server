@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { cn } from '@/lib/utils'
-import { DIFFICULTIES, LOADERS, MODES, api, loadVersions, refresh, type Loader, type Versions, type World } from '@/lib/api'
+import { DIFFICULTIES, LOADERS, MODES, api, loadVersions, refresh, type Loader, type Versions, type Server } from '@/lib/api'
 
 /** Label above a control, like every form in this dashboard. */
 export const Field = ({ label, children, hint }: { label: string; children: React.ReactNode; hint?: React.ReactNode }) => (
@@ -32,13 +32,13 @@ export function loaderHint(l: Loader, v?: Versions | null) {
   ].filter(Boolean).join(' ')
 }
 
-// Confetti (Magic UI) as little grass and dirt blocks, once a world exists.
+// Confetti (Magic UI) as little grass and dirt blocks, once a server exists.
 const celebrate = () => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 }, shapes: ['square'], colors: ['#5aa94b', '#8a5a33', '#22c55e', '#fbbf24'] })
 }
 
-export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function CreateServerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [loader, setLoader] = useState<Loader>('fabric')
   const [versions, setVersions] = useState<Versions | null>(null)
   const [error, setError] = useState('')
@@ -52,18 +52,18 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
     const f = new FormData(e.currentTarget)
     setBusy(true)
     try {
-      const { world: w, tunnelError } = await api<{ world: World; tunnelError?: string }>('/api/worlds', {
+      const { server: w, tunnelError } = await api<{ server: Server; tunnelError?: string }>('/api/servers', {
         body: {
           name: f.get('name'), restore: f.get('restore') || undefined, loader, version: f.get('version'), memory: `${f.get('memory')}G`,
           settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
         },
       })
       onOpenChange(false)
-      if (tunnelError) toast.warning(`Welt angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}`)
-      else toast.success(f.get('restore') ? 'Welt angelegt, das Backup wird eingespielt.' : 'Welt angelegt. Jetzt starten!')
+      if (tunnelError) toast.warning(`Server angelegt. playit-Tunnel fehlgeschlagen: ${tunnelError}`)
+      else toast.success(f.get('restore') ? 'Server angelegt, das Backup wird eingespielt.' : 'Server angelegt. Jetzt starten!')
       celebrate()
       await refresh()
-      location.hash = `#/welt/${w.id}`
+      location.hash = `#/server/${w.id}`
     } catch (err) {
       setError((err as Error).message)
     } finally { setBusy(false) }
@@ -72,12 +72,12 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle>Neue Welt</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Neuer Server</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Name"><Input name="name" required maxLength={40} placeholder="z.B. Survival mit Freunden" /></Field>
-          {orphans.length > 0 && <Field label="Aus Backup einer gelöschten Welt" hint="Spielt das neueste Backup ein. Ältere findest du danach im Tab „Backups“. Software und Version wie bei der alten Welt wählen.">
-            <Select name="restore"><NativeSelectOption value="">Nein, neue Welt</NativeSelectOption>
-              {orphans.map(o => <NativeSelectOption key={o.id} value={o.id}>Welt {o.id}, Backup vom {new Date(o.time).toLocaleString('de-DE')} ({o.count})</NativeSelectOption>)}
+          {orphans.length > 0 && <Field label="Aus Backup eines gelöschten Servers" hint="Spielt das neueste Backup ein. Ältere findest du danach im Tab „Backups“. Software und Version wie bei der alten Server wählen.">
+            <Select name="restore"><NativeSelectOption value="">Nein, neuer Server</NativeSelectOption>
+              {orphans.map(o => <NativeSelectOption key={o.id} value={o.id}>Server {o.id}, Backup vom {new Date(o.time).toLocaleString('de-DE')} ({o.count})</NativeSelectOption>)}
             </Select>
           </Field>}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -102,7 +102,7 @@ export function CreateWorldDialog({ open, onOpenChange }: { open: boolean; onOpe
           {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Abbrechen</Button>
-            <Button type="submit" disabled={busy || !versions?.versions.length}>Welt anlegen</Button>
+            <Button type="submit" disabled={busy || !versions?.versions.length}>Server anlegen</Button>
           </DialogFooter>
         </form>
       </DialogContent>

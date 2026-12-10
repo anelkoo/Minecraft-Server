@@ -8,7 +8,7 @@ if ! grep -qs '^EULA=TRUE' .env; then
   echo "Minecraft-Server brauchen deine Zustimmung zur Minecraft-EULA:"
   echo "  https://aka.ms/MinecraftEULA"
   read -rp "Akzeptierst du die EULA? (ja/nein) " answer
-  case "$answer" in j|ja|y|yes) ;; *) echo "Abgebrochen. Ohne EULA starten keine Welten."; exit 1 ;; esac
+  case "$answer" in j|ja|y|yes) ;; *) echo "Abgebrochen. Ohne EULA starten keine Server."; exit 1 ;; esac
   echo "EULA=TRUE" > .env
 fi
 

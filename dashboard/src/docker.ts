@@ -1,6 +1,6 @@
 import Docker from 'dockerode';
 import fs from 'node:fs';
-import { worldDir, type World } from './store.ts';
+import { serverDir, type Server } from './store.ts';
 import { LOADERS, loaderOf } from './loaders.ts';
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
@@ -8,8 +8,8 @@ export const MC_IMAGE = 'itzg/minecraft-server:latest';
 export const VOLUME = 'mcserver-data';
 export const NETWORK = 'mcserver-net';
 export const cname = (id: string) => `mc-${id}`;
-/** Fixed IP per world on mcserver-net (10.77.1.10 for port 25565, ...), so playit tunnels keep their target. */
-export const worldIp = (w: World) => `10.77.1.${w.port - 25555}`;
+/** Fixed IP per server on mcserver-net (10.77.1.10 for port 25565, ...), so playit tunnels keep their target. */
+export const serverIp = (w: Server) => `10.77.1.${w.port - 25555}`;
 
 export async function inspect(name: string) {
   try { return await docker.getContainer(name).inspect(); } catch { return null; }
@@ -28,7 +28,7 @@ export async function status(id: string): Promise<Status> {
   return i.State.Health?.Status === 'healthy' ? 'running' : 'starting';
 }
 
-export function envFor(w: World): string[] {
+export function envFor(w: Server): string[] {
   const s = w.settings;
   const l = LOADERS[loaderOf(w)];
   const jars = w.jars.map(j => `/data/uploads/${j}`).join(',');
@@ -58,10 +58,10 @@ export function envFor(w: World): string[] {
   return Object.entries(env).filter(([, v]) => v !== '').map(([k, v]) => `${k}=${v}`);
 }
 
-export async function startWorld(w: World) {
+export async function startServer(w: Server) {
   if (process.env.EULA?.toUpperCase() !== 'TRUE') throw new Error('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
   await ensureImage(MC_IMAGE);
-  fs.mkdirSync(worldDir(w.id), { recursive: true });
+  fs.mkdirSync(serverDir(w.id), { recursive: true });
   // Recreate every start so changed settings/mods land in the env.
   try { await docker.getContainer(cname(w.id)).remove({ force: true }); } catch { /* not there */ }
   const c = await docker.createContainer({
@@ -74,29 +74,29 @@ export async function startWorld(w: World) {
     StopTimeout: 60,
     ExposedPorts: { '25565/tcp': {} },
     HostConfig: {
-      Mounts: [{ Type: 'volume', Source: VOLUME, Target: '/data', VolumeOptions: { Subpath: `worlds/${w.id}` } } as any],
+      Mounts: [{ Type: 'volume', Source: VOLUME, Target: '/data', VolumeOptions: { Subpath: `servers/${w.id}` } } as any],
       PortBindings: { '25565/tcp': [{ HostPort: String(w.port) }] },
       NetworkMode: NETWORK,
       RestartPolicy: { Name: 'no' },
     },
-    NetworkingConfig: { EndpointsConfig: { [NETWORK]: { IPAMConfig: { IPv4Address: worldIp(w) } } } },
+    NetworkingConfig: { EndpointsConfig: { [NETWORK]: { IPAMConfig: { IPv4Address: serverIp(w) } } } },
   });
   await c.start();
 }
 
-/** A world started before an update may sit on an older network; attach it so its playit tunnel reaches it. */
-export async function ensureWorldNetwork(w: World) {
+/** A server started before an update may sit on an older network; attach it so its playit tunnel reaches it. */
+export async function ensureServerNetwork(w: Server) {
   const i = await inspect(cname(w.id));
   if (!i?.State.Running || i.NetworkSettings.Networks[NETWORK]) return;
-  await docker.getNetwork(NETWORK).connect({ Container: cname(w.id), EndpointConfig: { IPAMConfig: { IPv4Address: worldIp(w) } } });
+  await docker.getNetwork(NETWORK).connect({ Container: cname(w.id), EndpointConfig: { IPAMConfig: { IPv4Address: serverIp(w) } } });
 }
 
-export async function stopWorld(id: string) {
+export async function stopServer(id: string) {
   const i = await inspect(cname(id));
   if (i?.State.Running) await docker.getContainer(cname(id)).stop({ t: 60 });
 }
 
-export async function removeWorldContainer(id: string) {
+export async function removeServerContainer(id: string) {
   try { await docker.getContainer(cname(id)).remove({ force: true }); } catch { /* not there */ }
 }
 

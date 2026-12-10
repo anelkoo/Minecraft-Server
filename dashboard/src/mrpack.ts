@@ -1,13 +1,13 @@
-// Builds a client .mrpack (Modrinth modpack) with the mods friends need for a world.
+// Builds a client .mrpack (Modrinth modpack) with the mods friends need for a server.
 // Format: https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack
 import { crc32, inflateRawSync } from 'node:zlib';
-import type { World } from './store.ts';
+import type { Server } from './store.ts';
 import { clientLoader, clientLoaderVersion, loaderOf } from './loaders.ts';
 
 type GetJson = (url: string, body?: unknown) => Promise<any>;
 const API = 'https://api.modrinth.com/v2';
 
-/** Newest release for the world's version, like itzg picks it for the server; null if there is none. */
+/** Newest release for the server's version, like itzg picks it for the server; null if there is none. */
 async function latest(idOrSlug: string, mc: string, get: GetJson, loader: string | string[] = 'fabric') {
   const q = `loaders=${encodeURIComponent(JSON.stringify([loader].flat()))}&game_versions=${encodeURIComponent(JSON.stringify([mc]))}`;
   const versions: any[] = await get(`${API}/project/${encodeURIComponent(idOrSlug)}/version?${q}`);
@@ -65,7 +65,7 @@ export async function incompatible<T extends { slug: string; type?: string }>(it
   }));
 }
 
-export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
+export async function buildIndex(w: Server, get: GetJson, modsOnly = false) {
   // Required mods for friends, then optional client-only mods; dependencies follow their parent's env.
   const extras = modsOnly ? [] : (w.extras ?? []).filter(e => e.type !== 'datapack'); // datapacks only run on the server
   const client = clientLoader(loaderOf(w)); // plugin and vanilla servers: client mods stay Fabric
@@ -78,7 +78,7 @@ export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
       ? { id: e.slug, env: 'optional', dir: 'shaderpacks', loader: 'iris' }
       : { id: e.slug, env: 'optional', dir: 'resourcepacks', loader: 'minecraft' }),
   ];
-  if (!queue.length) throw new Error('Diese Welt braucht keine Mods bei Freunden');
+  if (!queue.length) throw new Error('Dieser Server braucht keine Mods bei Freunden');
   const seen = new Set<string>();
   const files = [];
   while (queue.length) {
@@ -100,7 +100,7 @@ export async function buildIndex(w: World, get: GetJson, modsOnly = false) {
   const loaderVersion = await clientLoaderVersion(client, w.version, get);
   return {
     formatVersion: 1, game: 'minecraft', versionId: new Date().toISOString().slice(0, 10), name: w.name,
-    summary: `Mods für die Welt „${w.name}“`, files,
+    summary: `Mods für den Server „${w.name}“`, files,
     dependencies: { minecraft: w.version, [client === 'fabric' ? 'fabric-loader' : client]: loaderVersion },
   };
 }
@@ -145,7 +145,7 @@ export function unzip(zip: Buffer): Map<string, () => Buffer> {
 type PostJson = (url: string, body?: unknown) => Promise<any>;
 type Item = { slug: string; title: string };
 
-/** Sorts the files of a modpack index into the world's lists, looked up on Modrinth by hash. */
+/** Sorts the files of a modpack index into the server's lists, looked up on Modrinth by hash. */
 export async function sortPack(index: any, api: PostJson) {
   const files: any[] = index.files ?? [];
   const byHash = await api(`${API}/version_files`, { hashes: files.map(f => f.hashes.sha1), algorithm: 'sha1' });

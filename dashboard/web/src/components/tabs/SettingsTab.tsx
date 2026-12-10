@@ -6,8 +6,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
-import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateWorldDialog'
-import { DIFFICULTIES, LOADERS, MODES, act, api, cmpVersion, loadVersions, loaderOf, type Loader, type Versions, type World } from '@/lib/api'
+import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
+import { DIFFICULTIES, LOADERS, MODES, act, api, cmpVersion, loadVersions, loaderOf, type Loader, type Versions, type Server } from '@/lib/api'
 
 const Group = ({ legend, children, className = '' }: { legend: string; children: React.ReactNode; className?: string }) => (
   <fieldset className={`grid gap-4 rounded-xl border bg-card px-5 pt-4 pb-5 ${className}`}>
@@ -17,7 +17,7 @@ const Group = ({ legend, children, className = '' }: { legend: string; children:
 const Check = ({ name, checked, children }: { name: string; checked: boolean; children: React.ReactNode }) =>
   <Label className="font-normal"><Checkbox name={name} defaultChecked={checked} />{children}</Label>
 
-export function SettingsTab({ w }: { w: World }) {
+export function SettingsTab({ w }: { w: Server }) {
   const [versions, setVersions] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { loadVersions(loaderOf(w)).then(v => setVersions(v.versions)) }, [w.loader])
@@ -36,14 +36,14 @@ export function SettingsTab({ w }: { w: World }) {
     }
     if (f.get('version')) body.version = f.get('version')
     setBusy(true)
-    await act(() => api(`/api/worlds/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? 'Gespeichert' : 'Gespeichert. Neu starten, damit es wirkt.')
+    await act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? 'Gespeichert' : 'Gespeichert. Neu starten, damit es wirkt.')
     setBusy(false)
   }
 
   return <div className="grid max-w-2xl gap-8">
     {/* key: the form picks up changes made elsewhere (e.g. whitelist on the players tab) */}
     <form key={JSON.stringify(w.settings) + w.name + w.version + w.memory} onSubmit={save} className="grid gap-4">
-      <p className="text-[13px] text-muted-foreground">Änderungen wirken beim nächsten Start der Welt.</p>
+      <p className="text-[13px] text-muted-foreground">Änderungen wirken beim nächsten Start des Servers.</p>
       <Group legend="Allgemein">
         <Field label="Name"><Input name="name" defaultValue={w.name} maxLength={40} required /></Field>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -62,7 +62,7 @@ export function SettingsTab({ w }: { w: World }) {
           <Field label="Max. Spieler"><Input name="maxPlayers" type="number" min={1} max={100} defaultValue={s.maxPlayers} /></Field>
           <Field label="Beschreibung (MOTD)"><Input name="motd" defaultValue={s.motd} maxLength={60} /></Field>
         </div>
-        <Field label="Seed" hint="Wirkt nur, solange die Welt noch nie gestartet wurde."><Input name="seed" defaultValue={s.seed} maxLength={40} /></Field>
+        <Field label="Seed" hint="Wirkt nur, solange der Server noch nie gestartet wurde."><Input name="seed" defaultValue={s.seed} maxLength={40} /></Field>
         <Check name="pvp" checked={s.pvp}>PvP</Check>
       </Group>
       <Group legend="Zugang">
@@ -83,18 +83,18 @@ export function SettingsTab({ w }: { w: World }) {
 
     {!w.modpack && <Software w={w} />}
 
-    <Group legend="Welt löschen" className="border-destructive/30">
-      <p className="text-[13px] text-muted-foreground">Löscht die Welt und ihren playit-Tunnel. Die Backups im Ordner <code className="font-mono">backups/</code> bleiben erhalten.</p>
+    <Group legend="Server löschen" className="border-destructive/30">
+      <p className="text-[13px] text-muted-foreground">Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner <code className="font-mono">backups/</code> bleiben erhalten.</p>
       <div><ActButton variant="destructive" run={async () => {
-        if (!await confirm({ title: `„${w.name}“ löschen?`, text: 'Die Welt wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Welt löschen', danger: true })) return
-        if (await act(() => api(`/api/worlds/${w.id}`, { method: 'DELETE' }), 'Welt gelöscht')) location.hash = '#/'
-      }}>Welt löschen …</ActButton></div>
+        if (!await confirm({ title: `„${w.name}“ löschen?`, text: 'Die Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Server löschen', danger: true })) return
+        if (await act(() => api(`/api/servers/${w.id}`, { method: 'DELETE' }), 'Server gelöscht')) location.hash = '#/'
+      }}>Server löschen …</ActButton></div>
     </Group>
   </div>
 }
 
 /** Switching the server software: the server makes a backup, parks what doesn't fit and brings back what was parked. */
-function Software({ w }: { w: World }) {
+function Software({ w }: { w: Server }) {
   const current = loaderOf(w)
   const [to, setTo] = useState<Loader>(current)
   const [versions, setVersions] = useState<Versions | null>(null)
@@ -115,9 +115,9 @@ function Software({ w }: { w: World }) {
     ].filter(Boolean).join('\n\n')
     if (!await confirm({ title: `Auf ${LOADERS[to].name} wechseln?`, text, ok: 'Backup und wechseln', danger: lost || cmpVersion(version, w.version) > 0 })) return
     await act(async () => {
-      const r = await api<{ parked: string[]; restored: string[] }>(`/api/worlds/${w.id}/loader`, { body: { loader: to, version } })
+      const r = await api<{ parked: string[]; restored: string[] }>(`/api/servers/${w.id}/loader`, { body: { loader: to, version } })
       const notes = [r.parked.length ? `Geparkt: ${r.parked.join(', ')}.` : '', r.restored.length ? `Zurück: ${r.restored.join(', ')}.` : ''].filter(Boolean).join(' ')
-      toast.success(`Backup läuft, danach läuft die Welt mit ${LOADERS[to].name}. ${notes}`, { duration: 10000 })
+      toast.success(`Backup läuft, danach läuft der Server mit ${LOADERS[to].name}. ${notes}`, { duration: 10000 })
     })
   }
 
@@ -131,7 +131,7 @@ function Software({ w }: { w: World }) {
     {to !== current && loaderHint(to, versions) && <p className="text-[13px] text-muted-foreground">{loaderHint(to, versions)}</p>}
     <div className="flex flex-wrap items-center gap-3">
       <ActButton variant="outline" disabled={!stopped || to === current || !version} run={run}>Wechseln …</ActButton>
-      {!stopped && <span className="text-[13px] text-muted-foreground">Stopp die Welt zuerst.</span>}
+      {!stopped && <span className="text-[13px] text-muted-foreground">Stopp den Server zuerst.</span>}
     </div>
   </Group>
 }

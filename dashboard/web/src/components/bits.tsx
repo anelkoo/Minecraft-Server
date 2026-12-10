@@ -8,7 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { STATUS, type World } from '@/lib/api'
+import { STATUS, type Server } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 export const GrassBlock = ({ className }: { className?: string }) => (
@@ -18,10 +18,10 @@ export const GrassBlock = ({ className }: { className?: string }) => (
 /** Lets an address wrap after its dots and colon instead of in the middle of a word. */
 export const breakable = (s: string) => s.split(/(?<=[.:])/).flatMap((p, i) => i ? [<wbr key={i} />, p] : [p])
 
-const tone = (s: World['status']) => (s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy')
+const tone = (s: Server['status']) => (s === 'running' ? 'ok' : s === 'stopped' ? 'off' : 'busy')
 
-/** Coloured dot; pulses while the world runs. */
-export function StatusDot({ status, className }: { status: World['status']; className?: string }) {
+/** Coloured dot; pulses while the server runs. */
+export function StatusDot({ status, className }: { status: Server['status']; className?: string }) {
   const t = tone(status)
   return (
     <span aria-hidden className={cn('relative flex size-2 shrink-0', className)}>
@@ -31,7 +31,7 @@ export function StatusDot({ status, className }: { status: World['status']; clas
   )
 }
 
-export function StatusBadge({ status }: { status: World['status'] }) {
+export function StatusBadge({ status }: { status: Server['status'] }) {
   const t = tone(status)
   return (
     <span className={cn('inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium whitespace-nowrap',

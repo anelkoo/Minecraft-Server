@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { save, state, worldDir, type World } from './store.ts';
+import { save, state, serverDir, type Server } from './store.ts';
 import { rcon } from './docker.ts';
 
 const run = promisify(execFile);
@@ -18,10 +18,10 @@ export function list(id: string) {
     .sort((a, b) => b.time - a.time);
 }
 
-/** Backup folders of deleted worlds (delete keeps backups), newest backup first. */
+/** Backup folders of deleted servers (delete keeps backups), newest backup first. */
 export function orphans() {
   if (!fs.existsSync(BACKUPS)) return [];
-  const ids = new Set(state.worlds.map(w => w.id));
+  const ids = new Set(state.servers.map(w => w.id));
   return fs.readdirSync(BACKUPS).filter(id => /^[0-9a-f]{6}$/.test(id) && !ids.has(id))
     .map(id => ({ id, backups: list(id) })).filter(o => o.backups.length)
     .map(o => ({ id: o.id, count: o.backups.length, time: o.backups[0].time }))
@@ -36,7 +36,7 @@ export function checkFile(file: string) {
 /** Oldest files beyond `keep`, given newest-first names. */
 export const toDelete = (newestFirst: string[], keep = KEEP) => newestFirst.slice(keep);
 
-export async function backup(w: World, running: boolean) {
+export async function backup(w: Server, running: boolean) {
   fs.mkdirSync(dir(w.id), { recursive: true });
   const file = `${new Date().toISOString().replace(/[:.]/g, '-')}.tar.gz`;
   if (running) { await rcon(w.id, 'save-off'); await rcon(w.id, 'save-all flush'); }
@@ -44,7 +44,7 @@ export async function backup(w: World, running: boolean) {
     // Server jars and libraries are re-downloaded on start, so leave them out (~140 MB less).
     // Same for the caches of the other server programs and the jars parked by a software switch (mods.paper/ etc.).
     const skip = ['./libraries', './versions', './.fabric', './.cache', './cache', './bundler', './mods.*', './plugins.*'].map(p => `--exclude=${p}`);
-    await run('tar', ['-czf', `${dir(w.id)}/${file}`, ...skip, '-C', worldDir(w.id), '.']);
+    await run('tar', ['-czf', `${dir(w.id)}/${file}`, ...skip, '-C', serverDir(w.id), '.']);
   } finally {
     if (running) await rcon(w.id, 'save-on');
   }
@@ -54,15 +54,15 @@ export async function backup(w: World, running: boolean) {
   return file;
 }
 
-/** World must be stopped. Replaces the world folder with the backup. */
-export async function restore(w: World, file: string) {
+/** Server must be stopped. Replaces the server folder with the backup. */
+export async function restore(w: Server, file: string) {
   const src = `${dir(w.id)}/${checkFile(file)}`;
   if (!fs.existsSync(src)) throw Object.assign(new Error('Backup nicht gefunden'), { status: 404 });
-  fs.rmSync(worldDir(w.id), { recursive: true, force: true });
-  fs.mkdirSync(worldDir(w.id), { recursive: true });
-  await run('tar', ['-xzf', src, '-C', worldDir(w.id)]);
+  fs.rmSync(serverDir(w.id), { recursive: true, force: true });
+  fs.mkdirSync(serverDir(w.id), { recursive: true });
+  await run('tar', ['-xzf', src, '-C', serverDir(w.id)]);
 }
 
-export function remove(w: World, file: string) {
+export function remove(w: Server, file: string) {
   fs.rmSync(`${dir(w.id)}/${checkFile(file)}`, { force: true });
 }
