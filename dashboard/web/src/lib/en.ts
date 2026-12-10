@@ -146,6 +146,24 @@ const EN: Record<string, string> = {
   'Senden': 'Send',
   'Befehle ohne / eingeben. Geht nur, wenn der Server läuft.': 'Type commands without /. Only works while the server runs.',
 
+  // Logs
+  'Logs': 'Logs',
+  'Aktuelles Log': 'Current log',
+  'Logdatei': 'Log file',
+  'Im Log suchen': 'Search the log',
+  'Suche leeren': 'Clear search',
+  'Level': 'Level',
+  'Alle Zeilen': 'All lines',
+  'Warnungen': 'Warnings',
+  'Fehler': 'Errors',
+  'Herunterladen': 'Download',
+  'Log': 'Log',
+  'Keine Treffer': 'No matches',
+  'Das Log ist leer.': 'The log is empty.',
+  '{hits} Treffer, gezeigt werden die letzten {shown}.': '{hits} matches, showing the last {shown}.',
+  '{hits} von {all} Einträgen': '{hits} of {all} entries',
+  'Aktualisiert sich alle 5 Sekunden.': 'Updates every 5 seconds.',
+
   // Mods
   '1 Teil von {name} passt nicht': '1 part of {name} does not fit',
   '{n} Teile von {name} passen nicht': '{n} parts of {name} do not fit',

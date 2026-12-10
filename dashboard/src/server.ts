@@ -7,6 +7,7 @@ import { WebSocketServer } from 'ws';
 import { state, save, getServer, freePort, serverDir, type Server } from './store.ts';
 import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, ensureServerNetwork } from './docker.ts';
 import * as backups from './backups.ts';
+import * as logs from './logs.ts';
 import * as playit from './playit.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
@@ -462,6 +463,15 @@ app.post('/api/servers/:id/backups/:file/restore', async (req, res) => {
 app.delete('/api/servers/:id/backups/:file', (req, res) => {
   backups.remove(getServer(req.params.id), req.params.file);
   res.json({ ok: true });
+});
+
+// ---- Logs: Minecraft's own files, readable while the server is stopped too ----
+app.get('/api/servers/:id/logs', (req, res) => { res.json(logs.list(`${serverDir(getServer(req.params.id).id)}/logs`)); });
+
+app.get('/api/servers/:id/logs/:file', (req, res) => {
+  const dir = `${serverDir(getServer(req.params.id).id)}/logs`;
+  if (req.query.download) return res.download(`${dir}/${logs.checkName(req.params.file)}`);
+  res.json(logs.read(dir, req.params.file, Number(req.query.from) || 0));
 });
 
 // ---- playit ----

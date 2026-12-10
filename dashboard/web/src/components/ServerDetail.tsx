@@ -10,6 +10,7 @@ import { ActButton, breakable, Stat, StatusBadge } from '@/components/bits'
 import { PowerButtons } from '@/components/Overview'
 import { connectPlayit } from '@/components/Playit'
 import { ConsoleTab } from '@/components/tabs/ConsoleTab'
+import { LogsTab } from '@/components/tabs/LogsTab'
 import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
@@ -17,7 +18,7 @@ import { SettingsTab } from '@/components/tabs/SettingsTab'
 import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
-const TABS = () => ({ console: t('Konsole'), players: t('Spieler'), mods: t('Mods'), backups: t('Backups'), settings: t('Einstellungen') })
+const TABS = () => ({ console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: t('Mods'), backups: t('Backups'), settings: t('Einstellungen') })
 
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
   const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS() ? localStorage.getItem('tab')! : 'console')
@@ -56,6 +57,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
         {/* Only the open tab is mounted, so the console socket closes when you leave it. */}
         <TabsContent value={tab} className="pt-4">
           {tab === 'console' ? <ConsoleTab w={w} />
+            : tab === 'logs' ? <LogsTab w={w} />
             : tab === 'players' ? <PlayersTab w={w} />
             : tab === 'mods' ? <ModsTab w={w} />
             : tab === 'backups' ? <BackupsTab w={w} />
