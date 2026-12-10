@@ -86,7 +86,7 @@ export function SettingsTab({ w }: { w: Server }) {
     <Group legend="Server löschen" className="border-destructive/30">
       <p className="text-[13px] text-muted-foreground">Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner <code className="font-mono">backups/</code> bleiben erhalten.</p>
       <div><ActButton variant="destructive" run={async () => {
-        if (!await confirm({ title: `„${w.name}“ löschen?`, text: 'Die Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Server löschen', danger: true })) return
+        if (!await confirm({ title: `„${w.name}“ löschen?`, text: 'Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Server löschen', danger: true })) return
         if (await act(() => api(`/api/servers/${w.id}`, { method: 'DELETE' }), 'Server gelöscht')) location.hash = '#/'
       }}>Server löschen …</ActButton></div>
     </Group>

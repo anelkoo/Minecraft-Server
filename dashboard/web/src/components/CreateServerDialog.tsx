@@ -75,7 +75,7 @@ export function CreateServerDialog({ open, onOpenChange }: { open: boolean; onOp
         <DialogHeader><DialogTitle>Neuer Server</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Name"><Input name="name" required maxLength={40} placeholder="z.B. Survival mit Freunden" /></Field>
-          {orphans.length > 0 && <Field label="Aus Backup eines gelöschten Servers" hint="Spielt das neueste Backup ein. Ältere findest du danach im Tab „Backups“. Software und Version wie bei der alten Server wählen.">
+          {orphans.length > 0 && <Field label="Aus Backup eines gelöschten Servers" hint="Spielt das neueste Backup ein. Ältere findest du danach im Tab „Backups“. Software und Version wie beim alten Server wählen.">
             <Select name="restore"><NativeSelectOption value="">Nein, neuer Server</NativeSelectOption>
               {orphans.map(o => <NativeSelectOption key={o.id} value={o.id}>Server {o.id}, Backup vom {new Date(o.time).toLocaleString('de-DE')} ({o.count})</NativeSelectOption>)}
             </Select>

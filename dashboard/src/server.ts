@@ -420,7 +420,7 @@ app.post('/api/servers/:id/loader', async (req, res) => {
   const to = req.body.loader;
   if (!isLoader(to)) throw bad('Unbekannte Server-Software');
   if (to === loaderOf(w)) throw bad(`Der Server läuft schon mit ${LOADERS[to].name}`);
-  if (w.modpack) throw bad('Bei einer Modpack-Server legt das Modpack die Software fest');
+  if (w.modpack) throw bad('Bei einem Modpack-Server legt das Modpack die Software fest');
   if ((await status(w.id)) !== 'stopped' || busy.has(w.id)) throw bad('Server zuerst stoppen');
   const version = str(req.body.version || w.version, 20);
   if (!(await versionsFor(to, UA)).versions.includes(version)) throw bad(`${LOADERS[to].name} gibt es nicht für Minecraft ${version}`);

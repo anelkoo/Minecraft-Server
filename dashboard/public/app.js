@@ -570,7 +570,7 @@ async function tabSettings(w) {
     act(e.submitter, () => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? 'Gespeichert' : 'Gespeichert. Neu starten, damit es wirkt.');
   };
   $('#delete-server').onclick = async e => {
-    if (!await ask({ title: `„${w.name}“ löschen?`, text: 'Die Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Server löschen', danger: true })) return;
+    if (!await ask({ title: `„${w.name}“ löschen?`, text: 'Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.', ok: 'Server löschen', danger: true })) return;
     act(e.target, () => api(`/api/servers/${w.id}`, { method: 'DELETE' }), 'Server gelöscht').then(() => { location.hash = '#/'; });
   };
 }
