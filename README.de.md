@@ -82,7 +82,7 @@ Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Server sto
 
 ## Alltag
 
-Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet den Server mit Konsole, Spielern, Mods, Backups und Einstellungen. Das Dashboard gibt es auf Deutsch und Englisch, umschalten kannst du unten in der Seitenleiste.
+Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse und Start-Knopf. Ein Klick auf eine Karte öffnet den Server mit Konsole, Logs, Spielern, Mods, Dateien, Backups und Einstellungen. Das Dashboard gibt es auf Deutsch und Englisch, umschalten kannst du unten in der Seitenleiste.
 
 | Was | Windows | Linux |
 |---|---|---|

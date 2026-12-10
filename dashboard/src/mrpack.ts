@@ -124,18 +124,20 @@ export function zipOne(name: string, data: Buffer) {
 }
 
 /** All entries of a zip (stored or deflated), read from its central directory. */
-export function unzip(zip: Buffer): Map<string, () => Buffer> {
-  const entries = new Map<string, () => Buffer>();
+export function unzip(zip: Buffer): Map<string, (max?: number) => Buffer> {
+  const entries = new Map<string, (max?: number) => Buffer>();
   const eocd = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (eocd < 0) throw new Error('Keine gültige .mrpack-Datei');
   let p = zip.readUInt32LE(eocd + 16);
   for (let i = zip.readUInt16LE(eocd + 10); i > 0; i--) {
     const method = zip.readUInt16LE(p + 10), size = zip.readUInt32LE(p + 20), local = zip.readUInt32LE(p + 42);
     const nlen = zip.readUInt16LE(p + 28);
-    entries.set(zip.toString('utf8', p + 46, p + 46 + nlen), () => {
+    entries.set(zip.toString('utf8', p + 46, p + 46 + nlen), max => {
       const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
       const data = zip.subarray(start, start + size);
-      return method === 8 ? inflateRawSync(data) : data;
+      if (method !== 0 && method !== 8) throw new Error('Keine gültige .mrpack-Datei');
+      if (max !== undefined && data.length > max) throw new Error('Keine gültige .mrpack-Datei');
+      return method === 8 ? inflateRawSync(data, max === undefined ? {} : { maxOutputLength: max + 1 }) : data;
     });
     p += 46 + nlen + zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
   }

@@ -88,6 +88,15 @@ export const cmpVersion = (a: string, b: string) => {
   return 0
 }
 
+/** Link that opens the Files tab in a folder (relative to the server's folder). */
+export const filesLink = (w: Server, dir = '') => `#/server/${w.id}/files${dir ? `/${dir.split('/').map(encodeURIComponent).join('/')}` : ''}`
+/** The folder named in such a link; null if the address isn't one. */
+export function filesDir() {
+  const m = location.hash.match(/^#\/server\/\w+\/files(?:\/(.*))?$/)
+  if (!m) return null
+  try { return decodeURIComponent(m[1] ?? '').replace(/^\/+|\/+$/g, '') } catch { return '' }
+}
+
 export const lanAddr = (s: Status, w: Server) => `${s.hostIp || t('IP-deines-PCs')}:${w.port}`
 export const versionText = (w: Server) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
 export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success(t('Kopiert')))

@@ -82,7 +82,7 @@ If you ran an older version with the network `172.28.0.0/16`: stop the servers, 
 
 ## Everyday use
 
-The dashboard's start page shows every server as a card with its status, address and a start button. Clicking a card opens the server with console, players, mods, backups and settings. The dashboard comes in English and German; the switch is at the bottom of the sidebar.
+The dashboard's start page shows every server as a card with its status, address and a start button. Clicking a card opens the server with console, logs, players, mods, files, backups and settings. The dashboard comes in English and German; the switch is at the bottom of the sidebar.
 
 | What | Windows | Linux |
 |---|---|---|

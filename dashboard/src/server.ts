@@ -3,11 +3,14 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { state, save, getServer, freePort, serverDir, type Server } from './store.ts';
 import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, ensureServerNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as logs from './logs.ts';
+import * as files from './files.ts';
 import * as playit from './playit.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
@@ -472,6 +475,63 @@ app.get('/api/servers/:id/logs/:file', (req, res) => {
   const dir = `${serverDir(getServer(req.params.id).id)}/logs`;
   if (req.query.download) return res.download(`${dir}/${logs.checkName(req.params.file)}`);
   res.json(logs.read(dir, req.params.file, Number(req.query.from) || 0));
+});
+
+// ---- Files: the explorer of the server's folder. Paths come as ?path= or in the body, relative to that folder. ----
+const rootOf = (w: Server) => { const dir = serverDir(w.id); fs.mkdirSync(dir, { recursive: true }); return dir; };
+/** For anything that changes files: not while a backup, restore or software switch works on them. */
+const writable = (id: string) => {
+  const w = getServer(id);
+  if (busy.has(w.id)) throw bad(`Server ist gerade beschäftigt (${busy.get(w.id)})`);
+  return rootOf(w);
+};
+const paths = (v: unknown) => [v ?? []].flat().map(p => str(p, 1000)).slice(0, 5000);
+const at = (v: unknown) => str(v, 1000);
+
+app.get('/api/servers/:id/files', (req, res) => { res.json(files.list(rootOf(getServer(req.params.id)), at(req.query.path))); });
+app.get('/api/servers/:id/files/content', (req, res) => { res.json({ text: files.readText(rootOf(getServer(req.params.id)), at(req.query.path)) }); });
+app.put('/api/servers/:id/files/content', express.raw({ type: '*/*', limit: files.MAX_EDIT }), (req, res) => {
+  files.write(writable(req.params.id), at(req.query.path), Buffer.from(req.body?.length ? req.body : ''));
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/upload', upload, (req, res) => {
+  files.write(writable(req.params.id), at(req.query.path), Buffer.from(req.body?.length ? req.body : ''));
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/new', (req, res) => {
+  files.create(writable(req.params.id), at(req.body.path), at(req.body.name), !!req.body.dir);
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/rename', (req, res) => {
+  files.rename(writable(req.params.id), at(req.body.path), at(req.body.name));
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/delete', (req, res) => {
+  files.remove(writable(req.params.id), paths(req.body.paths));
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/unzip', (req, res) => {
+  files.extract(writable(req.params.id), at(req.body.path));
+  res.json({ ok: true });
+});
+app.post('/api/servers/:id/files/zip', async (req, res) => {
+  const root = writable(req.params.id);
+  const dir = at(req.body.path), name = at(req.body.name).replace(/(\.zip)?$/i, '.zip');
+  files.create(root, dir, name, false); // claims the name, so nothing is overwritten
+  const target = files.safe(root, path.join(dir, name));
+  try { await pipeline(Readable.from(files.zip(root, paths(req.body.paths))), fs.createWriteStream(target)); }
+  catch (e) { fs.rmSync(target, { force: true }); throw e; }
+  res.json({ ok: true });
+});
+app.get('/api/servers/:id/files/download', async (req, res) => {
+  const w = getServer(req.params.id);
+  const root = rootOf(w), list = paths(req.query.path);
+  const one = files.single(root, list);
+  if (one) return res.download(one, { dotfiles: 'allow' });
+  const chunks = files.zip(root, list);
+  res.attachment(`${(list.length === 1 && list[0].split('/').pop()) || w.name.replace(/[^\w-]+/g, '_') || w.id}.zip`);
+  // A cancelled download ends the pipeline; there is nothing left to answer then.
+  await pipeline(Readable.from(chunks), res).catch(e => console.error(`[${w.id}] download:`, e.message));
 });
 
 // ---- playit ----

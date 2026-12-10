@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
@@ -11,22 +11,33 @@ import { PowerButtons } from '@/components/Overview'
 import { connectPlayit } from '@/components/Playit'
 import { ConsoleTab } from '@/components/tabs/ConsoleTab'
 import { LogsTab } from '@/components/tabs/LogsTab'
+import { FilesTab } from '@/components/tabs/FilesTab'
 import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { LOADERS, MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
+import { LOADERS, MODES, act, api, checkFirst, copy, filesDir, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
 // The add-ons tab is named after what the server's software loads; its key stays "mods".
 const TABS = (w: Server) => {
   const addons = { mods: t('Mods'), plugins: t('Plugins'), hybrid: t('Mods & Plugins'), none: t('Pakete') }[LOADERS[loaderOf(w)].kind]
-  return { console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: addons, backups: t('Backups'), settings: t('Einstellungen') }
+  return { console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: addons, files: t('Dateien'), backups: t('Backups'), settings: t('Einstellungen') }
 }
 
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
-  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS(w) ? localStorage.getItem('tab')! : 'console')
-  const select = (k: string) => { setTab(k); localStorage.setItem('tab', k) }
+  // A …/files link opens that tab, otherwise the one used last.
+  const [tab, setTab] = useState(() => filesDir() !== null ? 'files' : (localStorage.getItem('tab') ?? 'console') in TABS(w) ? localStorage.getItem('tab')! : 'console')
+  const select = (k: string) => {
+    setTab(k)
+    localStorage.setItem('tab', k)
+    if (k !== 'files' && filesDir() !== null) history.replaceState(null, '', `#/server/${w.id}`)
+  }
+  useEffect(() => {
+    const on = () => { if (filesDir() !== null) setTab('files') }
+    addEventListener('hashchange', on)
+    return () => removeEventListener('hashchange', on)
+  }, [])
   return (
     <BlurFade>
       <a href="#/" className="mb-4 inline-flex items-center text-sm text-primary md:hidden"><ChevronLeft className="size-4" />{t('Übersicht')}</a>
@@ -64,6 +75,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
             : tab === 'logs' ? <LogsTab w={w} />
             : tab === 'players' ? <PlayersTab w={w} />
             : tab === 'mods' ? <ModsTab w={w} />
+            : tab === 'files' ? <FilesTab w={w} />
             : tab === 'backups' ? <BackupsTab w={w} />
             : <SettingsTab w={w} />}
         </TabsContent>
