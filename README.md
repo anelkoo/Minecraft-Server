@@ -126,7 +126,7 @@ Changes take effect on the next server start.
 
 ## Backups
 
-A backup is made automatically when you stop a server, and every 6 hours while it runs. The last 10 per server are kept, in the `backups/` folder next to this README. You restore them in the Backups tab, but only while the server is stopped. The dashboard saves the current state once more before restoring.
+A backup is made automatically when you stop a server, and every 6 hours while it runs. The last 10 per server are kept, in the `backups/` folder next to this README. You restore them in the Backups tab, but only while the server is stopped. When deleting a server you can choose to delete its backups too. The dashboard saves the current state once more before restoring.
 
 ## How it is built
 

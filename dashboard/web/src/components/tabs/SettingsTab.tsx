@@ -7,8 +7,8 @@ import { Label } from '@/components/ui/label'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
 import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
-import { DIFFICULTIES, LOADERS, MODES, act, api, cmpVersion, loadVersions, loaderOf, type Loader, type Versions, type Server } from '@/lib/api'
-import { t } from '@/lib/i18n'
+import { DIFFICULTIES, LOADERS, MODES, act, api, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
+import { locale, t } from '@/lib/i18n'
 
 const Group = ({ legend, children, className = '' }: { legend: string; children: React.ReactNode; className?: string }) => (
   <fieldset className={`grid gap-4 rounded-xl border bg-card px-5 pt-4 pb-5 ${className}`}>
@@ -19,10 +19,7 @@ const Check = ({ name, checked, children }: { name: string; checked: boolean; ch
   <Label className="font-normal"><Checkbox name={name} defaultChecked={checked} />{children}</Label>
 
 export function SettingsTab({ w }: { w: Server }) {
-  const [versions, setVersions] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
-  useEffect(() => { loadVersions(loaderOf(w)).then(v => setVersions(v.versions)) }, [w.loader])
-  if (!versions) return <p className="text-[13px] text-muted-foreground">{t('Lade …')}</p>
   const s = w.settings
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
@@ -35,7 +32,6 @@ export function SettingsTab({ w }: { w: Server }) {
         whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode'), properties: f.get('properties'),
       },
     }
-    if (f.get('version')) body.version = f.get('version')
     setBusy(true)
     await act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? t('Gespeichert') : t('Gespeichert. Neu starten, damit es wirkt.'))
     setBusy(false)
@@ -43,16 +39,11 @@ export function SettingsTab({ w }: { w: Server }) {
 
   return <div className="grid max-w-2xl gap-8">
     {/* key: the form picks up changes made elsewhere (e.g. whitelist on the players tab) */}
-    <form key={JSON.stringify(w.settings) + w.name + w.version + w.memory} onSubmit={save} className="grid gap-4">
+    <form key={JSON.stringify(w.settings) + w.name + w.memory} onSubmit={save} className="grid gap-4">
       <p className="text-[13px] text-muted-foreground">{t('Änderungen wirken beim nächsten Start des Servers.')}</p>
       <Group legend={t('Allgemein')}>
         <Field label={t('Name')}><Input name="name" defaultValue={w.name} maxLength={40} required /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('Minecraft-Version')}>
-            <Select name="version" defaultValue={w.version} disabled={!!w.modpack}>{versions.map(v => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}</Select>
-          </Field>
-          <Field label={t('RAM in GB')}><Input name="memory" type="number" min={1} max={64} step={1} required defaultValue={parseInt(w.memory)} /></Field>
-        </div>
+        <Field label={t('RAM in GB')}><Input name="memory" type="number" min={1} max={64} step={1} required defaultValue={parseInt(w.memory)} /></Field>
       </Group>
       <Group legend={t('Spiel')}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -85,10 +76,16 @@ export function SettingsTab({ w }: { w: Server }) {
     {!w.modpack && <Software w={w} />}
 
     <Group legend={t('Server löschen')} className="border-destructive/30">
-      <p className="text-[13px] text-muted-foreground">{t('Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner backups/ bleiben erhalten.')}</p>
+      <p className="text-[13px] text-muted-foreground">{t('Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner backups/ bleiben erhalten, außer du wählst beim Löschen etwas anderes.')}</p>
       <div><ActButton variant="destructive" run={async () => {
-        if (!await confirm({ title: t('„{name}“ löschen?', w), text: t('Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.'), ok: t('Server löschen'), danger: true })) return
-        if (await act(() => api(`/api/servers/${w.id}`, { method: 'DELETE' }), t('Server gelöscht'))) location.hash = '#/'
+        const list = await api<{ size: number }[]>(`/api/servers/${w.id}/backups`).catch(() => [])
+        const mb = (list.reduce((sum, b) => sum + b.size, 0) / 1024 ** 2).toLocaleString(locale(), { maximumFractionDigits: 1 })
+        let backups = false
+        if (!await confirm({
+          title: t('„{name}“ löschen?', w), text: t('Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.'), ok: t('Server löschen'), danger: true,
+          toggle: list.length ? { label: t('Auch alle Backups löschen ({n} Backups, {mb} MB)', { n: list.length, mb }), warning: t('Server, Welt und alle Backups werden endgültig gelöscht. Nichts davon ist wiederherstellbar.'), onChange: on => { backups = on } } : undefined,
+        })) return
+        if (await act(() => api(`/api/servers/${w.id}${backups ? '?backups=1' : ''}`, { method: 'DELETE' }), t('Server gelöscht'))) location.hash = '#/'
       }}>{t('Server löschen …')}</ActButton></div>
     </Group>
   </div>
@@ -102,6 +99,7 @@ function Software({ w }: { w: Server }) {
   const [version, setVersion] = useState(w.version)
   useEffect(() => { setVersions(null); loadVersions(to).then(v => { setVersions(v); setVersion(v.versions.includes(w.version) ? w.version : v.versions[0] ?? '') }) }, [to, w.version])
   const stopped = w.status === 'stopped'
+  const same = to === current
   // Mod blocks survive only on the same mod loader (Magma runs Forge mods).
   const mods = (l: Loader) => ({ fabric: 'fabric', forge: 'forge', magma: 'forge', neoforge: 'neoforge' } as Partial<Record<Loader, string>>)[l]
   const lost = !!mods(current) && w.mods.length > 0 && mods(current) !== mods(to)
@@ -109,20 +107,22 @@ function Software({ w }: { w: Server }) {
   async function run() {
     const text = [
       t('Von {from} {old} auf {to} {version}.', { from: LOADERS[current].name, old: w.version, to: LOADERS[to].name, version }),
-      t('Vorher wird automatisch ein Backup angelegt. Mods, Plugins und hochgeladene .jar-Dateien, die nicht passen, werden geparkt und kommen zurück, wenn du wieder wechselst.'),
+      same ? t('Vorher wird automatisch ein Backup angelegt. Alle Mods und Plugins bleiben eingetragen, was nicht zur neuen Version passt, wird dir angezeigt.')
+        : t('Vorher wird automatisch ein Backup angelegt. Mods, Plugins und hochgeladene .jar-Dateien, die nicht passen, werden geparkt und kommen zurück, wenn du wieder wechselst.'),
       lost ? t('Blöcke und Items aus Mods verschwinden aus der Welt.') : '',
       cmpVersion(version, w.version) > 0 ? t('Achtung: {version} ist älter als {old}. Eine Welt auf eine ältere Version zu bringen kann sie beschädigen.', { version, old: w.version }) : '',
-      loaderHint(to, versions),
+      same ? '' : loaderHint(to, versions),
     ].filter(Boolean).join('\n\n')
-    if (!await confirm({ title: t('Auf {name} wechseln?', LOADERS[to]), text, ok: t('Backup und wechseln'), danger: lost || cmpVersion(version, w.version) > 0 })) return
+    if (!await confirm({ title: same ? t('Auf Minecraft {version} wechseln?', { version }) : t('Auf {name} wechseln?', LOADERS[to]), text, ok: t('Backup und wechseln'), danger: lost || cmpVersion(version, w.version) > 0 })) return
     await act(async () => {
-      const r = await api<{ parked: string[]; restored: string[] }>(`/api/servers/${w.id}/loader`, { body: { loader: to, version } })
+      const r = await api<{ parked: string[]; restored: string[]; incompatible?: Incompatible[] }>(`/api/servers/${w.id}/loader`, { body: { loader: to, version } })
       const notes = [r.parked.length ? t('Geparkt: {list}.', { list: r.parked.join(', ') }) : '', r.restored.length ? t('Zurück: {list}.', { list: r.restored.join(', ') }) : ''].filter(Boolean).join(' ')
-      toast.success(`${t('Backup läuft, danach läuft der Server mit {name}.', LOADERS[to])} ${notes}`, { duration: 10000 })
+      toast.success(`${t('Backup läuft, danach läuft der Server mit {name}.', { name: same ? `Minecraft ${version}` : LOADERS[to].name })} ${notes}`, { duration: 10000 })
+      showIncompatible(w, r.incompatible ?? [], version)
     })
   }
 
-  return <Group legend={t('Server-Software')}>
+  return <Group legend={t('Server-Software und Version')}>
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label={t('Software')}><Select value={to} onChange={e => setTo(e.target.value as Loader)}>{loaderOptions()}</Select></Field>
       <Field label={t('Minecraft-Version')}>
@@ -131,7 +131,7 @@ function Software({ w }: { w: Server }) {
     </div>
     {to !== current && loaderHint(to, versions) && <p className="text-[13px] text-muted-foreground">{loaderHint(to, versions)}</p>}
     <div className="flex flex-wrap items-center gap-3">
-      <ActButton variant="outline" disabled={!stopped || to === current || !version} run={run}>{t('Wechseln …')}</ActButton>
+      <ActButton variant="outline" disabled={!stopped || !version || (same && version === w.version)} run={run}>{t('Wechseln …')}</ActButton>
       {!stopped && <span className="text-[13px] text-muted-foreground">{t('Stopp den Server zuerst.')}</span>}
     </div>
   </Group>

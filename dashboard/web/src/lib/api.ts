@@ -110,11 +110,14 @@ export const whyNot = (i: Incompatible) => (i.missing ? t('{title} (braucht {mis
 /** Checks the server's lists before a start or export. What doesn't fit gets a toast with a remove button. */
 export async function checkFirst(w: Server) {
   const r = await api<{ incompatible: Incompatible[] }>(`/api/servers/${w.id}/check`).catch(() => null) // Modrinth down: don't block
-  for (const i of r?.incompatible ?? []) toast.warning(t('{what} passt nicht zu Minecraft {version}.', { what: whyNot(i), version: w.version }), {
+  showIncompatible(w, r?.incompatible ?? [], w.version)
+  return !r?.incompatible.length
+}
+export function showIncompatible(w: Server, list: Incompatible[], version: string) {
+  for (const i of list) toast.warning(t('{what} passt nicht zu Minecraft {version}.', { what: whyNot(i), version }), {
     duration: 30000,
     action: { label: t('Entfernen'), onClick: () => act(() => api(`/api/servers/${w.id}/mods/${i.slug}`, { method: 'DELETE' }), t('{title} entfernt', i)) },
   })
-  return !r?.incompatible.length
 }
 
 /** Toast after a modpack was unpacked, with what didn't fit. */

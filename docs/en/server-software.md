@@ -2,7 +2,7 @@
 
 [Deutsch](../server-software.md) · **English**
 
-Every server runs on a server software. You pick it when you create the server and can switch it later under **Settings → Server software**, as long as the server is stopped.
+Every server runs on a server software. You pick it when you create the server and can switch it later under **Settings → Server software and version**, as long as the server is stopped. You change just the Minecraft version there too.
 
 | Software | Loads | Friends need | Note |
 |---|---|---|---|

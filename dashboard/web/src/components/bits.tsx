@@ -6,10 +6,9 @@ import { Input } from '@/components/ui/input'
 import { MagicCard } from '@/components/ui/magic-card'
 import { NumberTicker } from '@/components/ui/number-ticker'
 import { AnimatedShinyText } from '@/components/ui/animated-shiny-text'
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { STATUS, type Server } from '@/lib/api'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -83,27 +82,34 @@ export function ActButton({ run, ...props }: Omit<ComponentProps<typeof Button>,
 }
 
 // ---- confirm(): a promise-based dialog, rendered once by <ConfirmHost /> ----
-type Ask = { title: string; text: string; ok: string; danger?: boolean }
+/** `toggle` = an extra switch (off at first); while it is on, `warning` replaces the text and the button turns solid red. */
+type Ask = { title: string; text: string; ok: string; danger?: boolean; toggle?: { label: string; warning: string; onChange: (on: boolean) => void } }
 let show: ((a: Ask & { resolve: (v: boolean) => void }) => void) | undefined
 export const confirm = (a: Ask) => new Promise<boolean>(resolve => show?.({ ...a, resolve }))
 
 export function ConfirmHost() {
   const [ask, setAsk] = useState<(Ask & { resolve: (v: boolean) => void }) | null>(null)
-  show = setAsk
+  const [on, setOn] = useState(false)
+  show = a => { setOn(false); setAsk(a) }
   const close = (v: boolean) => { ask?.resolve(v); setAsk(null) }
   return (
-    <AlertDialog open={!!ask} onOpenChange={o => !o && close(false)}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{ask?.title}</AlertDialogTitle>
-          <AlertDialogDescription className="max-h-[50vh] overflow-y-auto whitespace-pre-line">{ask?.text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          {/* Destructive actions never get the default focus. */}
-          <AlertDialogCancel autoFocus={ask?.danger}>{t('Abbrechen')}</AlertDialogCancel>
-          <AlertDialogAction variant={ask?.danger ? 'destructive' : 'default'} onClick={() => close(true)}>{ask?.ok}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    // A Dialog, not an AlertDialog: a click outside and Escape both mean "cancel".
+    <Dialog open={!!ask} onOpenChange={o => !o && close(false)}>
+      <DialogContent role="alertdialog" showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{ask?.title}</DialogTitle>
+          <DialogDescription className="max-h-[50vh] overflow-y-auto whitespace-pre-line">{on ? ask?.toggle?.warning : ask?.text}</DialogDescription>
+        </DialogHeader>
+        {ask?.toggle && <Label className="min-h-11 gap-3 font-normal">
+          <Switch checked={on} onCheckedChange={v => { setOn(v); ask.toggle!.onChange(v) }} />{ask.toggle.label}
+        </Label>}
+        <DialogFooter>
+          {/* Cancel comes first, so a destructive action never gets the default focus. */}
+          <Button variant="outline" onClick={() => close(false)}>{t('Abbrechen')}</Button>
+          <Button variant={ask?.danger ? 'destructive' : 'default'} onClick={() => close(true)}
+            className={on ? 'bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90' : ''}>{ask?.ok}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

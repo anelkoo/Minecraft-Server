@@ -125,12 +125,16 @@ app.patch('/api/servers/:id', async (req, res) => {
 
 app.delete('/api/servers/:id', async (req, res) => {
   const w = getServer(req.params.id);
+  const withBackups = req.query.backups === '1';
+  // A running backup would write into the folder again.
+  if (withBackups && busy.has(w.id)) throw bad(`Server ist gerade beschäftigt (${busy.get(w.id)})`);
   await removeServerContainer(w.id);
   await playit.deleteTunnel(w);
   fs.rmSync(serverDir(w.id), { recursive: true, force: true });
   state.servers = state.servers.filter(x => x !== w);
   save();
-  res.json({ ok: true }); // backups are kept on purpose
+  if (withBackups) backups.removeAll(w.id); // otherwise they are kept on purpose
+  res.json({ ok: true });
 });
 
 /** Runs a long action in the background and shows it as the server's status. */
@@ -428,17 +432,27 @@ app.post('/api/servers/:id/loader', async (req, res) => {
   const w = getServer(req.params.id);
   const to = req.body.loader;
   if (!isLoader(to)) throw bad('Unbekannte Server-Software');
-  if (to === loaderOf(w)) throw bad(`Der Server läuft schon mit ${LOADERS[to].name}`);
-  if (w.modpack) throw bad('Bei einem Modpack-Server legt das Modpack die Software fest');
+    if (w.modpack) throw bad('Bei einem Modpack-Server legt das Modpack die Software fest');
   if ((await status(w.id)) !== 'stopped' || busy.has(w.id)) throw bad('Server zuerst stoppen');
   const version = str(req.body.version || w.version, 20);
+  const from = loaderOf(w);
+  if (to === from && version === w.version) throw bad(`Der Server läuft schon mit ${LOADERS[to].name}`);
   if (!(await versionsFor(to, UA)).versions.includes(version)) throw bad(`${LOADERS[to].name} gibt es nicht für Minecraft ${version}`);
+  // Same software, other version: everything stays listed, what doesn't fit is only reported.
+  if (to === from) {
+    const notOk = await check({ ...w, version }, w.mods, w.clientMods, w.extras ?? []).catch(() => []); // Modrinth down: don't block
+    track(w, 'backup', async () => {
+      await backups.backup(w, false);
+      w.version = version;
+      save();
+    });
+    return res.json({ parked: [], restored: [], incompatible: notOk });
+  }
   // Server mods that also run on the new software stay (e.g. Paper -> Purpur keeps all plugins).
   const target = LOADERS[to].modrinth;
   const notOk = target.length ? new Set((await incompatible(w.mods, version, modrinth, true, undefined, target)).map(i => i.slug)) : null;
   const stay = new Set(w.mods.filter(m => notOk && !notOk.has(m.slug)).map(m => m.slug));
   const preview = switchLoader(structuredClone(w), to, version, stay); // what parks and comes back, for the toast
-  const from = loaderOf(w);
   track(w, 'backup', async () => {
     await backups.backup(w, false);
     moveFiles(serverDir(w.id), from, to);

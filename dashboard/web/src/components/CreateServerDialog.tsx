@@ -71,7 +71,7 @@ export function CreateServerDialog({ open, onOpenChange }: { open: boolean; onOp
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={o => (o || !busy) && onOpenChange(o)}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{t('Neuer Server')}</DialogTitle></DialogHeader>
         <form onSubmit={submit} className="grid gap-4">

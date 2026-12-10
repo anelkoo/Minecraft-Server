@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Copy } from 'lucide-react'
 import { motion } from 'motion/react'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,16 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
     localStorage.setItem('tab', k)
     if (k !== 'files' && filesDir() !== null) history.replaceState(null, '', `#/server/${w.id}`)
   }
+  // The seven tabs scroll sideways on narrow screens; the open one is kept in view without moving the page.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const center = () => {
+      const bar = list.current, on = bar?.querySelector<HTMLElement>('[data-state=active]')
+      if (bar && on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2
+    }
+    center()
+    document.fonts.ready.then(center) // the tabs are wider once the web font is there
+  }, [tab])
   useEffect(() => {
     const on = () => { if (filesDir() !== null) setTab('files') }
     addEventListener('hashchange', on)
@@ -62,10 +72,10 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
       <Addresses s={s} w={w} />
 
       <Tabs value={tab} onValueChange={select}>
-        <TabsList className="max-w-full justify-start max-md:w-full overflow-x-auto [scrollbar-width:none]">
+        <TabsList ref={list} className="relative max-w-full justify-start gap-1 rounded-xl border bg-card p-1 group-data-horizontal/tabs:h-auto max-md:w-full overflow-x-auto [scrollbar-width:none]">
           {/* The active pill slides from tab to tab. */}
-          {Object.entries(TABS(w)).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-1 max-md:text-[13px] data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
-            {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
+          {Object.entries(TABS(w)).map(([k, v]) => <TabsTrigger key={k} value={k} className="h-auto min-h-11 flex-none rounded-lg px-3.5 text-[15px] data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground">
+            {tab === k && <motion.span layoutId="tab-pill" layoutScroll className="absolute inset-0 rounded-lg bg-primary shadow-sm" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{v}</span>
           </TabsTrigger>)}
         </TabsList>

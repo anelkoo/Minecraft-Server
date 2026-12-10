@@ -63,6 +63,11 @@ export async function restore(w: Server, file: string) {
   await run('tar', ['-xzf', src, '-C', serverDir(w.id)]);
 }
 
+/** Every backup of a server, folder and all. */
+export function removeAll(id: string) {
+  fs.rmSync(dir(id), { recursive: true, force: true });
+}
+
 export function remove(w: Server, file: string) {
   fs.rmSync(`${dir(w.id)}/${checkFile(file)}`, { force: true });
 }

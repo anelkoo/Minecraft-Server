@@ -190,7 +190,7 @@ export function FilesTab({ w }: { w: Server }) {
 function NameDialog({ ask, onClose }: { ask: Ask | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
-    <Dialog open={!!ask} onOpenChange={o => !o && onClose()}>
+    <Dialog open={!!ask} onOpenChange={o => !o && !busy && onClose()}>
       <DialogContent>
         {ask && <form className="grid gap-4" onSubmit={async e => {
           e.preventDefault()

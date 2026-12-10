@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](en/server-software.md)
 
-Jeder Server läuft mit einer Server-Software. Du wählst sie beim Anlegen und kannst sie später im Tab **Einstellungen → Server-Software** wechseln, solange der Server gestoppt ist.
+Jeder Server läuft mit einer Server-Software. Du wählst sie beim Anlegen und kannst sie später im Tab **Einstellungen → Server-Software und Version** wechseln, solange der Server gestoppt ist. Dort änderst du auch nur die Minecraft-Version.
 
 | Software | Lädt | Freunde brauchen | Hinweis |
 |---|---|---|---|
