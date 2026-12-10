@@ -257,7 +257,7 @@ function tabConsole(w) {
       <input id="cmd" placeholder="Befehl, z.B. time set day" autocomplete="off" aria-label="Befehl">
       <button class="btn primary">Senden</button>
     </form>
-    <p class="hint">Befehle ohne / eingeben. Geht nur, wenn der Server läuft.</p>`;
+    <p class="hint">Mit oder ohne / eingeben, beides geht. Nur, wenn der Server läuft.</p>`;
   const log = $('#log');
   // Reconnects on its own: the stream ends when the server stops or restarts (new container).
   const connect = () => {

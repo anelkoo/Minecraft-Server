@@ -179,7 +179,7 @@ const requireRunning = async (w: Server) => {
 app.post('/api/servers/:id/command', async (req, res) => {
   const w = getServer(req.params.id);
   await requireRunning(w);
-  res.json({ output: await rcon(w.id, str(req.body.command, 500).replace(/^\//, '')) });
+  res.json({ output: await rcon(w.id, str(req.body.command, 500).trim().replace(/^\//, '')) });
 });
 
 const readJson = (file: string) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; } };

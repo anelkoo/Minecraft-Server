@@ -144,7 +144,7 @@ const EN: Record<string, string> = {
   'Befehl, z.B. time set day': 'Command, e.g. time set day',
   'Befehl': 'Command',
   'Senden': 'Send',
-  'Befehle ohne / eingeben. Geht nur, wenn der Server läuft.': 'Type commands without /. Only works while the server runs.',
+  'Mit oder ohne / eingeben, beides geht. Nur, wenn der Server läuft.': 'With or without a leading /, both work. Only while the server runs.',
 
   // Logs
   'Logs': 'Logs',

@@ -88,6 +88,6 @@ export function ConsoleTab({ w }: { w: Server }) {
       </div>
       <Button type="submit" className="h-9">{t('Senden')}</Button>
     </form>
-    <p className="mt-2 text-[13px] text-muted-foreground">{t('Befehle ohne / eingeben. Geht nur, wenn der Server läuft.')}</p>
+    <p className="mt-2 text-[13px] text-muted-foreground">{t('Mit oder ohne / eingeben, beides geht. Nur, wenn der Server läuft.')}</p>
   </>
 }
