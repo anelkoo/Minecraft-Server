@@ -30,8 +30,22 @@ const TYPES = (): Types => ({ mod: t('Mods'), shader: t('Shader'), resourcepack:
 const typesFor = (w: Server): Partial<Types> => {
   const { kind } = LOADERS[loaderOf(w)]
   const all = TYPES(), { mod, modpack, ...rest } = all
-  return kind === 'none' ? rest : kind === 'plugins' ? { mod: t('Plugins'), ...rest } : kind === 'hybrid' ? { mod, ...rest } : all
+  // Data packs first on Vanilla: they are the only thing that runs on the server there.
+  return kind === 'none' ? { datapack: rest.datapack, shader: rest.shader, resourcepack: rest.resourcepack }
+    : kind === 'plugins' ? { mod: t('Plugins'), ...rest } : kind === 'hybrid' ? { mod, ...rest } : all
 }
+const placeholder = (w: Server, type: keyof Types) => type === 'datapack' ? t('z.B. terralith')
+  : type === 'shader' ? t('z.B. complementary')
+  : type === 'resourcepack' ? t('z.B. faithful')
+  : type === 'modpack' ? t('z.B. fabulously optimized')
+  : plugins(loaderOf(w)) ? t('z.B. chunky, luckperms') : t('z.B. lithium, chunky, terralith')
+/** Texts of the tab, in the words of what the server's software loads. */
+const WORDS = () => ({
+  mods: { hint: t('Änderungen an Mods wirken beim nächsten Start des Servers.'), search: t('Mods suchen (Modrinth)'), list: t('Server-Mods') },
+  plugins: { hint: t('Änderungen an Plugins wirken beim nächsten Start des Servers.'), search: t('Plugins suchen (Modrinth)'), list: t('Plugins') },
+  hybrid: { hint: t('Änderungen an Mods und Plugins wirken beim nächsten Start des Servers.'), search: t('Mods suchen (Modrinth)'), list: t('Server-Mods') },
+  none: { hint: t('Änderungen an Datenpaketen wirken beim nächsten Start des Servers.'), search: t('Pakete suchen (Modrinth)'), list: '' },
+})
 const EXTRA = (): Record<string, string> => ({ shader: t('Shader'), resourcepack: t('Ressourcenpaket'), datapack: t('Datenpaket') })
 const Tag = ({ children }: { children: React.ReactNode }) =>
   <span className="rounded-md border bg-secondary px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground">{children}</span>
@@ -79,27 +93,32 @@ export function ModsTab({ w }: { w: Server }) {
   const extras = abc(w.extras ?? [], byTitle)
   const packs = abc(w.packs ?? [], p => p.name)
 
+  const { kind } = LOADERS[loaderOf(w)]
+  const words = WORDS()[kind]
+  const loadsMods = kind === 'mods' || kind === 'hybrid'
+
+  // Sections that mean nothing for this software only show up while something is still listed in them.
   return <>
-    <Hint>{t('Änderungen an Mods wirken beim nächsten Start des Servers.')}</Hint>
-    <h3 className="mt-5 mb-2.5 font-semibold">{plugins(loaderOf(w)) ? t('Plugins suchen (Modrinth)') : t('Mods suchen (Modrinth)')}</h3>
+    <Hint>{words.hint}</Hint>
+    <h3 className="mt-5 mb-2.5 font-semibold">{words.search}</h3>
     <Search w={w} key={loaderOf(w)} />
 
-    <Section id="server" title={plugins(loaderOf(w)) ? t('Plugins') : t('Server-Mods')} count={w.mods.length}>
+    {kind !== 'none' && <Section id="server" title={words.list} count={w.mods.length}>
       <List>{abc(w.mods, byTitle).map(m => modRow(m))}{!w.mods.length && <Empty>{t('Keine')}</Empty>}</List>
-    </Section>
+    </Section>}
 
-    <Section id="friends" title={t('Mods für Freunde')} count={friends.length}>
+    {(loadsMods || friends.length > 0) && <Section id="friends" title={t('Mods für Freunde')} count={friends.length}>
       <Hint>{t('Diese Mods braucht jeder bei sich. „Pflicht“ heißt: ohne sie kommt man nicht auf den Server.')}</Hint>
       <List>{friends.map(([m, tag]) => modRow(m, tag))}{!friends.length && <Empty>{t('Keine. Deine Freunde joinen mit normalem Minecraft.')}</Empty>}</List>
-    </Section>
+    </Section>}
 
     <Section id="extras" title={t('Shader, Ressourcen- und Datenpakete')} count={extras.length}>
       <Hint>{t('Shader und Ressourcenpakete sind fürs Modpack deiner Freunde (Shader bringen Iris mit). Datenpakete laufen auf dem Server.')}</Hint>
       <List>{extras.map(e => modRow(e, EXTRA()[e.type!]))}{!extras.length && <Empty>{t('Keine')}</Empty>}</List>
     </Section>
 
-    <Section id="jars" title={t('Eigene .jar-Dateien')} count={w.jars.length}>
-      {LOADERS[loaderOf(w)].kind !== 'mods' && <Hint>{LOADERS[loaderOf(w)].kind === 'none' ? t('Vanilla lädt keine .jar-Dateien.') : t('Hochgeladene .jar-Dateien laufen auf {name} als Plugins.', LOADERS[loaderOf(w)])}</Hint>}
+    {(kind !== 'none' || w.jars.length > 0) && <Section id="jars" title={t('Eigene .jar-Dateien')} count={w.jars.length}>
+      {kind !== 'mods' && <Hint>{kind === 'none' ? t('Vanilla lädt keine .jar-Dateien.') : t('Hochgeladene .jar-Dateien laufen auf {name} als Plugins.', LOADERS[loaderOf(w)])}</Hint>}
       <List>
         {abc(w.jars, j => j).map(j => <Row key={j}><span className="flex-1 break-all">{j}</span>
           <ActButton size="sm" variant="outline" run={del(`/api/servers/${w.id}/jars/${encodeURIComponent(j)}`)}>{t('Entfernen')}</ActButton></Row>)}
@@ -108,9 +127,9 @@ export function ModsTab({ w }: { w: Server }) {
       <UploadButton accept=".jar" multiple onFiles={async fs => {
         for (const f of fs) await act(() => api(`/api/servers/${w.id}/jars?name=${encodeURIComponent(f.name)}`, { raw: f }), t('{name} hochgeladen', f))
       }}>{t('.jar hochladen')}</UploadButton>
-    </Section>
+    </Section>}
 
-    <Section id="modpack" title={t('Modpacks')} count={packs.length + (w.modpack ? 1 : 0)}>
+    {(kind === 'mods' || packs.length > 0 || w.modpack) && <Section id="modpack" title={t('Modpacks')} count={packs.length + (w.modpack ? 1 : 0)}>
       <Hint>{t('Modpacks von Modrinth (oben suchen) und hochgeladene .mrpack-Dateien werden ausgepackt: Mods, Shader und Ressourcenpakete landen in den Listen oben. Entfernen nimmt wieder raus, was das Modpack hinzugefügt hat, außer ein anderes Modpack braucht es auch.')}</Hint>
       <List>
         {packs.map(p => <Row key={p.date}>
@@ -129,7 +148,7 @@ export function ModsTab({ w }: { w: Server }) {
         toast(t('{name} wird ausgepackt …', f))
         return addPack(w, api(`/api/servers/${w.id}/mrpack`, { raw: f }))
       })}>{t('.mrpack hochladen')}</UploadButton>
-    </Section>
+    </Section>}
   </>
 }
 
@@ -163,7 +182,7 @@ function Search({ w }: { w: Server }) {
   return <>
     <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); load(false) }}>
       {/* Emptying the field also takes the old hits away. */}
-      <SearchInput value={q} onValue={v => { setQ(v); if (!v) setRes(null) }} placeholder={t('z.B. lithium, chunky, terralith')} aria-label={t('Suche')} className="min-w-48 flex-1" />
+      <SearchInput value={q} onValue={v => { setQ(v); if (!v) setRes(null) }} placeholder={placeholder(w, type)} aria-label={t('Suche')} className="min-w-48 flex-1" />
       <Select value={type} onChange={e => setType(e.target.value as keyof Types)} aria-label={t('Typ')} className="w-auto">
         {Object.entries(types).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}
       </Select>

@@ -15,13 +15,17 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
+import { LOADERS, MODES, act, api, checkFirst, copy, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
-const TABS = () => ({ console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: t('Mods'), backups: t('Backups'), settings: t('Einstellungen') })
+// The add-ons tab is named after what the server's software loads; its key stays "mods".
+const TABS = (w: Server) => {
+  const addons = { mods: t('Mods'), plugins: t('Plugins'), hybrid: t('Mods & Plugins'), none: t('Pakete') }[LOADERS[loaderOf(w)].kind]
+  return { console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: addons, backups: t('Backups'), settings: t('Einstellungen') }
+}
 
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
-  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS() ? localStorage.getItem('tab')! : 'console')
+  const [tab, setTab] = useState(() => (localStorage.getItem('tab') ?? 'console') in TABS(w) ? localStorage.getItem('tab')! : 'console')
   const select = (k: string) => { setTab(k); localStorage.setItem('tab', k) }
   return (
     <BlurFade>
@@ -40,7 +44,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t('Spieler online')} value={w.online ?? '–'} sub={t('von max. {n}', { n: w.settings.maxPlayers })} />
         <Stat label={t('Arbeitsspeicher')} value={w.memory} />
-        <Stat label={t('Version')} value={versionText(w)} sub={`${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
+        <Stat label={t('Version')} value={versionText(w)} sub={LOADERS[loaderOf(w)].kind === 'none' ? `${(w.extras ?? []).filter(e => e.type === 'datapack').length} ${t('Datenpakete')}` : `${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
         <Stat label={t('Backups')} value={w.backups} sub={t('letzte 10 bleiben')} />
       </div>
 
@@ -49,7 +53,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
       <Tabs value={tab} onValueChange={select}>
         <TabsList className="max-w-full justify-start max-md:w-full overflow-x-auto [scrollbar-width:none]">
           {/* The active pill slides from tab to tab. */}
-          {Object.entries(TABS()).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-1 max-md:text-[13px] data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
+          {Object.entries(TABS(w)).map(([k, v]) => <TabsTrigger key={k} value={k} className="max-md:px-1 max-md:text-[13px] data-active:bg-transparent data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent">
             {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-md bg-background shadow-sm dark:border dark:border-input dark:bg-input/30" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{v}</span>
           </TabsTrigger>)}
@@ -109,7 +113,9 @@ function FriendsPack({ w }: { w: Server }) {
   }, t('Modpack heruntergeladen'))
   return (
     <div className="flex flex-wrap items-center gap-3 border-t pt-3.5">
-      <ActButton size="sm" variant="outline" run={() => download(true)}>{t('Nur Mods exportieren')}</ActButton>
+      {/* Plugin and vanilla servers only have something for this if friends already have mods listed. */}
+      {(['mods', 'hybrid'].includes(LOADERS[loaderOf(w)].kind) || w.clientMods.length > 0 || w.mods.some(m => m.clientToo))
+        && <ActButton size="sm" variant="outline" run={() => download(true)}>{t('Nur Mods exportieren')}</ActButton>}
       <ActButton size="sm" variant="outline" className="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal" run={() => download(false)}>{t('Alles exportieren (mit Shadern und Ressourcenpaketen)')}</ActButton>
       <span className="text-[13px] text-muted-foreground">{t('Für deine Freunde: in der Modrinth App oder im Prism Launcher öffnen.')}{w.jars.length ? ` ${t('Hochgeladene .jar-Dateien sind nicht dabei.')}` : ''}</span>
     </div>
