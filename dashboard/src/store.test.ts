@@ -14,6 +14,7 @@ test('migrate: worlds.json and worlds/ become servers.json and servers/', () => 
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(`${dir}/servers.json`, 'utf8')), { servers: [{ id: 'abc123' }] });
   assert.ok(fs.existsSync(`${dir}/servers/abc123/level.dat`));
   assert.ok(!fs.existsSync(`${dir}/worlds.json`) && !fs.existsSync(`${dir}/worlds`));
+  assert.ok(fs.existsSync(`${dir}/worlds.json.bak`));
   migrate(); // second run changes nothing
   assert.ok(fs.existsSync(`${dir}/servers/abc123/level.dat`));
   fs.rmSync(dir, { recursive: true });

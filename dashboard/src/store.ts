@@ -9,8 +9,9 @@ export function migrate() {
   if (fs.existsSync(FILE) || !fs.existsSync(`${DATA}/worlds.json`)) return;
   if (fs.existsSync(`${DATA}/worlds`)) fs.renameSync(`${DATA}/worlds`, `${DATA}/servers`);
   const { worlds, ...rest } = JSON.parse(fs.readFileSync(`${DATA}/worlds.json`, 'utf8'));
-  fs.writeFileSync(FILE, JSON.stringify({ ...rest, servers: worlds ?? [] }, null, 2));
-  fs.rmSync(`${DATA}/worlds.json`);
+  fs.writeFileSync(`${FILE}.tmp`, JSON.stringify({ ...rest, servers: worlds ?? [] }, null, 2));
+  fs.renameSync(`${FILE}.tmp`, FILE);
+  fs.renameSync(`${DATA}/worlds.json`, `${DATA}/worlds.json.bak`); // kept for going back to an older version
 }
 migrate();
 
