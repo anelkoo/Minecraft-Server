@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     # On stop the dashboard first stops all servers with a backup, which takes a while.
     stop_grace_period: 5m
-    # Only reachable from this computer: the dashboard controls Docker and has no login.
+    # Only reachable from this computer: the dashboard controls Docker and speaks plain HTTP.
     ports:
       - "127.0.0.1:8080:8080"
     environment:
