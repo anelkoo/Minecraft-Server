@@ -4,7 +4,7 @@ import { BorderBeam } from '@/components/ui/border-beam'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { MagicCard } from '@/components/ui/magic-card'
 import { TextAnimate } from '@/components/ui/text-animate'
-import { ActButton, breakable, Stat, StatusBadge } from '@/components/bits'
+import { ActButton, breakable, StartProgress, Stat, StatusBadge } from '@/components/bits'
 import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
@@ -63,6 +63,7 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
                         <span className="min-w-0 font-mono text-sm [overflow-wrap:anywhere]">{breakable(addr)}</span>
                         <Button variant="outline" size="sm" onClick={() => copy(addr)} aria-label={t('{label}-Adresse kopieren', { label })}><Copy />{t('Kopieren')}</Button>
                       </div>
+                      <StartProgress progress={w.progress} />
                       {w.error && <p className="relative z-20 text-[13px] text-destructive">{tr(w.error)}</p>}
                       <div className="relative z-20 mt-auto flex gap-2 pt-1"><PowerButtons w={w} /></div>
                     </div>

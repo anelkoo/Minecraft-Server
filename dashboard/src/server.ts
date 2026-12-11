@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { state, save, getServer, freePort, freeIp, checkPort, serverDir, type Server } from './store.ts';
-import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, serverIp, ensureServerNetwork } from './docker.ts';
+import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, serverIp, ensureServerNetwork, startProgress } from './docker.ts';
 import * as backups from './backups.ts';
 import * as logs from './logs.ts';
 import * as files from './files.ts';
@@ -46,7 +46,8 @@ const online = new Map<string, number>(); // players online per running server, 
 async function view(w: Server) {
   const s = busy.get(w.id) ?? await status(w.id);
   const saved = backups.list(w.id);
-  return { ...w, lanIp: serverIp(w), status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: saved.length, backupBytes: saved.reduce((sum, b) => sum + b.size, 0), error: errors.get(w.id) };
+  const progress = s === 'starting' ? await startProgress(w.id, busy.has(w.id)) : undefined;
+  return { ...w, progress, lanIp: serverIp(w), status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: saved.length, backupBytes: saved.reduce((sum, b) => sum + b.size, 0), error: errors.get(w.id) };
 }
 
 // For Docker's HEALTHCHECK: healthy only if the dashboard answers and can reach Docker.

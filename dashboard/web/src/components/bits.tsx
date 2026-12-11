@@ -43,6 +43,23 @@ export function StatusBadge({ status }: { status: Server['status'] }) {
   )
 }
 
+/** Where a starting server is. Without a real percentage the bar sits in the middle of its step. */
+export function StartProgress({ progress }: { progress: Server['progress'] }) {
+  if (!progress) return null
+  const phases = ['image', 'download', 'mods', 'world']
+  const step = phases.indexOf(progress.phase)
+  const label = [t('Image wird geladen'), t('Server wird heruntergeladen'), t('Mods werden geladen'), t('Welt wird erzeugt')][step]
+  const done = Math.round(((step + (progress.percent ?? 50) / 100) / phases.length) * 100)
+  return (
+    <div className="grid gap-1.5 text-[13px] text-muted-foreground">
+      <span aria-live="polite">{label}{progress.percent !== undefined && ` · ${progress.percent} %`}</span>
+      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-secondary">
+        <div className="h-full rounded-full bg-amber transition-[width] duration-700" style={{ width: `${done}%` }} />
+      </div>
+    </div>
+  )
+}
+
 /** Stat tile with a spotlight; numbers count to their new value. */
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (

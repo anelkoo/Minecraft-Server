@@ -6,7 +6,7 @@ import { BlurFade } from '@/components/ui/blur-fade'
 import { ShineBorder } from '@/components/ui/shine-border'
 import { TextAnimate } from '@/components/ui/text-animate'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ActButton, breakable, Stat, StatusBadge } from '@/components/bits'
+import { ActButton, breakable, StartProgress, Stat, StatusBadge } from '@/components/bits'
 import { PowerButtons } from '@/components/Overview'
 import { connectPlayit } from '@/components/Playit'
 import { ConsoleTab } from '@/components/tabs/ConsoleTab'
@@ -62,6 +62,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
         </div>
         <div className="flex gap-2"><PowerButtons w={w} /></div>
       </header>
+      {w.progress && <div className="mb-6 max-w-md"><StartProgress progress={w.progress} /></div>}
       {w.error && <p role="alert" className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">{t('Letzter Fehler: {error}', { error: tr(w.error) })}</p>}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

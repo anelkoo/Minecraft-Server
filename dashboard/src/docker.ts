@@ -2,6 +2,7 @@ import Docker from 'dockerode';
 import fs from 'node:fs';
 import { serverDir, type Server } from './store.ts';
 import { LOADERS, loaderOf } from './loaders.ts';
+import { phaseOf, further, pullTracker, type Progress } from './progress.ts';
 
 export const docker = new Docker({ socketPath: '/var/run/docker.sock' });
 export const MC_IMAGE = 'itzg/minecraft-server:latest';
@@ -15,10 +16,24 @@ export async function inspect(name: string) {
   try { return await docker.getContainer(name).inspect(); } catch { return null; }
 }
 
-export async function ensureImage(image: string) {
+export async function ensureImage(image: string, onPercent?: (percent: number) => void) {
   try { await docker.getImage(image).inspect(); return; } catch { /* pull below */ }
   const stream = await docker.pull(image);
-  await new Promise((res, rej) => docker.modem.followProgress(stream, (e: unknown) => e ? rej(e) : res(null)));
+  const track = pullTracker();
+  await new Promise((res, rej) => docker.modem.followProgress(stream, (e: unknown) => e ? rej(e) : res(null), (e: object) => onPercent?.(track(e))));
+}
+
+const pulling = new Map<string, number>(); // percent per server that is waiting for the image
+const reached = new Map<string, Progress>();
+/** For a server shown as starting. `busy`: still inside a start/restart, the container may be the old one. */
+export async function startProgress(id: string, busy: boolean): Promise<Progress | undefined> {
+  const percent = pulling.get(id);
+  if (percent !== undefined) return { phase: 'image', percent };
+  if (busy) return;
+  const log = await docker.getContainer(cname(id)).logs({ stdout: true, stderr: true, tail: 400 }).catch(() => '');
+  const now = further(reached.get(id), phaseOf(String(log)));
+  if (now) reached.set(id, now);
+  return now;
 }
 
 export type Status = 'stopped' | 'starting' | 'running';
@@ -60,7 +75,8 @@ export function envFor(w: Server): string[] {
 
 export async function startServer(w: Server) {
   if (process.env.EULA?.toUpperCase() !== 'TRUE') throw new Error('Minecraft-EULA nicht akzeptiert. Führe das install-Skript erneut aus.');
-  await ensureImage(MC_IMAGE);
+  reached.delete(w.id);
+  await ensureImage(MC_IMAGE, p => pulling.set(w.id, p)).finally(() => pulling.delete(w.id));
   fs.mkdirSync(serverDir(w.id), { recursive: true });
   // Recreate every start so changed settings/mods land in the env.
   try { await docker.getContainer(cname(w.id)).remove({ force: true }); } catch { /* not there */ }
