@@ -18,6 +18,7 @@ import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
 import { LOADERS, MODES, act, api, checkFirst, copy, filesDir, keptText, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
+import { leave } from '@/lib/unsaved'
 
 // The add-ons tab is named after what the server's software loads; its key stays "mods".
 const TABS = (w: Server) => {
@@ -28,7 +29,8 @@ const TABS = (w: Server) => {
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
   // A …/files link opens that tab, otherwise the one used last.
   const [tab, setTab] = useState(() => filesDir() !== null ? 'files' : (localStorage.getItem('tab') ?? 'console') in TABS(w) ? localStorage.getItem('tab')! : 'console')
-  const select = (k: string) => {
+  const select = async (k: string) => {
+    if (k === tab || !await leave()) return
     setTab(k)
     localStorage.setItem('tab', k)
     if (k !== 'files' && filesDir() !== null) history.replaceState(null, '', `#/server/${w.id}`)

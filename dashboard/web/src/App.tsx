@@ -102,7 +102,7 @@ export default function App() {
         </div>
       </aside>
 
-      <main className="relative min-w-0 overflow-hidden">
+      <main className="relative min-w-0 overflow-clip">
         <ScrollProgress className="calm:hidden h-0.5 from-[oklch(0.58_0.21_260.84)] via-foreground to-[oklch(0.72_0.19_150)]" />
         <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="calm:hidden -z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">

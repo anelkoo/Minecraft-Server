@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -9,6 +9,7 @@ import { ActButton, confirm } from '@/components/bits'
 import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
 import { DIFFICULTIES, LOADERS, MODES, act, api, backupKeep, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
 import { locale, t } from '@/lib/i18n'
+import { unsaved } from '@/lib/unsaved'
 
 const Group = ({ legend, children, className = '' }: { legend: string; children: React.ReactNode; className?: string }) => (
   <fieldset className={`grid gap-4 rounded-xl border bg-card px-5 pt-4 pb-5 ${className}`}>
@@ -21,6 +22,27 @@ const Check = ({ name, checked, children }: { name: string; checked: boolean; ch
 export function SettingsTab({ w }: { w: Server }) {
   const [busy, setBusy] = useState(false)
   const s = w.settings
+  const [rev, setRev] = useState(0) // bumped to throw the edits away
+  const [dirty, setDirty] = useState(false)
+  const [restart, setRestart] = useState(false)
+  const form = useRef<HTMLFormElement>(null)
+  const saved = useRef(new URLSearchParams())
+  const read = () => new URLSearchParams(new FormData(form.current!) as unknown as Record<string, string>)
+  const compare = () => {
+    if (!form.current) return
+    const now = read()
+    const changed = [...new Set([...now.keys(), ...saved.current.keys()])].filter(k => now.get(k) !== saved.current.get(k))
+    unsaved.dirty = changed.length > 0
+    setDirty(changed.length > 0)
+    setRestart(changed.some(k => !['name', 'address', 'backupKeep'].includes(k)))
+  }
+  const rebase = () => { if (form.current) { saved.current = read(); compare() } }
+  // Checkboxes report their value one tick late, both for the snapshot and for a change.
+  const later = () => setTimeout(compare)
+  // key: the form picks up changes made elsewhere (e.g. whitelist on the players tab)
+  const key = JSON.stringify(w.settings) + w.name + w.memory + rev
+  useEffect(() => { const timer = setTimeout(rebase); return () => clearTimeout(timer) }, [key])
+  useEffect(() => () => { unsaved.dirty = false }, [])
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -35,6 +57,7 @@ export function SettingsTab({ w }: { w: Server }) {
     setBusy(true)
     const ok = await act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? t('Gespeichert') : t('Gespeichert. Neu starten, damit es wirkt.'))
     setBusy(false)
+    if (ok) rebase()
     // Lowered limit: offer to clean up right away.
     const keep = body.backupKeep as number
     if (!ok || !keep || keep >= backupKeep(w) && backupKeep(w) || w.backups <= keep) return
@@ -43,9 +66,12 @@ export function SettingsTab({ w }: { w: Server }) {
   }
 
   return <div className="grid max-w-2xl gap-8">
-    {/* key: the form picks up changes made elsewhere (e.g. whitelist on the players tab) */}
-    <form key={JSON.stringify(w.settings) + w.name + w.memory} onSubmit={save} className="grid gap-4">
-      <p className="text-[13px] text-muted-foreground">{t('Änderungen wirken beim nächsten Start des Servers.')}</p>
+    {/* Everything inside this frame belongs to the save button below; the boxes after it have their own. */}
+    <form key={key} ref={form} onSubmit={save} onChange={later} onClick={later} aria-labelledby="settings-title" className="grid gap-4 rounded-2xl border-2 p-3 sm:p-4">
+      <div>
+        <h2 id="settings-title" className="font-semibold">{t('Server-Einstellungen')}</h2>
+        <p className="text-[13px] text-muted-foreground">{t('„Änderungen speichern“ speichert alles in diesem Rahmen. Änderungen wirken beim nächsten Start des Servers.')}</p>
+      </div>
       <Group legend={t('Allgemein')}>
         <Field label={t('Name')}><Input name="name" defaultValue={w.name} maxLength={40} required /></Field>
         <Field label={t('RAM in GB')}><Input name="memory" type="number" min={1} max={64} step={1} required defaultValue={parseInt(w.memory)} /></Field>
@@ -80,7 +106,14 @@ export function SettingsTab({ w }: { w: Server }) {
             className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-[13px] shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" />
         </Field>
       </Group>
-      <div><Button type="submit" disabled={busy}>{t('Änderungen speichern')}</Button></div>
+      <div className={`flex flex-wrap items-center gap-3 ${dirty ? 'sticky bottom-3 z-10 rounded-xl border bg-popover p-3 shadow-lg' : ''}`}>
+        {dirty && <p role="status" className="min-w-0 flex-1 basis-48 text-sm">
+          <span className="font-medium">{t('Ungespeicherte Änderungen')}</span>
+          {restart && w.status !== 'stopped' && <span className="block text-[13px] text-muted-foreground">{t('Wirkt erst nach einem Neustart.')}</span>}
+        </p>}
+        {dirty && <Button type="button" variant="outline" className="min-h-11" onClick={() => setRev(rev + 1)}>{t('Verwerfen')}</Button>}
+        <Button type="submit" className="min-h-11" disabled={busy || !dirty}>{t('Änderungen speichern')}</Button>
+      </div>
     </form>
 
     {!w.modpack && <Software w={w} />}
@@ -95,6 +128,7 @@ export function SettingsTab({ w }: { w: Server }) {
           title: t('„{name}“ löschen?', w), text: t('Der Server wird gestoppt und gelöscht. Wiederherstellen geht nur noch aus einem Backup im Ordner backups/.'), ok: t('Server löschen'), danger: true,
           toggle: list.length ? { label: list.length === 1 ? t('Auch das Backup löschen ({mb} MB)', { mb }) : t('Auch alle Backups löschen ({n} Backups, {mb} MB)', { n: list.length, mb }), warning: t('Server, Welt und alle Backups werden endgültig gelöscht. Nichts davon ist wiederherstellbar.'), onChange: on => { backups = on } } : undefined,
         })) return
+        unsaved.dirty = false // the form goes away with the server
         if (await act(() => api(`/api/servers/${w.id}${backups ? '?backups=1' : ''}`, { method: 'DELETE' }), t('Server gelöscht'))) location.hash = '#/'
       }}>{t('Server löschen …')}</ActButton></div>
     </Group>
