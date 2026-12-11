@@ -4,11 +4,12 @@ import { Input } from '@/components/ui/input'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { Switch } from '@/components/ui/switch'
 import { ActButton, confirm } from '@/components/bits'
+import { PlayerHead } from '@/components/PlayerHead'
 import { Select } from '@/components/CreateServerDialog'
 import { act, api, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
-type Players = { online: string[]; whitelist: string[]; ops: string[] }
+type Players = { online: string[]; whitelist: string[]; ops: string[]; banned: string[] }
 
 /** Bordered list, shared by several tabs. */
 export const List = ({ children, className = '' }: { children: React.ReactNode; className?: string }) =>
@@ -53,7 +54,7 @@ export function PlayersTab({ w }: { w: Server }) {
   if (!p) return <p className="text-[13px] text-muted-foreground">{t('Lade …')}</p>
   if ('error' in p) return <p className="text-[13px] text-destructive">{p.error}</p>
   const list = (names: string[], remove?: string) => names.length
-    ? names.map(n => <Row key={n}><span className="flex-1">{n}</span>{remove && running && <ActButton size="sm" variant="outline" run={() => player(remove, n)}>{t('Entfernen')}</ActButton>}</Row>)
+    ? names.map(n => <Row key={n}><PlayerHead name={n} /><span className="min-w-0 flex-1 truncate">{n}</span>{remove && running && <ActButton size="sm" variant="outline" run={() => player(remove, n)}>{remove === 'pardon' ? t('Entbannen') : t('Entfernen')}</ActButton>}</Row>)
     : <Empty>{t('Niemand')}</Empty>
   const isOp = (n: string) => p.ops.some(o => o.toLowerCase() === n.toLowerCase())
   const actions = (n: string) => [
@@ -79,6 +80,7 @@ export function PlayersTab({ w }: { w: Server }) {
       <h3 className="mb-2 font-semibold">{t('Online ({n})', { n: p.online.length })}</h3>
       <List>
         {p.online.map(n => <Row key={n}>
+          <PlayerHead name={n} />
           <span className="min-w-0 flex-1 truncate">{n}{isOp(n) && <span className="ml-2 text-xs text-muted-foreground">OP</span>}</span>
           <span className="hidden gap-2 sm:flex">{actions(n).map(([a, label]) => <ActButton key={a} size="sm" variant={a === 'ban' ? 'destructive' : 'outline'} run={() => player(a, n)}>{label}</ActButton>)}</span>
           {/* Phones get one menu instead of three buttons. */}
@@ -93,6 +95,9 @@ export function PlayersTab({ w }: { w: Server }) {
     <div className="grid gap-5 md:grid-cols-2">
       <div><h3 className="mb-2 font-semibold">Whitelist {w.settings.whitelist ? '' : t('(aus)')}</h3><List>{list(p.whitelist, 'whitelist remove')}</List></div>
     </div>
-    <div><h3 className="mb-2 font-semibold">{t('Operatoren')}</h3><List>{list(p.ops, 'deop')}</List></div>
+    <div className="grid gap-5 md:grid-cols-2">
+      <div><h3 className="mb-2 font-semibold">{t('Operatoren')}</h3><List>{list(p.ops, 'deop')}</List></div>
+      <div><h3 className="mb-2 font-semibold">{t('Gebannt')}</h3><List>{list(p.banned, 'pardon')}</List></div>
+    </div>
   </div>
 }

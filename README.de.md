@@ -126,6 +126,8 @@ Eigene `.jar`-Dateien lädst du im selben Tab hoch. Im Modpack für Freunde sind
 
 Änderungen greifen beim nächsten Start des Servers.
 
+Die Spielerköpfe im Tab „Spieler“ kommen von mc-heads.net, dein Browser schickt dafür die Spielernamen dorthin.
+
 ## Backups
 
 Ein Backup entsteht automatisch, wenn du einen Server stoppst, und alle 6 Stunden, solange er läuft. Pro Server bleiben die letzten 10 erhalten (die Anzahl stellst du je Server in den Einstellungen ein, 0 behält alle), im Ordner `backups/` neben dieser README. Zurückspielen geht im Tab Backups, aber nur bei gestopptem Server. Den aktuellen Stand sichert das Dashboard vorher noch einmal. Beim Löschen eines Servers kannst du wählen, ob seine Backups mit gelöscht werden.

@@ -126,6 +126,8 @@ You upload your own `.jar` files in the same tab. They are not part of the modpa
 
 Changes take effect on the next server start.
 
+Player heads on the Players tab come from mc-heads.net, so your browser sends the player names there.
+
 ## Backups
 
 A backup is made automatically when you stop a server, and every 6 hours while it runs. The last 10 per server are kept (you can change the number per server in its settings, 0 keeps all), in the `backups/` folder next to this README. You restore them in the Backups tab, but only while the server is stopped. When deleting a server you can choose to delete its backups too. The dashboard saves the current state once more before restoring.

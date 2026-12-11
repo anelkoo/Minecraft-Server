@@ -212,6 +212,7 @@ app.get('/api/servers/:id/players', async (req, res) => {
     online: (await status(w.id)) === 'running' ? await onlineNames(w) : [],
     whitelist: readJson(`${serverDir(w.id)}/whitelist.json`).map((p: any) => p.name),
     ops: readJson(`${serverDir(w.id)}/ops.json`).map((p: any) => p.name),
+    banned: readJson(`${serverDir(w.id)}/banned-players.json`).map((p: any) => p.name),
   });
 });
 
