@@ -24,6 +24,15 @@ export const ROUTES: [string, string, Rule][] = [
   ['GET', '/api/orphan-backups', 'admin'],
   ['POST', '/api/playit/claim', 'admin'],
   ['POST', `${S}/tunnel`, 'admin'],
+  ['GET', '/api/users', 'admin'],
+  ['POST', '/api/users', 'admin'],
+  ['PATCH', '/api/users/:id', 'admin'],
+  ['POST', '/api/users/:id/password', 'admin'],
+  ['DELETE', '/api/users/:id', 'admin'],
+  ['POST', '/api/roles', 'admin'],
+  ['PUT', '/api/roles/:id', 'admin'],
+  ['DELETE', '/api/roles/:id', 'admin'],
+  ['PUT', `${S}/access`, 'admin'],
 
   ['PATCH', S, 'user'], // depends on what is changed, see patchNeeds
   ['POST', `${S}/:action`, ['power', 'write']],

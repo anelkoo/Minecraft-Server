@@ -71,3 +71,18 @@ test('a settings change needs the rights for what it touches', () => {
   assert.deepEqual(patchNeeds({ backupKeep: 1 }, 10), ['backups', 'settings']);
   assert.deepEqual(patchNeeds({}, 10), ['settings']);
 });
+
+test('the admin manages users and roles, hashes never leave the server', async () => {
+  const chef = auth.accounts().users.find(u => u.name === 'chef')!;
+  const cookie = `session=${auth.newSession(chef.id)}`;
+  assert.equal((await call('POST', '/api/users', cookie, { name: 'neu', password: 'geheim123', isAdmin: 'ja' })).status, 200);
+  const list = await (await call('GET', '/api/users', cookie)).text();
+  assert.doesNotMatch(list, /scrypt|passwordHash/);
+  const neu = JSON.parse(list).users.find((u: any) => u.name === 'neu');
+  assert.equal(neu.isAdmin, false);
+  const role = await (await call('POST', '/api/roles', cookie, { name: 'Test', rights: { logs: 'read' } })).json();
+  assert.deepEqual(role.rights, { logs: 'read', status: 'read' });
+  assert.equal((await call('PATCH', `/api/users/${chef.id}`, cookie, { isAdmin: false })).status, 400);
+  assert.equal((await call('DELETE', `/api/users/${neu.id}`, cookie)).status, 200);
+  assert.equal((await call('DELETE', `/api/roles/${role.id}`, cookie)).status, 200);
+});

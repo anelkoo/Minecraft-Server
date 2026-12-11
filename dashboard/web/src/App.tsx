@@ -16,6 +16,7 @@ import { useStatus } from '@/lib/api'
 import { lang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { PasswordDialog } from '@/components/PasswordDialog'
+import { UsersPage } from '@/components/UsersPage'
 import { chooseLang, signOut, toggleCalm, useMe } from '@/lib/session'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
@@ -28,6 +29,16 @@ function useRoute() {
     return () => removeEventListener('hashchange', on)
   }, [])
   return id
+}
+
+function useUsersRoute() {
+  const [on, setOn] = useState(() => location.hash === '#/users')
+  useEffect(() => {
+    const change = () => setOn(location.hash === '#/users')
+    addEventListener('hashchange', change)
+    return () => removeEventListener('hashchange', change)
+  }, [])
+  return on
 }
 
 export default function App() {
@@ -44,6 +55,7 @@ export default function App() {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
   const server = s?.servers.find(w => w.id === id)
+  const users = useUsersRoute() && me.isAdmin
 
   useEffect(() => { if (s && id && !server) location.hash = '#/' }, [s, id, server]) // deleted server or bad link
   useEffect(() => { document.title = server ? `${server.name} · McServer` : 'McServer' }, [server])
@@ -62,7 +74,8 @@ export default function App() {
           <GrassBlock /><AnimatedGradientText colorFrom="var(--color-foreground)" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
         </a>
         <nav aria-label={t('Navigation')} className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
-          <NavLink href="#/" current={!id}>{t('Übersicht')}</NavLink>
+          <NavLink href="#/" current={!id && !users}>{t('Übersicht')}</NavLink>
+          {me.isAdmin && <NavLink href="#/users" current={users}>{t('Nutzer und Rollen')}</NavLink>}
           <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('Server')}</p>
           {s?.servers.map(w => (
             <NavLink key={w.id} href={`#/server/${w.id}`} current={w.id === id}>
@@ -82,9 +95,10 @@ export default function App() {
         </GlassSystemProvider>}
         </div>
         {/* Phones have no server list in the sidebar; this picker takes its place. */}
-        {s && <NativeSelect aria-label={t('Server wählen')} value={server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
-          onChange={e => { location.hash = e.target.value ? `#/server/${e.target.value}` : '#/' }}>
+        {s && <NativeSelect aria-label={t('Server wählen')} value={users ? 'users' : server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
+          onChange={e => { const v = e.target.value; location.hash = v === 'users' ? '#/users' : v ? `#/server/${v}` : '#/' }}>
           <NativeSelectOption value="">{t('Übersicht')}</NativeSelectOption>
+          {me.isAdmin && <NativeSelectOption value="users">{t('Nutzer und Rollen')}</NativeSelectOption>}
           {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ` · ${t('läuft')}` : ''}</NativeSelectOption>)}
         </NativeSelect>}
         {s && (me.isAdmin || s.playit.connected) && <Playit s={s} />}
@@ -123,7 +137,8 @@ export default function App() {
               {t('Die Minecraft-EULA ist nicht akzeptiert. Führe')} <code className="font-mono text-sm">scripts/install</code> {t('erneut aus, sonst starten keine Server.')}
             </p>
           )}
-          {!s ? <p className="text-muted-foreground">{t('Lade …')}</p>
+          {users ? <UsersPage />
+            : !s ? <p className="text-muted-foreground">{t('Lade …')}</p>
             : server ? <ServerDetail key={server.id} s={s} w={server} />
             : <Overview s={s} onCreate={() => setCreating(true)} />}
         </div>

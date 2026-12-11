@@ -70,6 +70,30 @@ app.post('/api/me/password', async (req, res) => {
   await auth.setPassword(user.id, req.body?.password);
   signIn(req, res, user); // this browser stays signed in
 });
+// Managing users and roles; access.ts lets only admins in here.
+app.get('/api/users', (_req, res) => {
+  const { users, roles, grants } = auth.accounts();
+  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin })), roles, grants }); // never the hashes
+});
+app.post('/api/users', async (req, res) => {
+  await auth.createUser(req.body?.name, req.body?.password, req.body?.isAdmin === true);
+  res.json({ ok: true });
+});
+app.patch('/api/users/:id', (req, res) => { auth.setAdmin(req.params.id, req.body?.isAdmin === true); res.json({ ok: true }); });
+app.post('/api/users/:id/password', async (req, res) => {
+  await auth.setPassword(req.params.id, req.body?.password);
+  if (req.params.id === res.locals.user.id) return signIn(req, res, res.locals.user); // keep the own browser signed in
+  res.json({ ok: true });
+});
+app.delete('/api/users/:id', (req, res) => { auth.deleteUser(req.params.id); res.json({ ok: true }); });
+app.post('/api/roles', (req, res) => { res.json(auth.saveRole(undefined, req.body?.name, req.body?.rights)); });
+app.put('/api/roles/:id', (req, res) => { res.json(auth.saveRole(req.params.id, req.body?.name, req.body?.rights)); });
+app.delete('/api/roles/:id', (req, res) => { auth.deleteRole(req.params.id); res.json({ ok: true }); });
+app.put('/api/servers/:id/access', (req, res) => {
+  const roleId = req.body?.roleId;
+  auth.setGrant(String(req.body?.userId ?? ''), getServer(req.params.id).id, roleId ? String(roleId) : null);
+  res.json({ ok: true });
+});
 app.post('/api/me/prefs', (req, res) => {
   const prefs = auth.getUser(res.locals.user.id).prefs;
   const { lang, calm } = req.body ?? {};

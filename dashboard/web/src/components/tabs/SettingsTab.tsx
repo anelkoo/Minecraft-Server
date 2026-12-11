@@ -8,6 +8,7 @@ import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
 import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
 import { useMe } from '@/lib/session'
+import { Access } from '@/components/UsersPage'
 import { DIFFICULTIES, LOADERS, MODES, may, act, api, backupKeep, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
 import { locale, t } from '@/lib/i18n'
 import { unsaved } from '@/lib/unsaved'
@@ -120,6 +121,8 @@ export function SettingsTab({ w }: { w: Server }) {
     </form>
 
     {!w.modpack && <Software w={w} />}
+
+    {admin && <Access w={w} />}
 
     {admin && <Group legend={t('Server löschen')} className="border-destructive/30">
       <p className="text-[13px] text-muted-foreground">{t('Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner backups/ bleiben erhalten, außer du wählst beim Löschen etwas anderes.')}</p>
