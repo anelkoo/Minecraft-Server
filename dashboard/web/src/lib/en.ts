@@ -119,6 +119,7 @@ const EN: Record<string, string> = {
   '0 = unbegrenzt.': '0 = unlimited.',
   'Vorhanden: {n}, zusammen {mb} MB.': 'Existing: {n}, {mb} MB in total.',
   'Alte Backups jetzt löschen?': 'Delete old backups now?',
+  'Ein älteres Backup ist mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.': 'One older backup is more than set. If you do not delete it now, that happens at the next backup.',
   '{n} ältere Backups sind mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.': '{n} older backups are more than set. If you do not delete them now, that happens at the next backup.',
   'Jetzt löschen': 'Delete now',
   'Anzahl der Backups muss zwischen 0 und 1000 liegen': 'The number of backups must be between 0 and 1000',

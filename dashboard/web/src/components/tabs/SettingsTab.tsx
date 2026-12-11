@@ -61,7 +61,7 @@ export function SettingsTab({ w }: { w: Server }) {
     // Lowered limit: offer to clean up right away.
     const keep = body.backupKeep as number
     if (!ok || !keep || keep >= backupKeep(w) && backupKeep(w) || w.backups <= keep) return
-    if (!await confirm({ title: t('Alte Backups jetzt löschen?'), text: t('{n} ältere Backups sind mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.', { n: w.backups - keep }), ok: t('Jetzt löschen'), danger: true })) return
+    if (!await confirm({ title: t('Alte Backups jetzt löschen?'), text: w.backups - keep === 1 ? t('Ein älteres Backup ist mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.') : t('{n} ältere Backups sind mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.', { n: w.backups - keep }), ok: t('Jetzt löschen'), danger: true })) return
     await act(() => api(`/api/servers/${w.id}/backups/prune`, { body: {} }), t('Gelöscht'))
   }
 
