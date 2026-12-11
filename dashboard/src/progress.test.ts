@@ -14,6 +14,8 @@ const log = [
 
 test('phase follows the log', () => {
   assert.equal(phaseOf(''), undefined);
+  // A repeat start has the same setup lines but downloads nothing.
+  assert.equal(phaseOf('[init] Resolving type given FABRIC\n[mc-image-helper] 11:00 INFO  : Created/updated 4 properties\n[init] Starting the Minecraft server...'), undefined);
   assert.deepStrictEqual(phaseOf(log.slice(0, 2).join('\n')), { phase: 'download' });
   assert.deepStrictEqual(phaseOf(log.slice(0, 3).join('\n')), { phase: 'mods' });
   assert.deepStrictEqual(phaseOf(log.slice(0, 4).join('\n')), { phase: 'world' });

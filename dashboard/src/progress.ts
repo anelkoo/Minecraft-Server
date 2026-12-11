@@ -24,7 +24,8 @@ export function phaseOf(log: string): Progress | undefined {
     return { phase: 'world', ...(percent ? { percent: +percent } : {}) };
   }
   if (/Loading \d+ mods|Loading server plugin|Initializing plugins/.test(log)) return { phase: 'mods' };
-  if (/\[init\]|mc-image-helper|Downloading|Installing|Unpacking/.test(log)) return { phase: 'download' };
+  // Only real download lines: the image logs its own setup steps on every start.
+  if (/Download(ing|ed)|Installing|Unpacking/.test(log)) return { phase: 'download' };
 }
 
 /** Keeps the later of two readings: the log tail can scroll past the line that named the phase. */
