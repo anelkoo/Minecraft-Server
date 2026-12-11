@@ -3,6 +3,11 @@
 const ACTIONS = ['whitelist add', 'whitelist remove', 'op', 'deop', 'kick', 'ban', 'pardon'];
 const bad = (message: string) => Object.assign(new Error(message), { status: 400 });
 
+// rcon answers 200 even when the command did nothing. Only known refusals are matched, never success texts:
+// plugins reword those.
+const REFUSED = /^(That player does not exist|Player is (already|not) whitelisted|Nothing changed\.|No player was found)/;
+export const refused = (output: string) => REFUSED.test(output);
+
 export function playerCommand(action: unknown, name: unknown, reason: unknown = '') {
   if (!ACTIONS.includes(action as string)) throw bad('Unbekannte Aktion');
   if (typeof name !== 'string' || !/^\w{3,16}$/.test(name)) throw bad('Ungültiger Spielername');

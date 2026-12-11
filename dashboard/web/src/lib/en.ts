@@ -112,6 +112,7 @@ const EN: Record<string, string> = {
   'Ändern kannst du das in den Einstellungen.': 'You can change that in the settings.',
   'Backups behalten': 'Backups to keep',
   'Port': 'Port',
+  'Minecraft meldet: {output}': 'Minecraft says: {output}',
   'Gebannt': 'Banned',
   'Grund (optional)': 'Reason (optional)',
   '{name} zum OP machen?': 'Make {name} an OP?',

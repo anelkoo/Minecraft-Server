@@ -14,7 +14,7 @@ import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed } from './guard.ts';
-import { playerCommand } from './players.ts';
+import { playerCommand, refused } from './players.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
 
@@ -221,7 +221,9 @@ app.post('/api/servers/:id/players', async (req, res) => {
   const { action, name, reason } = req.body;
   const command = playerCommand(action, name, reason);
   await requireRunning(w);
-  res.json({ output: await rcon(w.id, command) });
+  const output = await rcon(w.id, command);
+  if (refused(output)) throw bad(`Minecraft meldet: ${output}`);
+  res.json({ output });
 });
 
 // ---- Mods ----
