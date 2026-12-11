@@ -29,6 +29,8 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   else if (opts.body !== undefined) { init.body = JSON.stringify(opts.body); init.headers = { 'content-type': 'application/json' } }
   const r = await fetch(path, init)
   const j = await r.json().catch(() => ({}))
+  // The session ended (expired, signed out elsewhere): back to the login screen.
+  if (r.status === 401 && path !== '/api/login') location.reload()
   if (!r.ok) throw new Error(j.error ? tr(j.error) : t('Fehler {status}', { status: r.status }))
   return j
 }
@@ -41,8 +43,11 @@ export async function refresh() {
   subs.forEach(f => f())
 }
 export const useStatus = () => useSyncExternalStore(cb => { subs.add(cb); return () => { subs.delete(cb) } }, () => data)
-refresh()
-setInterval(refresh, 3000)
+/** Only once someone is signed in. */
+export function startStatus() {
+  refresh()
+  setInterval(refresh, 3000)
+}
 
 /** Runs an action, shows a toast for success or error, then refreshes the status. */
 export async function act(fn: () => Promise<unknown>, done?: string) {

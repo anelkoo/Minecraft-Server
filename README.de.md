@@ -87,6 +87,7 @@ Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse 
 | Was | Windows | Linux |
 |---|---|---|
 | Starten | `scripts\start.ps1` | `./scripts/start.sh` |
+| Admin-Passwort vergessen | `docker exec mcserver-dashboard-1 node src/reset-password.ts <name>` | genauso |
 | Alles stoppen (mit Backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
 | Aktualisieren | `scripts\update.ps1` | `./scripts/update.sh` |
 
@@ -143,7 +144,7 @@ docker compose
 
 Die Serverdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
 
-Das Dashboard hat keinen Login. Deshalb erreichst du es nur vom eigenen Rechner aus. Es hat vollen Zugriff auf Docker, gib Port 8080 also nicht nach außen frei. Anfragen von fremden Webseiten und unter fremden Hostnamen weist es ab.
+Das Dashboard verlangt eine Anmeldung. Beim ersten Start legst du das Admin-Konto an. Mach das gleich nach der Installation, denn wer die Seite zuerst öffnet, bekommt es. Passwörter liegen gehasht (scrypt) im Daten-Volume. Das Dashboard hat vollen Zugriff auf Docker und spricht nur HTTP, gib Port 8080 also weiterhin nicht nach außen frei. Anfragen von fremden Webseiten und unter anderen Hostnamen werden abgelehnt.
 
 Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Texte der Oberfläche laufen über `t()` aus `dashboard/web/src/lib/i18n.ts`, die englische Fassung steht in `en.ts`. Das alte Dashboard aus `dashboard/public` (reines HTML und JS, nur Deutsch) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 

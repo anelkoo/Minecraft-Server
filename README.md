@@ -87,6 +87,7 @@ The dashboard's start page shows every server as a card with its status, address
 | What | Windows | Linux |
 |---|---|---|
 | Start | `scripts\start.ps1` | `./scripts/start.sh` |
+| Forgot the admin password | `docker exec mcserver-dashboard-1 node src/reset-password.ts <name>` | the same |
 | Stop everything (with backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
 | Update | `scripts\update.ps1` | `./scripts/update.sh` |
 
@@ -143,7 +144,7 @@ docker compose
 
 The server data lives in the Docker volume `mcserver-data`, the backups in the `backups/` folder.
 
-The dashboard has no login, which is why only your own computer can reach it. It has full access to Docker, so don't expose port 8080. Requests from other websites or under other host names are rejected.
+The dashboard asks for a login. On the first start you create the admin account; do that right after the installation, because whoever opens the page first gets it. Passwords are stored hashed (scrypt) in the data volume. It has full access to Docker and speaks plain HTTP, so still don't expose port 8080. Requests from other websites or under other host names are rejected.
 
 The server code is in `dashboard/src` (TypeScript, runs without a build step). The UI is in `dashboard/web` (React, Vite, Tailwind, shadcn and Magic UI) and is built during the Docker build. For development, start the server and run `cd dashboard/web && npm install && npm run dev`; Vite forwards `/api` to port 8080. UI texts go through `t()` from `dashboard/web/src/lib/i18n.ts`, and their English versions live in `en.ts`. The old dashboard from `dashboard/public` (plain HTML and JS, German only) is kept as a backup at http://localhost:8080/alt/. Run the tests with `cd dashboard && npm test`.
 

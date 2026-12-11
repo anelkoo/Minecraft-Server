@@ -14,6 +14,8 @@ import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed } from './guard.ts';
+import * as auth from './accounts.ts';
+import { ruleFor } from './access.ts';
 import { quiet, quietStream } from './console.ts';
 import { playerCommand, refused } from './players.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
@@ -25,6 +27,53 @@ app.use(express.json());
 // New dashboard (built from web/) on /, the old one stays on /alt as a backup.
 app.use(express.static(path.join(import.meta.dirname, '../web/dist')));
 app.use('/alt', express.static(path.join(import.meta.dirname, '../public')));
+
+// Static files are served above; everything below needs a session unless access.ts says otherwise.
+app.use((req, res, next) => {
+  if (ruleFor(req.method, req.path) === 'public') return next();
+  const user = auth.sessionUser(req.headers.cookie);
+  if (!user) return res.status(401).json({ error: 'Bitte neu anmelden' });
+  res.locals.user = user;
+  next();
+});
+
+// ---- Accounts ----
+const secure = (req: express.Request) => req.secure || req.headers['x-forwarded-proto'] === 'https';
+function signIn(req: express.Request, res: express.Response, user: auth.User) {
+  res.cookie('session', auth.newSession(user.id), { httpOnly: true, sameSite: 'lax', secure: secure(req), maxAge: auth.SESSION_DAYS * 86400_000 });
+  res.json({ ok: true });
+}
+const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs } : null;
+
+app.get('/api/me', (req, res) => {
+  res.json({ setup: !auth.accounts().users.length, user: meOf(auth.sessionUser(req.headers.cookie)) });
+});
+// First start: whoever sets up the dashboard becomes its admin. Gone as soon as there is a user.
+let settingUp = false;
+app.post('/api/setup', async (req, res) => {
+  if (settingUp || auth.accounts().users.length) throw bad('Es gibt schon einen Admin');
+  settingUp = true;
+  try { signIn(req, res, await auth.createUser(req.body?.name, req.body?.password, true)); } finally { settingUp = false; }
+});
+app.post('/api/login', async (req, res) => signIn(req, res, await auth.login(req.body?.name, req.body?.password)));
+app.post('/api/logout', (req, res) => {
+  auth.endSession(req.headers.cookie);
+  res.clearCookie('session').json({ ok: true });
+});
+app.post('/api/me/password', async (req, res) => {
+  const user: auth.User = res.locals.user;
+  if (!(await auth.verifyPassword(String(req.body?.old ?? ''), user.passwordHash))) throw bad('Das bisherige Passwort stimmt nicht');
+  await auth.setPassword(user.id, req.body?.password);
+  signIn(req, res, user); // this browser stays signed in
+});
+app.post('/api/me/prefs', (req, res) => {
+  const prefs = auth.getUser(res.locals.user.id).prefs;
+  const { lang, calm } = req.body ?? {};
+  if (lang === 'de' || lang === 'en') prefs.lang = lang;
+  if (typeof calm === 'boolean') prefs.calm = calm;
+  auth.saveAccounts();
+  res.json({ ok: true });
+});
 
 const UA = { 'user-agent': 'mcserver-dashboard/1.0' };
 const API = 'https://api.modrinth.com/v2';
@@ -186,7 +235,7 @@ app.post('/api/stop-all', async (_req, res) => {
 
 // Stopping the dashboard container stops every server (with backup) and the playit agent too.
 // compose gives us stop_grace_period for this; ensureAgent starts the agent again on the next start.
-process.once('SIGTERM', async () => {
+if (process.argv[1] === import.meta.filename) process.once('SIGTERM', async () => {
   console.log('Dashboard wird beendet, stoppe alle Server ...');
   await stopAll();
   await docker.getContainer(playit.AGENT).stop().catch(() => {});
@@ -606,40 +655,45 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
   res.status(err.status ?? 500).json({ error: err.message ?? String(err) });
 });
 
-// ---- Live console over WebSocket: /ws/console/<id> ----
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers) });
-wss.on('connection', async (ws, req) => {
-  const id = req.url?.match(/^\/ws\/console\/(\w+)$/)?.[1];
-  if (!id || !state.servers.some(w => w.id === id)) return ws.close();
-  try {
-    const stream: any = await docker.getContainer(cname(id)).logs({ follow: true, stdout: true, stderr: true, tail: 300 });
-    const push = quietStream(t => ws.send(t));
-    stream.on('data', (d: Buffer) => push(d.toString()));
-    stream.on('end', () => ws.close());
-    ws.on('close', () => stream.destroy());
-  } catch {
-    ws.send('Server läuft nicht.\n');
-    ws.close();
-  }
-});
+export { app };
 
-// Player counts for the overview cards; an exec per server, so not on every 3 s poll.
-setInterval(async () => {
-  for (const w of state.servers) {
-    if ((await status(w.id)) === 'running') online.set(w.id, await onlineCount(w.id).catch(() => 0));
-    else online.delete(w.id);
-  }
-}, 10_000);
+function start() {
+  // ---- Live console over WebSocket: /ws/console/<id> ----
+  const server = http.createServer(app);
+  const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers) && !!auth.sessionUser(req.headers.cookie) });
+  wss.on('connection', async (ws, req) => {
+    const id = req.url?.match(/^\/ws\/console\/(\w+)$/)?.[1];
+    if (!id || !state.servers.some(w => w.id === id)) return ws.close();
+    try {
+      const stream: any = await docker.getContainer(cname(id)).logs({ follow: true, stdout: true, stderr: true, tail: 300 });
+      const push = quietStream(t => ws.send(t));
+      stream.on('data', (d: Buffer) => push(d.toString()));
+      stream.on('end', () => ws.close());
+      ws.on('close', () => stream.destroy());
+    } catch {
+      ws.send('Server läuft nicht.\n');
+      ws.close();
+    }
+  });
 
-// Backup running servers every 6 hours.
-setInterval(async () => {
-  for (const w of state.servers) {
-    if (busy.has(w.id) || Date.now() - (w.lastBackup ?? 0) < 6 * 3600_000) continue;
-    if ((await status(w.id)) === 'running') track(w, 'backup', () => backups.backup(w, true));
-  }
-}, 10 * 60_000);
+  // Player counts for the overview cards; an exec per server, so not on every 3 s poll.
+  setInterval(async () => {
+    for (const w of state.servers) {
+      if ((await status(w.id)) === 'running') online.set(w.id, await onlineCount(w.id).catch(() => 0));
+      else online.delete(w.id);
+    }
+  }, 10_000);
 
-playit.ensureAgent().catch(e => console.error('playit agent:', e.message));
-for (const w of state.servers) ensureServerNetwork(w).catch(e => console.error(`[${w.id}] network:`, e.message));
-server.listen(8080, () => console.log('Dashboard läuft auf http://localhost:8080'));
+  // Backup running servers every 6 hours.
+  setInterval(async () => {
+    for (const w of state.servers) {
+      if (busy.has(w.id) || Date.now() - (w.lastBackup ?? 0) < 6 * 3600_000) continue;
+      if ((await status(w.id)) === 'running') track(w, 'backup', () => backups.backup(w, true));
+    }
+  }, 10 * 60_000);
+
+  playit.ensureAgent().catch(e => console.error('playit agent:', e.message));
+  for (const w of state.servers) ensureServerNetwork(w).catch(e => console.error(`[${w.id}] network:`, e.message));
+  server.listen(8080, () => console.log('Dashboard läuft auf http://localhost:8080'));
+}
+if (process.argv[1] === import.meta.filename) start();

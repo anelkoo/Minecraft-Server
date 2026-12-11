@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Languages, Leaf, Moon, Plus, Sparkles, Sun } from 'lucide-react'
+import { KeyRound, Languages, Leaf, LogOut, Moon, Plus, Sparkles, Sun } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -16,6 +16,8 @@ import { useStatus } from '@/lib/api'
 import { lang, setLang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { setCalm } from '@/lib/calm'
+import { PasswordDialog } from '@/components/PasswordDialog'
+import { signOut, type Me } from '@/lib/session'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
 const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
@@ -29,10 +31,11 @@ function useRoute() {
   return id
 }
 
-export default function App() {
+export default function App({ me }: { me: Me }) {
   const s = useStatus()
   const id = useRoute()
   const [creating, setCreating] = useState(false)
+  const [password, setPassword] = useState(false)
   const calm = document.documentElement.classList.contains('calm')
   // Dark is the default; the choice is kept per browser.
   const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')
@@ -100,6 +103,14 @@ export default function App() {
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             <Languages className="size-4 md:size-3.5" /><span className="hidden md:inline">{lang === 'de' ? 'English' : 'Deutsch'}</span>
           </button>
+          <button type="button" onClick={() => setPassword(true)} aria-label={t('Passwort ändern')}
+            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
+            <KeyRound className="size-4 md:size-3.5" /><span className="hidden md:inline">{t('Passwort ändern')}</span>
+          </button>
+          <button type="button" onClick={signOut} aria-label={t('Abmelden')}
+            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
+            <LogOut className="size-4 md:size-3.5" /><span className="hidden min-w-0 truncate md:inline">{t('Abmelden')} ({me.name})</span>
+          </button>
         </div>
       </aside>
 
@@ -119,6 +130,7 @@ export default function App() {
       </main>
 
       <CreateServerDialog open={creating} onOpenChange={setCreating} />
+      <PasswordDialog open={password} onOpenChange={setPassword} />
       <ConfirmHost />
       <Toaster position="bottom-center" richColors theme={dark ? 'dark' : 'light'} />
     </div>
