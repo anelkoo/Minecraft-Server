@@ -195,6 +195,7 @@ app.delete('/api/servers/:id', async (req, res) => {
   fs.rmSync(serverDir(w.id), { recursive: true, force: true });
   state.servers = state.servers.filter(x => x !== w);
   save();
+  auth.dropServer(w.id);
   if (withBackups) backups.removeAll(w.id); // otherwise they are kept on purpose
   res.json({ ok: true });
 });

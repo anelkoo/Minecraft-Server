@@ -463,5 +463,8 @@ const EN: Record<string, string> = {
   'Bisheriges Passwort': 'Current password',
   'Neues Passwort': 'New password',
   'Passwort geändert': 'Password changed',
+  'Der letzte Admin muss bleiben': 'The last admin has to stay',
+  'Rolle nicht gefunden': 'Role not found',
+  'Die Rolle braucht einen Namen': 'The role needs a name',
 }
 export default EN

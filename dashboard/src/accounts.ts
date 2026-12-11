@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { DATA } from './store.ts';
+import { cleanRights, starterRoles, type Grant, type Role } from './roles.ts';
 
 const FILE = `${DATA}/accounts.json`;
 export const SESSION_DAYS = 30;
@@ -12,13 +13,15 @@ const derive = promisify(scrypt) as (password: string, salt: Buffer, length: num
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
 export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs };
 type Session = { hash: string; userId: string; expires: number };
-export type Accounts = { users: User[]; sessions: Session[] };
+export type Accounts = { users: User[]; sessions: Session[]; roles: Role[]; grants: Grant[] };
+/** Called after every change, e.g. to cut consoles of people who just lost the right. */
+export const onChange: (() => void)[] = [];
 
 let cache: Accounts | undefined, readAt = 0;
 export function accounts(): Accounts {
   const at = fs.existsSync(FILE) ? fs.statSync(FILE).mtimeMs : 0;
   if (!cache || at !== readAt) {
-    cache = { users: [], sessions: [], ...(at ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}) } as Accounts;
+    cache = { users: [], sessions: [], roles: starterRoles(), grants: [], ...(at ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}) } as Accounts;
     readAt = at;
   }
   return cache;
@@ -28,6 +31,7 @@ export function saveAccounts() {
   fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(accounts(), null, 2), { mode: 0o600 });
   fs.renameSync(`${FILE}.tmp`, FILE);
   readAt = fs.statSync(FILE).mtimeMs;
+  for (const f of onChange) f();
 }
 
 const bad = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -68,6 +72,64 @@ export async function setPassword(id: string, password: unknown) {
   const passwordHash = await hashPassword(checkPassword(password));
   getUser(id).passwordHash = passwordHash;
   dropSessions(id);
+}
+
+// ---- managing users, roles and who has which role where ----
+const keepOneAdmin = (user: User) => {
+  if (user.isAdmin && accounts().users.filter(u => u.isAdmin).length === 1) throw bad('Der letzte Admin muss bleiben');
+};
+export function setAdmin(id: string, isAdmin: boolean) {
+  const user = getUser(id);
+  if (!isAdmin) keepOneAdmin(user);
+  user.isAdmin = isAdmin;
+  saveAccounts();
+}
+export function deleteUser(id: string) {
+  keepOneAdmin(getUser(id));
+  const a = accounts();
+  a.users = a.users.filter(u => u.id !== id);
+  a.sessions = a.sessions.filter(s => s.userId !== id);
+  a.grants = a.grants.filter(g => g.userId !== id);
+  saveAccounts();
+}
+
+const getRole = (id: string) => {
+  const role = accounts().roles.find(r => r.id === id);
+  if (!role) throw bad('Rolle nicht gefunden', 404);
+  return role;
+};
+/** Creates a role (no id) or changes one. */
+export function saveRole(id: string | undefined, name: unknown, rights: unknown) {
+  const clean = String(name ?? '').trim().slice(0, 40);
+  if (!clean) throw bad('Die Rolle braucht einen Namen');
+  if (accounts().roles.some(r => r.id !== id && r.name.toLowerCase() === clean.toLowerCase())) throw bad('Diesen Namen gibt es schon');
+  const role = id ? getRole(id) : { id: randomBytes(4).toString('hex'), name: clean, rights: {} };
+  role.name = clean;
+  role.rights = cleanRights(rights);
+  if (!id) accounts().roles.push(role);
+  saveAccounts();
+  return role;
+}
+export function deleteRole(id: string) {
+  getRole(id);
+  const a = accounts();
+  a.roles = a.roles.filter(r => r.id !== id);
+  a.grants = a.grants.filter(g => g.roleId !== id);
+  saveAccounts();
+}
+
+/** One role per user and server; no role takes the access away. */
+export function setGrant(userId: string, serverId: string, roleId: string | null) {
+  getUser(userId);
+  if (roleId) getRole(roleId);
+  const a = accounts();
+  a.grants = a.grants.filter(g => g.userId !== userId || g.serverId !== serverId);
+  if (roleId) a.grants.push({ userId, serverId, roleId });
+  saveAccounts();
+}
+export function dropServer(serverId: string) {
+  accounts().grants = accounts().grants.filter(g => g.serverId !== serverId);
+  saveAccounts();
 }
 
 // ---- sessions ----
