@@ -26,7 +26,15 @@ export function PlayersTab({ w }: { w: Server }) {
   const running = w.status === 'running'
 
   // Files on disk update a moment after the command.
-  const player = (a: string, n: string) => act(() => api(`/api/servers/${w.id}/players`, { body: { action: a, name: n } }), t('Erledigt')).then(() => setTimeout(load, 500))
+  const player = (a: string, n: string) => act(() => api(`/api/servers/${w.id}/players`, { body: { action: a, name: n } }), t('Erledigt')).then(ok => { setTimeout(load, 500); return ok })
+  // On success the field is free for the next name; on failure the name stays to be corrected.
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const field = name.current!
+    if (!await player(action.current!.value, field.value.trim())) return
+    field.value = ''
+    field.focus()
+  }
 
   if (!p) return <p className="text-[13px] text-muted-foreground">{t('Lade …')}</p>
   if ('error' in p) return <p className="text-[13px] text-destructive">{p.error}</p>
@@ -41,7 +49,7 @@ export function PlayersTab({ w }: { w: Server }) {
         onCheckedChange={on => act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body: { settings: { whitelist: on } } }), on ? t('Whitelist an') : t('Whitelist aus')).then(load)} />
     </div>
     {!running && <p className="rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">{t('Starte den Server, um Spieler hinzuzufügen oder zu ändern.')}</p>}
-    <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); player(action.current!.value, name.current!.value.trim()) }}>
+    <form className="flex flex-wrap gap-2" onSubmit={submit}>
       <Input ref={name} placeholder={t('Minecraft-Name')} pattern="\w{3,16}" required aria-label={t('Minecraft-Name')} disabled={!running} className="h-9 min-w-48 flex-1" />
       <Select ref={action} aria-label={t('Aktion')} disabled={!running} className="w-auto [&>select]:h-9">
         {Object.entries({ 'whitelist add': t('Zur Whitelist'), op: t('Zum OP machen'), deop: t('OP entfernen'), kick: t('Kicken'), ban: t('Bannen'), pardon: t('Entbannen') })
