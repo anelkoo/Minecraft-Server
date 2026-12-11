@@ -6,6 +6,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
-  // In dev, API and live console go to the dashboard server.
-  server: { proxy: { '/api': 'http://localhost:8080', '/ws': { target: 'ws://localhost:8080', ws: true } } },
+  // In dev, API and live console go to the dashboard server. The Host header stays, so it matches the Origin (src/guard.ts).
+  server: { proxy: { '/api': { target: 'http://localhost:8080' }, '/ws': { target: 'ws://localhost:8080', ws: true } } },
 })

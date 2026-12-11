@@ -13,10 +13,12 @@ import * as logs from './logs.ts';
 import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
+import { allowed } from './guard.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
 
 const app = express();
+app.use((req, res, next) => (allowed(req.headers) ? next() : res.status(403).end()));
 app.use(express.json());
 // New dashboard (built from web/) on /, the old one stays on /alt as a backup.
 app.use(express.static(path.join(import.meta.dirname, '../web/dist')));
@@ -599,7 +601,7 @@ app.use((err: any, _req: express.Request, res: express.Response, _next: express.
 
 // ---- Live console over WebSocket: /ws/console/<id> ----
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers) });
 wss.on('connection', async (ws, req) => {
   const id = req.url?.match(/^\/ws\/console\/(\w+)$/)?.[1];
   if (!id || !state.servers.some(w => w.id === id)) return ws.close();

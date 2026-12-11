@@ -139,7 +139,7 @@ docker compose
 
 The server data lives in the Docker volume `mcserver-data`, the backups in the `backups/` folder.
 
-The dashboard has no login, which is why only your own computer can reach it. It has full access to Docker, so don't expose port 8080.
+The dashboard has no login, which is why only your own computer can reach it. It has full access to Docker, so don't expose port 8080. Requests from other websites or under other host names are rejected.
 
 The server code is in `dashboard/src` (TypeScript, runs without a build step). The UI is in `dashboard/web` (React, Vite, Tailwind, shadcn and Magic UI) and is built during the Docker build. For development, start the server and run `cd dashboard/web && npm install && npm run dev`; Vite forwards `/api` to port 8080. UI texts go through `t()` from `dashboard/web/src/lib/i18n.ts`, and their English versions live in `en.ts`. The old dashboard from `dashboard/public` (plain HTML and JS, German only) is kept as a backup at http://localhost:8080/alt/. Run the tests with `cd dashboard && npm test`.
 
