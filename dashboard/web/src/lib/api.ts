@@ -8,7 +8,7 @@ export type Pack = { name: string; mc: string; count: number; date: number; slug
 export type Server = {
   id: string; name: string; version: string; memory: string; port: number; loader?: Loader
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
-  online?: number; backups: number; error?: string; address?: string; tunnelId?: string; modpack?: string
+  online?: number; backups: number; backupBytes: number; backupKeep?: number; error?: string; address?: string; tunnelId?: string; modpack?: string
   settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean; properties?: string }
   mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]; ownPacks?: { name: string; type: string }[]
 }
@@ -130,3 +130,6 @@ export function packDone(r: { server: Server; mc: string; skipped: string[] }) {
   if (notes.length) toast.warning(`${t('Modpack ausgepackt.')} ${notes.join(' ')}`, { duration: 10000 })
   else toast.success(t('Modpack ausgepackt.'))
 }
+
+export const backupKeep = (w: Server) => w.backupKeep ?? 10
+export const keptText = (w: Server) => backupKeep(w) === 0 ? t('alle bleiben') : backupKeep(w) === 1 ? t('nur das neueste bleibt') : t('letzte {n} bleiben', { n: backupKeep(w) })

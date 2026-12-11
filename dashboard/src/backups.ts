@@ -33,10 +33,15 @@ export function checkFile(file: string) {
   return file;
 }
 
-/** Oldest files beyond `keep`, given newest-first names. */
-export const toDelete = (newestFirst: string[], keep = KEEP) => newestFirst.slice(keep);
+/** Oldest files beyond `keep`, given newest-first names. 0 keeps everything. */
+export const toDelete = (newestFirst: string[], keep = KEEP) => (keep ? newestFirst.slice(keep) : []);
 
-export async function backup(w: Server, running: boolean) {
+export function prune(w: Server) {
+  for (const old of toDelete(list(w.id).map(b => b.file), w.backupKeep ?? KEEP)) fs.rmSync(`${dir(w.id)}/${old}`);
+}
+
+/** `rotate` off: for the safety copy before a restore, which must not delete the backup being restored. */
+export async function backup(w: Server, running: boolean, rotate = true) {
   fs.mkdirSync(dir(w.id), { recursive: true });
   const file = `${new Date().toISOString().replace(/[:.]/g, '-')}.tar.gz`;
   if (running) { await rcon(w.id, 'save-off'); await rcon(w.id, 'save-all flush'); }
@@ -48,7 +53,7 @@ export async function backup(w: Server, running: boolean) {
   } finally {
     if (running) await rcon(w.id, 'save-on');
   }
-  for (const old of toDelete(list(w.id).map(b => b.file))) fs.rmSync(`${dir(w.id)}/${old}`);
+  if (rotate) prune(w);
   w.lastBackup = Date.now();
   save();
   return file;

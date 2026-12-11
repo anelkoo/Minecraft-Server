@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { ActButton, confirm } from '@/components/bits'
 import { Empty, List, Row } from '@/components/tabs/PlayersTab'
-import { act, api, type Server } from '@/lib/api'
+import { act, api, keptText, type Server } from '@/lib/api'
 import { locale, t } from '@/lib/i18n'
 
 type Backup = { file: string; time: number; size: number }
@@ -25,7 +25,7 @@ export function BackupsTab({ w }: { w: Server }) {
   }
 
   return <>
-    <p className="mb-3 text-[13px] text-muted-foreground">{t('Automatisch beim Stoppen und alle 6 Stunden, solange der Server läuft. Die letzten 10 bleiben erhalten, im Ordner')} <code className="font-mono">backups/</code>.</p>
+    <p className="mb-3 text-[13px] text-muted-foreground">{t('Automatisch beim Stoppen und alle 6 Stunden, solange der Server läuft. Im Ordner')} <code className="font-mono">backups/</code>: {keptText(w)}. {t('Ändern kannst du das in den Einstellungen.')}</p>
     <ActButton run={() => act(() => api(`/api/servers/${w.id}/backups`, { body: {} }), t('Backup läuft')).then(later)}>{t('Backup jetzt')}</ActButton>
     <List className="mt-3.5">
       {list?.map(b => <Row key={b.file}>

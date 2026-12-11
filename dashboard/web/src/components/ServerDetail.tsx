@@ -16,7 +16,7 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { LOADERS, MODES, act, api, checkFirst, copy, filesDir, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
+import { LOADERS, MODES, act, api, checkFirst, copy, filesDir, keptText, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
 // The add-ons tab is named after what the server's software loads; its key stays "mods".
@@ -66,7 +66,7 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
         <Stat label={t('Spieler online')} value={w.online ?? '–'} sub={t('von max. {n}', { n: w.settings.maxPlayers })} />
         <Stat label={t('Arbeitsspeicher')} value={w.memory} />
         <Stat label={t('Version')} value={versionText(w)} sub={LOADERS[loaderOf(w)].kind === 'none' ? `${[...(w.extras ?? []), ...(w.ownPacks ?? [])].filter(e => e.type === 'datapack').length} ${t('Datenpakete')}` : `${w.mods.length} ${plugins(loaderOf(w)) ? 'Plugins' : 'Mods'}`} />
-        <Stat label={t('Backups')} value={w.backups} sub={t('letzte 10 bleiben')} />
+        <Stat label={t('Backups')} value={w.backups} sub={keptText(w)} />
       </div>
 
       <Addresses s={s} w={w} />

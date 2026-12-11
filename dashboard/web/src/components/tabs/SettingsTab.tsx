@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
 import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
-import { DIFFICULTIES, LOADERS, MODES, act, api, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
+import { DIFFICULTIES, LOADERS, MODES, act, api, backupKeep, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
 import { locale, t } from '@/lib/i18n'
 
 const Group = ({ legend, children, className = '' }: { legend: string; children: React.ReactNode; className?: string }) => (
@@ -26,15 +26,20 @@ export function SettingsTab({ w }: { w: Server }) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const body: Record<string, unknown> = {
-      name: f.get('name'), memory: `${f.get('memory')}G`, address: f.get('address'),
+      name: f.get('name'), memory: `${f.get('memory')}G`, address: f.get('address'), backupKeep: Number(f.get('backupKeep')),
       settings: {
         mode: f.get('mode'), difficulty: f.get('difficulty'), maxPlayers: f.get('maxPlayers'), motd: f.get('motd'), seed: f.get('seed'),
         whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode'), properties: f.get('properties'),
       },
     }
     setBusy(true)
-    await act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? t('Gespeichert') : t('Gespeichert. Neu starten, damit es wirkt.'))
+    const ok = await act(() => api(`/api/servers/${w.id}`, { method: 'PATCH', body }), w.status === 'stopped' ? t('Gespeichert') : t('Gespeichert. Neu starten, damit es wirkt.'))
     setBusy(false)
+    // Lowered limit: offer to clean up right away.
+    const keep = body.backupKeep as number
+    if (!ok || !keep || keep >= backupKeep(w) && backupKeep(w) || w.backups <= keep) return
+    if (!await confirm({ title: t('Alte Backups jetzt löschen?'), text: t('{n} ältere Backups sind mehr als eingestellt. Ohne Löschen jetzt passiert das beim nächsten Backup.', { n: w.backups - keep }), ok: t('Jetzt löschen'), danger: true })) return
+    await act(() => api(`/api/servers/${w.id}/backups/prune`, { body: {} }), t('Gelöscht'))
   }
 
   return <div className="grid max-w-2xl gap-8">
@@ -62,6 +67,11 @@ export function SettingsTab({ w }: { w: Server }) {
         <Check name="onlineMode" checked={s.onlineMode}>{t('Nur gekaufte Accounts (online-mode)')}</Check>
         <Field label={t('Adresse für Freunde')} hint={t('Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu {ip} Port 25565 an und trag die Adresse hier ein. LAN-Port: {port}.', { ip: `10.77.1.${w.port - 25555}`, port: w.port })}>
           <Input name="address" defaultValue={w.address} placeholder={t('z.B. abc-xyz.gl.joinmc.link')} />
+        </Field>
+      </Group>
+      <Group legend={t('Backups')}>
+        <Field label={t('Backups behalten')} hint={`${t('0 = unbegrenzt.')} ${t('Vorhanden: {n}, zusammen {mb} MB.', { n: w.backups, mb: (w.backupBytes / 1024 ** 2).toLocaleString(locale(), { maximumFractionDigits: 1 }) })}`}>
+          <Input name="backupKeep" type="number" min={0} max={1000} step={1} required defaultValue={backupKeep(w)} />
         </Field>
       </Group>
       <Group legend="server.properties">

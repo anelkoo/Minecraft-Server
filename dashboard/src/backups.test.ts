@@ -7,6 +7,13 @@ const { state } = await import('./store.ts');
 const fs = await import('node:fs');
 const { envFor } = await import('./docker.ts');
 
+test('rotation: custom limits, 0 keeps everything', () => {
+  const files = ['e', 'd', 'c', 'b', 'a'];
+  assert.deepStrictEqual(toDelete(files, 3), ['b', 'a']);
+  assert.deepStrictEqual(toDelete(files, 0), []);
+  assert.deepStrictEqual(toDelete(files, 9), []);
+});
+
 test('rotation keeps the newest 10', () => {
   const files = Array.from({ length: 12 }, (_, i) => `b${12 - i}.tar.gz`);
   assert.deepStrictEqual(toDelete(files), ['b2.tar.gz', 'b1.tar.gz']);

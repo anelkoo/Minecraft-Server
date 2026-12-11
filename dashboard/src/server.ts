@@ -43,7 +43,8 @@ async function modrinth(url: string, body?: unknown, tries = 3): Promise<any> {
 const online = new Map<string, number>(); // players online per running server, refreshed in the background
 async function view(w: Server) {
   const s = busy.get(w.id) ?? await status(w.id);
-  return { ...w, status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: backups.list(w.id).length, error: errors.get(w.id) };
+  const saved = backups.list(w.id);
+  return { ...w, status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: saved.length, backupBytes: saved.reduce((sum, b) => sum + b.size, 0), error: errors.get(w.id) };
 }
 
 // For Docker's HEALTHCHECK: healthy only if the dashboard answers and can reach Docker.
@@ -74,6 +75,11 @@ function applySettings(w: Server, b: any) {
     const gb = /^(\d{1,2})G$/.exec(b.memory)?.[1];
     if (!gb || +gb < 1 || +gb > 64) throw bad('RAM muss zwischen 1 und 64 GB liegen');
     w.memory = b.memory;
+  }
+  if ('backupKeep' in b) {
+    const n = Number(b.backupKeep);
+    if (b.backupKeep === '' || !Number.isInteger(n) || n < 0 || n > 1000) throw bad('Anzahl der Backups muss zwischen 0 und 1000 liegen');
+    w.backupKeep = n;
   }
   if ('address' in b) w.address = str(b.address, 120);
   if ('modpack' in b) w.modpack = b.modpack ? str(b.modpack, 120) : undefined;
@@ -473,12 +479,20 @@ app.post('/api/servers/:id/backups', async (req, res) => {
   res.json({ ok: true });
 });
 
+// Deletes the backups beyond the server's limit now instead of at the next backup.
+app.post('/api/servers/:id/backups/prune', async (req, res) => {
+  const w = getServer(req.params.id);
+  if (busy.has(w.id)) throw bad(`Server ist gerade beschäftigt (${busy.get(w.id)})`);
+  backups.prune(w);
+  res.json({ ok: true });
+});
+
 app.post('/api/servers/:id/backups/:file/restore', async (req, res) => {
   const w = getServer(req.params.id);
   if ((await status(w.id)) !== 'stopped' || busy.has(w.id)) throw bad('Server zuerst stoppen');
   backups.checkFile(req.params.file);
   // Safety copy of the current state first, so a wrong restore can be undone.
-  track(w, 'backup', async () => { await backups.backup(w, false); await backups.restore(w, req.params.file); });
+  track(w, 'backup', async () => { await backups.backup(w, false, false); await backups.restore(w, req.params.file); backups.prune(w); });
   res.json({ ok: true });
 });
 

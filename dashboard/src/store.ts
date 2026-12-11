@@ -34,6 +34,7 @@ export type Server = {
   packs?: { name: string; mc: string; count: number; date: number; slug?: string; slugs?: string[]; jars?: string[]; uses?: string[]; usesJars?: string[] }[]; // unpacked modpacks: slugs/jars = what this pack added, uses/usesJars = everything in it
   modpack?: string;                                // Modrinth slug or /data/modpack.mrpack
   tunnelId?: string; address?: string; lastBackup?: number;
+  backupKeep?: number;                             // how many backups stay, missing = 10, 0 = all
 };
 
 export const state: { servers: Server[] } = fs.existsSync(FILE)
