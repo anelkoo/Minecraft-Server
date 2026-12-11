@@ -100,7 +100,7 @@ export function ActButton({ run, ...props }: Omit<ComponentProps<typeof Button>,
 
 // ---- confirm(): a promise-based dialog, rendered once by <ConfirmHost /> ----
 /** `toggle` = an extra switch (off at first); while it is on, `warning` replaces the text and the button turns solid red. */
-type Ask = { title: string; text: string; ok: string; danger?: boolean; toggle?: { label: string; warning: string; onChange: (on: boolean) => void } }
+type Ask = { title: string; text: string; ok: string; danger?: boolean; toggle?: { label: string; warning: string; onChange: (on: boolean) => void }; input?: { label: string; onChange: (value: string) => void } }
 let show: ((a: Ask & { resolve: (v: boolean) => void }) => void) | undefined
 export const confirm = (a: Ask) => new Promise<boolean>(resolve => show?.({ ...a, resolve }))
 
@@ -119,6 +119,9 @@ export function ConfirmHost() {
         </DialogHeader>
         {ask?.toggle && <Label className="min-h-11 gap-3 font-normal">
           <Switch checked={on} onCheckedChange={v => { setOn(v); ask.toggle!.onChange(v) }} />{ask.toggle.label}
+        </Label>}
+        {ask?.input && <Label className="grid gap-1.5 text-[13px] font-normal text-muted-foreground">{ask.input.label}
+          <Input maxLength={100} onChange={e => ask.input!.onChange(e.target.value)} />
         </Label>}
         <DialogFooter>
           {/* Cancel has the focus, so Enter never flips the switch or deletes anything. */}

@@ -14,6 +14,7 @@ import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed } from './guard.ts';
+import { playerCommand } from './players.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
 
@@ -214,14 +215,12 @@ app.get('/api/servers/:id/players', async (req, res) => {
   });
 });
 
-const PLAYER_ACTIONS = ['whitelist add', 'whitelist remove', 'op', 'deop', 'kick', 'ban', 'pardon'];
 app.post('/api/servers/:id/players', async (req, res) => {
   const w = getServer(req.params.id);
-  const { action, name } = req.body;
-  if (!PLAYER_ACTIONS.includes(action)) throw bad('Unbekannte Aktion');
-  if (!/^\w{3,16}$/.test(name ?? '')) throw bad('Ungültiger Spielername');
+  const { action, name, reason } = req.body;
+  const command = playerCommand(action, name, reason);
   await requireRunning(w);
-  res.json({ output: await rcon(w.id, `${action} ${name}`) });
+  res.json({ output: await rcon(w.id, command) });
 });
 
 // ---- Mods ----
