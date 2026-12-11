@@ -17,12 +17,12 @@ export function Playit({ s }: { s: Status }) {
   )
   // Connected: one quiet line, nothing to do.
   if (p.connected) return (
-    <p aria-live="polite" className="order-4 flex shrink-0 items-center gap-2 px-2 text-xs text-muted-foreground md:order-none">
+    <p aria-live="polite" className="order-3 flex w-full items-center gap-2 px-2 md:w-auto text-xs text-muted-foreground md:order-none">
       <span aria-hidden className="size-1.5 rounded-full bg-success shadow-[0_0_8px_var(--color-success)]" />{t('Online über playit.gg')}
     </p>
   )
   return (
-    <section aria-live="polite" className="order-4 flex w-full flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 text-[13px] text-muted-foreground md:order-none md:flex-col md:items-start md:p-3">
+    <section aria-live="polite" className="order-3 flex w-full flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 text-[13px] text-muted-foreground md:order-none md:flex-col md:items-start md:p-3">
       {p.claim?.status === 'waiting' ? <>
           {badge('bg-amber/15 text-amber', 'bg-amber', t('Warte auf Bestätigung'))}
           <p>{t('Öffne')} <a className="text-primary underline-offset-4 hover:underline" href={p.claim.url} target="_blank" rel="noopener">{t('den Bestätigungslink')}</a>{t(', melde dich an und bestätige.')}</p>

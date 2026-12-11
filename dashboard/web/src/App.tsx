@@ -53,7 +53,7 @@ export default function App() {
         <div className="blob -bottom-[min(12rem,22vw)] left-1/4 size-[min(34rem,52vw)]" />
         <div className="blob top-1/2 left-1/2 size-[min(28rem,45vw)]" />
       </div>
-      <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
+      <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-x-1 gap-y-2 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
           <GrassBlock /><AnimatedGradientText colorFrom="var(--color-foreground)" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
         </a>
@@ -70,22 +70,22 @@ export default function App() {
           {s && !s.servers.length && <p className="px-2.5 py-1.5 text-sm text-muted-foreground">{t('Noch keine')}</p>}
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
-        <div className="order-2 md:order-none">
+        <div className="order-1 ml-auto md:order-none md:ml-0">
         <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
           <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
-            <span className="inline-flex items-center gap-1.5"><Plus className="size-4" />{t('Neuer Server')}</span>
+            <span className="flex items-center gap-1.5"><Plus className="size-4" /><span className="max-md:sr-only">{t('Neuer Server')}</span></span>
           </GlassButton>
         </GlassSystemProvider>
         </div>
         {/* Phones have no server list in the sidebar; this picker takes its place. */}
-        {s && <NativeSelect aria-label={t('Server wählen')} value={server ? server.id : ''} className="order-3 min-w-0 flex-1 md:hidden [&>select]:h-9"
+        {s && <NativeSelect aria-label={t('Server wählen')} value={server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
           onChange={e => { location.hash = e.target.value ? `#/server/${e.target.value}` : '#/' }}>
           <NativeSelectOption value="">{t('Übersicht')}</NativeSelectOption>
           {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ` · ${t('läuft')}` : ''}</NativeSelectOption>)}
         </NativeSelect>}
         {s && <Playit s={s} />}
         {/* View switches; on phones only the icons. */}
-        <div className="order-1 ml-auto flex items-center md:order-none md:ml-0 md:flex-col md:items-stretch">
+        <div className="order-2 flex items-center md:order-none md:flex-col md:items-stretch">
           <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? t('Helles Design') : t('Dunkles Design')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? t('Helles Design') : t('Dunkles Design')}</span>
