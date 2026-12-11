@@ -6,7 +6,7 @@ import { locale, t, tr } from './i18n.ts'
 export type Mod = { slug: string; title: string; clientToo?: boolean; type?: string }
 export type Pack = { name: string; mc: string; count: number; date: number; slug?: string }
 export type Server = {
-  id: string; name: string; version: string; memory: string; port: number; loader?: Loader
+  id: string; name: string; version: string; memory: string; port: number; lanIp: string; loader?: Loader
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
   online?: number; backups: number; backupBytes: number; backupKeep?: number; error?: string; address?: string; tunnelId?: string; modpack?: string
   settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean; properties?: string }

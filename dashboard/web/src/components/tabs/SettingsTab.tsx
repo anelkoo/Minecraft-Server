@@ -40,7 +40,7 @@ export function SettingsTab({ w }: { w: Server }) {
   // Checkboxes report their value one tick late, both for the snapshot and for a change.
   const later = () => setTimeout(compare)
   // key: the form picks up changes made elsewhere (e.g. whitelist on the players tab)
-  const key = JSON.stringify(w.settings) + w.name + w.memory + rev
+  const key = JSON.stringify(w.settings) + w.name + w.memory + w.port + rev
   useEffect(() => { const timer = setTimeout(rebase); return () => clearTimeout(timer) }, [key])
   useEffect(() => () => { unsaved.dirty = false }, [])
 
@@ -48,7 +48,7 @@ export function SettingsTab({ w }: { w: Server }) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const body: Record<string, unknown> = {
-      name: f.get('name'), memory: `${f.get('memory')}G`, address: f.get('address'), backupKeep: Number(f.get('backupKeep')),
+      name: f.get('name'), port: f.get('port'), memory: `${f.get('memory')}G`, address: f.get('address'), backupKeep: Number(f.get('backupKeep')),
       settings: {
         mode: f.get('mode'), difficulty: f.get('difficulty'), maxPlayers: f.get('maxPlayers'), motd: f.get('motd'), seed: f.get('seed'),
         whitelist: f.has('whitelist'), pvp: f.has('pvp'), onlineMode: f.has('onlineMode'), properties: f.get('properties'),
@@ -75,6 +75,7 @@ export function SettingsTab({ w }: { w: Server }) {
       <Group legend={t('Allgemein')}>
         <Field label={t('Name')}><Input name="name" defaultValue={w.name} maxLength={40} required /></Field>
         <Field label={t('RAM in GB')}><Input name="memory" type="number" min={1} max={64} step={1} required defaultValue={parseInt(w.memory)} /></Field>
+        <Field label={t('Port')} hint={t('Wirkt beim nächsten Start. Der playit-Tunnel bleibt gleich.')}><Input name="port" type="number" min={1024} max={65535} step={1} required defaultValue={w.port} /></Field>
       </Group>
       <Group legend={t('Spiel')}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -91,7 +92,7 @@ export function SettingsTab({ w }: { w: Server }) {
       <Group legend={t('Zugang')}>
         <Check name="whitelist" checked={s.whitelist}>{t('Whitelist (nur eingetragene Spieler)')}</Check>
         <Check name="onlineMode" checked={s.onlineMode}>{t('Nur gekaufte Accounts (online-mode)')}</Check>
-        <Field label={t('Adresse für Freunde')} hint={t('Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu {ip} Port 25565 an und trag die Adresse hier ein. LAN-Port: {port}.', { ip: `10.77.1.${w.port - 25555}`, port: w.port })}>
+        <Field label={t('Adresse für Freunde')} hint={t('Wird mit playit.gg automatisch gefüllt. Hat das nicht geklappt, leg auf playit.gg einen Minecraft-Java-Tunnel zu {ip} Port 25565 an und trag die Adresse hier ein. LAN-Port: {port}.', { ip: w.lanIp, port: w.port })}>
           <Input name="address" defaultValue={w.address} placeholder={t('z.B. abc-xyz.gl.joinmc.link')} />
         </Field>
       </Group>

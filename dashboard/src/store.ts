@@ -23,6 +23,7 @@ export type Settings = {
 export type Extra = 'shader' | 'resourcepack' | 'datapack';
 export type Server = {
   id: string; name: string; version: string; memory: string; port: number;
+  ip: number;                                      // last part of its fixed address 10.77.1.x, never changes (playit tunnels point there)
   loader?: LoaderId;                               // server software, missing = fabric
   stash?: Partial<Record<LoaderId, Parked>>;       // what was set up for another software, back when switching to it
   settings: Settings;
@@ -41,6 +42,12 @@ export const state: { servers: Server[] } = fs.existsSync(FILE)
   ? JSON.parse(fs.readFileSync(FILE, 'utf8'))
   : { servers: [] };
 
+// The address used to follow from the port; servers from then keep exactly that one.
+if (state.servers.some(w => w.ip === undefined)) {
+  for (const w of state.servers) w.ip ??= w.port - 25555;
+  save();
+}
+
 export function save() {
   fs.mkdirSync(DATA, { recursive: true });
   fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(state, null, 2));
@@ -55,10 +62,37 @@ export function getServer(id: string): Server {
   return w;
 }
 
+export function freeIp(): number {
+  const used = new Set(state.servers.map(w => w.ip));
+  let n = 10;
+  while (used.has(n)) n++;
+  if (n > 254) throw new Error('Zu viele Server');
+  return n;
+}
+
+/** Where automatic ports come from, e.g. PORT_RANGE=25565-25800. */
+export function portRange(raw = process.env.PORT_RANGE): [number, number] {
+  const m = /^\s*(\d+)\s*-\s*(\d+)\s*$/.exec(raw ?? '');
+  const [a, b] = m ? [+m[1], +m[2]] : [25565, 25800];
+  return a >= 1024 && b <= 65535 && a <= b ? [a, b] : [25565, 25800];
+}
+
 export function freePort(): number {
   const used = new Set(state.servers.map(w => w.port));
-  let p = 25565;
+  const [first, last] = portRange();
+  let p = first;
   while (used.has(p)) p++;
-  if (p > 25800) throw new Error('Zu viele Server'); // keeps the fixed IP (port - 25555) valid
+  if (p > last) throw Object.assign(new Error('Kein freier Port mehr in der Port-Range'), { status: 400 });
   return p;
+}
+
+/** A port typed by the user for server `id`. */
+export function checkPort(value: unknown, id: string): number {
+  const bad = (m: string) => Object.assign(new Error(m), { status: 400 });
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw bad('Der Port muss zwischen 1024 und 65535 liegen');
+  if (port === 8080) throw bad('Port 8080 gehört dem Dashboard');
+  const other = state.servers.find(w => w.id !== id && w.port === port);
+  if (other) throw bad(`Port ${port} nutzt schon der Server „${other.name}“`);
+  return port;
 }

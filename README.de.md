@@ -110,7 +110,9 @@ memory=10GB
 
 Im eigenen Netz geht es auch direkt über `<IP-deines-PCs>:<Port>`. Beides zeigt das Dashboard unter „LAN“ an.
 
-Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP des Servers (`10.77.1.<Port minus 25555>`, also `10.77.1.10` für Port 25565), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
+Jeder Server bekommt automatisch einen freien Port aus `PORT_RANGE` (Standard `25565-25800`, einstellbar in `.env`). Im Tab „Einstellungen“ kannst du den Port selbst festlegen.
+
+Die playit-API ist nicht offiziell dokumentiert und kann sich ändern. Klappt das automatische Anlegen nicht, leg den Tunnel auf playit.gg selbst an: Typ „Minecraft Java“, Ziel ist die feste IP des Servers (steht in den Einstellungen bei „Adresse für Freunde“), Port `25565`. Die Adresse, die playit dir gibt, trägst du unter Einstellungen bei „Adresse für Freunde“ ein. Im kostenlosen Tarif ist die Zahl der Tunnel begrenzt.
 
 ## Mods
 

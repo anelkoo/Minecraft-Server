@@ -6,8 +6,8 @@ import { randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
-import { state, save, getServer, freePort, serverDir, type Server } from './store.ts';
-import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, ensureServerNetwork } from './docker.ts';
+import { state, save, getServer, freePort, freeIp, checkPort, serverDir, type Server } from './store.ts';
+import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, serverIp, ensureServerNetwork } from './docker.ts';
 import * as backups from './backups.ts';
 import * as logs from './logs.ts';
 import * as files from './files.ts';
@@ -46,7 +46,7 @@ const online = new Map<string, number>(); // players online per running server, 
 async function view(w: Server) {
   const s = busy.get(w.id) ?? await status(w.id);
   const saved = backups.list(w.id);
-  return { ...w, status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: saved.length, backupBytes: saved.reduce((sum, b) => sum + b.size, 0), error: errors.get(w.id) };
+  return { ...w, lanIp: serverIp(w), status: s, online: s === 'running' ? online.get(w.id) : undefined, backups: saved.length, backupBytes: saved.reduce((sum, b) => sum + b.size, 0), error: errors.get(w.id) };
 }
 
 // For Docker's HEALTHCHECK: healthy only if the dashboard answers and can reach Docker.
@@ -83,6 +83,8 @@ function applySettings(w: Server, b: any) {
     if (b.backupKeep === '' || !Number.isInteger(n) || n < 0 || n > 1000) throw bad('Anzahl der Backups muss zwischen 0 und 1000 liegen');
     w.backupKeep = n;
   }
+  // Empty = leave it to the dashboard (a new server already has an automatic one).
+  if (b.port !== undefined && b.port !== '' && b.port !== null) w.port = checkPort(b.port, w.id);
   if ('address' in b) w.address = str(b.address, 120);
   if ('modpack' in b) w.modpack = b.modpack ? str(b.modpack, 120) : undefined;
   const s = b.settings ?? {};
@@ -101,7 +103,7 @@ app.post('/api/servers', async (req, res) => {
   const restoreId = req.body.restore ? backups.orphans().find(o => o.id === req.body.restore)?.id : undefined;
   if (req.body.restore && !restoreId) throw bad('Backup nicht gefunden');
   const w: Server = {
-    id: restoreId ?? randomBytes(3).toString('hex'), name: 'Neuer Server', version: '', memory: '3G', port: freePort(),
+    id: restoreId ?? randomBytes(3).toString('hex'), name: 'Neuer Server', version: '', memory: '3G', port: freePort(), ip: freeIp(),
     settings: { difficulty: 'normal', mode: 'survival', seed: '', motd: '', maxPlayers: 10, pvp: true, whitelist: false, onlineMode: true },
     mods: [], clientMods: [], jars: [], lastBackup: Date.now(),
   };

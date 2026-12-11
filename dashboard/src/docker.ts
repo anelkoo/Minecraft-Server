@@ -8,8 +8,8 @@ export const MC_IMAGE = 'itzg/minecraft-server:latest';
 export const VOLUME = 'mcserver-data';
 export const NETWORK = 'mcserver-net';
 export const cname = (id: string) => `mc-${id}`;
-/** Fixed IP per server on mcserver-net (10.77.1.10 for port 25565, ...), so playit tunnels keep their target. */
-export const serverIp = (w: Server) => `10.77.1.${w.port - 25555}`;
+/** Fixed IP per server on mcserver-net, so playit tunnels keep their target whatever the port is. */
+export const serverIp = (w: Server) => `10.77.1.${w.ip}`;
 
 export async function inspect(name: string) {
   try { return await docker.getContainer(name).inspect(); } catch { return null; }
@@ -81,7 +81,10 @@ export async function startServer(w: Server) {
     },
     NetworkingConfig: { EndpointsConfig: { [NETWORK]: { IPAMConfig: { IPv4Address: serverIp(w) } } } },
   });
-  await c.start();
+  await c.start().catch((e: Error) => {
+    if (/port is already allocated|address already in use|ports are not available/i.test(e.message)) throw new Error(`Port ${w.port} ist auf diesem PC schon belegt`);
+    throw e;
+  });
 }
 
 /** A server started before an update may sit on an older network; attach it so its playit tunnel reaches it. */

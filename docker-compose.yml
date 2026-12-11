@@ -12,6 +12,7 @@ services:
     environment:
       - EULA=${EULA:-FALSE}
       - HOST_IP=${HOST_IP:-}
+      - PORT_RANGE=${PORT_RANGE:-25565-25800} # automatic server ports come from here
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - mcdata:/data

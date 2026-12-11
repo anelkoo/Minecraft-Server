@@ -55,7 +55,7 @@ export function CreateServerDialog({ open, onOpenChange }: { open: boolean; onOp
     try {
       const { server: w, tunnelError } = await api<{ server: Server; tunnelError?: string }>('/api/servers', {
         body: {
-          name: f.get('name'), restore: f.get('restore') || undefined, loader, version: f.get('version'), memory: `${f.get('memory')}G`,
+          name: f.get('name'), port: f.get('port'), restore: f.get('restore') || undefined, loader, version: f.get('version'), memory: `${f.get('memory')}G`,
           settings: { mode: f.get('mode'), difficulty: f.get('difficulty'), seed: f.get('seed'), whitelist: f.has('whitelist') },
         },
       })
@@ -98,6 +98,7 @@ export function CreateServerDialog({ open, onOpenChange }: { open: boolean; onOp
             <Field label={t('RAM in GB')}><Input name="memory" type="number" min={1} max={64} step={1} defaultValue={LOADERS[loader].heavy ? 4 : 3} key={loader} required /></Field>
             <Field label={t('Seed (optional)')}><Input name="seed" maxLength={40} /></Field>
           </div>
+          <Field label={t('Port')}><Input name="port" type="number" min={1024} max={65535} step={1} placeholder={t('Automatisch')} /></Field>
           <Label className="font-normal"><Checkbox name="whitelist" /> {t('Whitelist: nur eingetragene Spieler dürfen rein')}</Label>
           <p className="-mt-2 text-[13px] text-muted-foreground">{t('Kannst du jederzeit im Tab „Spieler“ umschalten.')}</p>
           {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
