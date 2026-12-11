@@ -1,6 +1,5 @@
 import { Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { BorderBeam } from '@/components/ui/border-beam'
 import { BlurFade } from '@/components/ui/blur-fade'
 import { MagicCard } from '@/components/ui/magic-card'
 import { TextAnimate } from '@/components/ui/text-animate'
@@ -74,7 +73,6 @@ export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
                     </div>
                   </MagicCard>
                 </BlurFade>
-                {w.status === 'running' && <BorderBeam size={90} duration={6} colorFrom="oklch(0.723 0.192 149.6)" colorTo="oklch(0.9 0.1 150)" className="z-30 calm:hidden" />}
               </li>
             )
           })}

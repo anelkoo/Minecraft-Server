@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { MagicCard } from '@/components/ui/magic-card'
 import { NumberTicker } from '@/components/ui/number-ticker'
-import { AnimatedShinyText } from '@/components/ui/animated-shiny-text'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -27,7 +26,6 @@ export function StatusDot({ status, className }: { status: Server['status']; cla
   const tn = tone(status)
   return (
     <span aria-hidden className={cn('relative flex size-2 shrink-0', className)}>
-      {tn === 'ok' && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
       <span className={cn('relative inline-flex size-2 rounded-full', tn === 'ok' ? 'bg-success' : tn === 'busy' ? 'bg-amber' : 'bg-muted-foreground')} />
     </span>
   )
@@ -38,7 +36,7 @@ export function StatusBadge({ status }: { status: Server['status'] }) {
   return (
     <span className={cn('inline-flex h-6 items-center gap-2 rounded-full px-2.5 text-xs font-medium whitespace-nowrap',
       tn === 'ok' ? 'bg-success/15 text-success' : tn === 'busy' ? 'bg-amber/15 text-amber' : 'bg-secondary text-muted-foreground')}>
-      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{tn === 'ok' ? <AnimatedShinyText className="mx-0 text-success/80 via-white/90">{STATUS()[status]}</AnimatedShinyText> : STATUS()[status]}
+      <StatusDot status={status} className="size-1.5 [&>span]:size-1.5" />{STATUS()[status]}
     </span>
   )
 }

@@ -74,7 +74,7 @@ export function ConsoleTab({ w }: { w: Server }) {
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
         <span className="mr-auto font-mono text-xs text-muted-foreground">{w.name} — server.log</span>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground" aria-live="polite">
-          <span className={cn('size-1.5 rounded-full', live ? 'bg-success animate-pulse' : 'bg-muted-foreground')} />{live ? t('Live') : t('Getrennt')}
+          <span className={cn('size-1.5 rounded-full', live ? 'bg-success' : 'bg-muted-foreground')} />{live ? t('Live') : t('Getrennt')}
         </span>
       </div>
       <pre ref={log} tabIndex={0} aria-label={t('Server-Log')}

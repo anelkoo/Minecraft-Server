@@ -5,7 +5,6 @@ import { Toaster } from '@/components/ui/sonner'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { motion } from 'motion/react'
 import { AnimatedGridPattern } from '@/components/ui/animated-grid-pattern'
-import { AnimatedGradientText } from '@/components/ui/animated-gradient-text'
 import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { ConfirmHost, GrassBlock, StatusDot } from '@/components/bits'
 import { CreateServerDialog } from '@/components/CreateServerDialog'
@@ -62,7 +61,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen md:grid md:grid-cols-[248px_1fr]">
-      {/* Colour lights that wander around behind the glass, each on its own path. */}
+      {/* Colour lights behind the glass. */}
       <div aria-hidden className="calm:hidden pointer-events-none fixed inset-0 -z-20 overflow-hidden">
         <div className="blob -top-[min(10rem,20vw)] -left-[min(8rem,15vw)] size-[min(40rem,60vw)]" />
         <div className="blob top-1/4 -right-[min(10rem,18vw)] size-[min(36rem,55vw)]" />
@@ -71,7 +70,7 @@ export default function App() {
       </div>
       <aside className="sticky top-0 z-10 flex flex-wrap items-center gap-x-1 gap-y-2 border-b bg-sidebar px-4 py-2.5 md:h-screen md:flex-col md:flex-nowrap md:items-stretch md:gap-5 md:border-r md:border-b-0 md:px-3.5 md:py-5">
         <a href="#/" className="flex items-center gap-2.5 rounded-lg px-2 py-1 font-semibold focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
-          <GrassBlock /><AnimatedGradientText colorFrom="var(--color-foreground)" colorTo="oklch(0.72 0.19 150)">McServer</AnimatedGradientText>
+          <GrassBlock /><span className="bg-linear-to-r from-foreground to-[oklch(0.72_0.19_150)] bg-clip-text text-transparent">McServer</span>
         </a>
         <nav aria-label={t('Navigation')} className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
           <NavLink href="#/" current={!id && !users}>{t('Übersicht')}</NavLink>
@@ -88,7 +87,7 @@ export default function App() {
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
         <div className="order-1 ml-auto md:order-none md:ml-0">
-        {me.isAdmin && <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
+        {me.isAdmin && <GlassSystemProvider renderer="css" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
           <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
             <span className="flex items-center gap-1.5"><Plus className="size-4" /><span className="max-md:sr-only">{t('Neuer Server')}</span></span>
           </GlassButton>
@@ -130,7 +129,7 @@ export default function App() {
 
       <main className="relative min-w-0 overflow-clip">
         <ScrollProgress className="calm:hidden h-0.5 from-[oklch(0.58_0.21_260.84)] via-foreground to-[oklch(0.72_0.19_150)]" />
-        <AnimatedGridPattern numSquares={30} maxOpacity={0.12} duration={3} className="calm:hidden -z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
+        <AnimatedGridPattern numSquares={0} className="calm:hidden -z-10 h-[32rem] text-primary/40 [mask-image:radial-gradient(ellipse_80%_60%_at_50%_0%,white,transparent)]" />
         <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-12 md:px-10 md:pt-8">
           {s?.eula === false && (
             <p className="mb-5 rounded-xl border border-amber/25 bg-amber/10 px-4 py-3 text-amber">
