@@ -13,7 +13,8 @@ import * as logs from './logs.ts';
 import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
-import { allowed } from './guard.ts';
+import { allowed, isLocal } from './guard.ts';
+import * as remote from './remote.ts';
 import * as auth from './accounts.ts';
 import { can, patchNeeds, rightsOf, ruleFor } from './access.ts';
 import { AREAS, type Rights } from './roles.ts';
@@ -23,7 +24,7 @@ import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
 
 const app = express();
-app.use((req, res, next) => (allowed(req.headers) ? next() : res.status(403).end()));
+app.use((req, res, next) => (allowed(req.headers, remote.publicHost()) ? next() : res.status(403).end()));
 app.use(express.json());
 // New dashboard (built from web/) on /, the old one stays on /alt as a backup.
 app.use(express.static(path.join(import.meta.dirname, '../web/dist')));
@@ -42,7 +43,8 @@ app.use((req, res, next) => {
 });
 
 // ---- Accounts ----
-const secure = (req: express.Request) => req.secure || req.headers['x-forwarded-proto'] === 'https';
+// Whether the browser came over HTTPS. Not from X-Forwarded-Proto, which any client can send.
+const secure = (req: express.Request) => req.headers.host === remote.publicHost();
 function signIn(req: express.Request, res: express.Response, user: auth.User) {
   res.cookie('session', auth.newSession(user.id), { httpOnly: true, sameSite: 'lax', secure: secure(req), maxAge: auth.SESSION_DAYS * 86400_000 });
   res.json({ ok: true });
@@ -55,6 +57,7 @@ app.get('/api/me', (req, res) => {
 // First start: whoever sets up the dashboard becomes its admin. Gone as soon as there is a user.
 let settingUp = false;
 app.post('/api/setup', async (req, res) => {
+  if (!isLocal(req.headers.host)) throw denied(); // the first admin is only ever created on this computer
   if (settingUp || auth.accounts().users.length) throw bad('Es gibt schon einen Admin');
   settingUp = true;
   try { signIn(req, res, await auth.createUser(req.body?.name, req.body?.password, true)); } finally { settingUp = false; }
@@ -70,6 +73,17 @@ app.post('/api/me/password', async (req, res) => {
   await auth.setPassword(user.id, req.body?.password);
   signIn(req, res, user); // this browser stays signed in
 });
+// Access from outside (admins only).
+app.get('/api/remote', (_req, res) => { res.json(remote.status()); });
+app.post('/api/remote', async (req, res) => {
+  if (req.body?.on === true) {
+    // Never public without a login: there has to be an admin with a password.
+    if (!auth.accounts().users.some(u => u.isAdmin)) throw bad('Lege zuerst einen Admin an');
+    remote.start();
+  } else await remote.stop();
+  res.json(remote.status());
+});
+
 // Managing users and roles; access.ts lets only admins in here.
 app.get('/api/users', (_req, res) => {
   const { users, roles, grants } = auth.accounts();
@@ -279,6 +293,7 @@ if (process.argv[1] === import.meta.filename) process.once('SIGTERM', async () =
   console.log('Dashboard wird beendet, stoppe alle Server ...');
   await stopAll();
   await docker.getContainer(playit.AGENT).stop().catch(() => {});
+  await remote.stop(false); // comes back on the next start
   process.exit(0);
 });
 
@@ -700,7 +715,7 @@ export { app };
 function start() {
   // ---- Live console over WebSocket: /ws/console/<id> ----
   const server = http.createServer(app);
-  const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers) && !!auth.sessionUser(req.headers.cookie) });
+  const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers, remote.publicHost()) && !!auth.sessionUser(req.headers.cookie) });
   // Open consoles, closed as soon as their user loses the right (role changed, signed out, session over).
   const watching = new Map<{ close(): void }, { id: string; cookie?: string }>();
   const maySee = (id: string, cookie?: string) => {
@@ -744,6 +759,9 @@ function start() {
   }, 10 * 60_000);
 
   playit.ensureAgent().catch(e => console.error('playit agent:', e.message));
+  // A tunnel left over from the previous run points into a container that is gone.
+  if (remote.wanted() && auth.accounts().users.some(u => u.isAdmin)) remote.start();
+  setInterval(() => remote.watch().catch(e => console.error('tunnel:', e.message)), 10_000);
   for (const w of state.servers) ensureServerNetwork(w).catch(e => console.error(`[${w.id}] network:`, e.message));
   server.listen(8080, () => console.log('Dashboard läuft auf http://localhost:8080'));
 }

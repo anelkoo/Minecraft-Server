@@ -24,6 +24,8 @@ export const ROUTES: [string, string, Rule][] = [
   ['GET', '/api/orphan-backups', 'admin'],
   ['POST', '/api/playit/claim', 'admin'],
   ['POST', `${S}/tunnel`, 'admin'],
+  ['GET', '/api/remote', 'admin'],
+  ['POST', '/api/remote', 'admin'],
   ['GET', '/api/users', 'admin'],
   ['POST', '/api/users', 'admin'],
   ['PATCH', '/api/users/:id', 'admin'],

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
-import { act, api, type Area, type Server } from '@/lib/api'
+import { act, api, copy, type Area, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 import { useMe } from '@/lib/session'
 
@@ -61,6 +61,7 @@ export function UsersPage() {
   return <>
     <h1 className="mb-6 text-2xl font-semibold tracking-tight md:text-[26px]">{t('Nutzer und Rollen')}</h1>
     <div className="grid gap-6">
+      <RemoteAccess />
       <Card title={t('Nutzer')}>
         <ul className="divide-y rounded-lg border">
           {data.users.map(u => <li key={u.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
@@ -88,6 +89,43 @@ export function UsersPage() {
       </Card>
     </div>
   </>
+}
+
+type Remote = { status: 'off' | 'starting' | 'on' | 'error'; url?: string; error?: string; permanent: boolean }
+
+function RemoteAccess() {
+  const [remote, setRemote] = useState<Remote | null>(null)
+  const load = useCallback(() => api<Remote>('/api/remote').then(setRemote, () => {}), [])
+  useEffect(() => {
+    load()
+    const timer = setInterval(load, 3000)
+    return () => clearInterval(timer)
+  }, [load])
+  const set = async (on: boolean) => {
+    if (on && !await confirm({ title: t('Dashboard ins Internet stellen?'), text: t('Wer die Adresse kennt, sieht die Anmeldeseite. Nimm lange, eigene Passwörter für alle Konten.'), ok: t('Einschalten') })) return
+    if (!on && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'
+      && !await confirm({ title: t('Zugriff ausschalten?'), text: t('Du bist gerade selbst darüber verbunden und fliegst raus.'), ok: t('Ausschalten'), danger: true })) return
+    await act(() => api('/api/remote', { body: { on } }))
+    await load()
+  }
+  return <Card title={t('Zugriff von außen')}>
+    <p className="text-[13px] text-muted-foreground">{t('Ein Cloudflare-Tunnel macht das Dashboard über HTTPS erreichbar, ohne Portfreigabe am Router.')} {remote && !remote.permanent && t('Die Adresse ist bei jedem Einschalten und Neustart eine andere. Cloudflare gibt dafür keine Garantie.')}</p>
+    {!remote ? <p className="text-muted-foreground">{t('Lade …')}</p> : <>
+      <p role="status" className="text-sm">
+        {remote.status === 'on' ? t('An') : remote.status === 'starting' ? t('Startet …') : remote.status === 'error' ? t('Fehler') : t('Aus')}
+        {remote.error && <span className="block text-destructive">{tr(remote.error)}</span>}
+      </p>
+      {remote.url && <div className="flex flex-wrap items-center gap-3">
+        <a className="min-w-0 font-mono text-sm break-all text-primary hover:underline" href={remote.url} target="_blank" rel="noreferrer">{remote.url}</a>
+        <Button variant="outline" size="sm" onClick={() => copy(remote.url!)}>{t('Kopieren')}</Button>
+      </div>}
+      <div className="flex gap-2">
+        {remote.status === 'on' || remote.status === 'starting'
+          ? <ActButton variant="outline" size="sm" run={() => set(false)}>{t('Ausschalten')}</ActButton>
+          : <ActButton size="sm" run={() => set(true)}>{t('Einschalten')}</ActButton>}
+      </div>
+    </>}
+  </Card>
 }
 
 function RoleForm({ role, change }: { role: Role | null; change: (fn: () => Promise<unknown>, done: string) => Promise<boolean> }) {

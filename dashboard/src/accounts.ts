@@ -167,6 +167,8 @@ export function dropSessions(userId: string) {
 // Counted per user name, not per address: behind a tunnel everyone comes from the same one. The wait
 // stays short, so nobody can lock another user out for good.
 const failures = new Map<string, { count: number; until: number }>();
+// Each check costs real CPU time; from outside nobody should be able to pile them up.
+let checking = 0;
 const DUMMY = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
 
 export async function login(name: unknown, password: unknown, now = Date.now()) {
@@ -178,8 +180,10 @@ export async function login(name: unknown, password: unknown, now = Date.now()) 
   if (failures.size > 1000) failures.clear();
   failures.set(key, { count, until: count < 5 ? 0 : now + Math.min(60, 2 ** (count - 4)) * 1000 });
   const user = byName(key);
+  if (checking >= 8) throw bad('Gerade zu viele Anmeldungen, versuch es gleich nochmal', 429);
+  checking++;
   // An unknown name costs the same time as a wrong password.
-  const ok = await verifyPassword(String(password ?? '').slice(0, 200), user?.passwordHash ?? DUMMY);
+  const ok = await verifyPassword(String(password ?? '').slice(0, 200), user?.passwordHash ?? DUMMY).finally(() => checking--);
   if (!user || !ok) throw bad('Name oder Passwort falsch', 401);
   failures.delete(key);
   return user;
