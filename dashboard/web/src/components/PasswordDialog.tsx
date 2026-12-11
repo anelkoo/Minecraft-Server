@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -6,9 +6,17 @@ import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
+import { MicrosoftContext, useMe } from '@/lib/session'
 
 export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [error, setError] = useState('')
+  const microsoft = useContext(MicrosoftContext)
+  const me = useMe()
+
+  async function unlink() {
+    try { await api('/api/me/microsoft', { method: 'DELETE' }); location.reload() }
+    catch (err) { setError(tr((err as Error).message)) }
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -37,6 +45,12 @@ export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit">{t('Passwort ändern')}</Button>
         </form>
+        {microsoft && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
+          <span>{me.microsoftLinked ? t('Microsoft-Konto verknüpft') : t('Kein Microsoft-Konto verknüpft')}</span>
+          {me.microsoftLinked
+            ? <Button variant="outline" size="sm" onClick={unlink}>{t('Verknüpfung lösen')}</Button>
+            : <Button variant="outline" size="sm" asChild><a href="/api/microsoft/start">{t('Mit Microsoft verknüpfen')}</a></Button>}
+        </div>}
       </DialogContent>
     </Dialog>
   )

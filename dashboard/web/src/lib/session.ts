@@ -2,14 +2,24 @@
 import { createContext, useContext } from 'react'
 import { toast } from 'sonner'
 import { api } from './api.ts'
-import { lang, setLang, tr } from './i18n.ts'
+import { lang, setLang, t, tr } from './i18n.ts'
 import { calmCookie, setCalm } from './calm.ts'
 
-export type Me = { name: string; isAdmin: boolean; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
-export type Session = { setup: boolean; user: Me | null }
+export type Me = { name: string; isAdmin: boolean; microsoftLinked: boolean; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
+/** microsoft: whether "sign in with Microsoft" is set up on this dashboard. */
+export type Session = { setup: boolean; microsoft: boolean; user: Me | null }
 
-export const MeContext = createContext<Me>({ name: '', isAdmin: false, prefs: {} })
+export const MeContext = createContext<Me>({ name: '', isAdmin: false, microsoftLinked: false, prefs: {} })
 export const useMe = () => useContext(MeContext)
+export const MicrosoftContext = createContext(false)
+
+/** What a Microsoft sign-in ended with, handed back as ?ms=… */
+export const MS_OUTCOME = (): Record<string, string> => ({
+  failed: t('Die Anmeldung mit Microsoft hat nicht geklappt.'),
+  unknown: t('Dieses Microsoft-Konto ist mit keinem Nutzer verknüpft. Melde dich mit Name und Passwort an und verknüpfe es.'),
+  taken: t('Dieses Microsoft-Konto gehört schon zu einem anderen Nutzer'),
+  linked: t('Microsoft-Konto verknüpft'),
+})
 
 const savePrefs = (prefs: Me['prefs']) => api('/api/me/prefs', { body: prefs }).catch(() => {})
 

@@ -148,6 +148,15 @@ Das Dashboard verlangt eine Anmeldung. Beim ersten Start legst du das Admin-Kont
 
 **Zugriff von außen** ist standardmäßig aus. Unter „Nutzer und Rollen“ kann ein Admin einen Cloudflare-Tunnel einschalten, der HTTPS ohne Portfreigabe bringt. Ohne weitere Einrichtung bekommst du eine zufällige `trycloudflare.com`-Adresse, die sich bei jedem Neustart ändert und ohne Verfügbarkeitsgarantie kommt. Für eine feste Adresse brauchst du ein Cloudflare-Konto und eine eigene Domain: leg dort einen Tunnel an, lass ihn auf `http://localhost:8080` zeigen und trag `TUNNEL_TOKEN=…` und `PUBLIC_URL=https://…` in `.env` ein. Den ersten Admin kann man nur am Rechner selbst anlegen. Der Tunnel braucht den ausgehenden Port 7844, den manche Schul- und Firmennetze sperren.
 
+**Anmeldung mit Microsoft** ist freiwillig und aus, bis du sie einrichtest. Dafür brauchst du eine eigene App-Registrierung:
+
+1. Öffne <https://entra.microsoft.com> → App-Registrierungen → Neue Registrierung. Kontotyp: persönliche Microsoft-Konten.
+2. Umleitungs-URI, Plattform „Web“: `http://localhost:8080/api/microsoft/callback`. Mit fester Tunnel-Adresse zusätzlich `https://deine-adresse/api/microsoft/callback`. Eine zufällige `trycloudflare.com`-Adresse geht nicht, Microsoft vergleicht die URI exakt.
+3. Unter „Zertifikate & Geheimnisse“ einen geheimen Clientschlüssel anlegen.
+4. `MS_CLIENT_ID=…` (die Anwendungs-ID) und `MS_CLIENT_SECRET=…` (den Wert des Schlüssels) in `.env` eintragen und das Update-Skript ausführen.
+
+Jeder verknüpft sein Konto einmal selbst, unter „Passwort ändern“. Ein nicht verknüpftes Microsoft-Konto kommt nicht rein.
+
 Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Texte der Oberfläche laufen über `t()` aus `dashboard/web/src/lib/i18n.ts`, die englische Fassung steht in `en.ts`. Das alte Dashboard aus `dashboard/public` (reines HTML und JS, nur Deutsch) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 
 Um alles zu löschen, auch alle Server, führst du erst `docker rm -f mcserver-playit $(docker ps -aq --filter label=mcserver.world)` aus und dann `docker compose down -v`. Die Backups in `backups/` bleiben dabei erhalten.

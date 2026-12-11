@@ -11,7 +11,7 @@ export const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
-export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs };
+export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; microsoftId?: string };
 type Session = { hash: string; userId: string; expires: number };
 export type Accounts = { users: User[]; sessions: Session[]; roles: Role[]; grants: Grant[] };
 /** Called after every change, e.g. to cut consoles of people who just lost the right. */
@@ -129,6 +129,14 @@ export function setGrant(userId: string, serverId: string, roleId: string | null
 }
 export function dropServer(serverId: string) {
   accounts().grants = accounts().grants.filter(g => g.serverId !== serverId);
+  saveAccounts();
+}
+
+/** Links (or with null: unlinks) a Microsoft account; one belongs to one user only. */
+export function setMicrosoft(userId: string, sub: string | null) {
+  const user = getUser(userId);
+  if (sub && accounts().users.some(u => u.id !== userId && u.microsoftId === sub)) throw bad('Dieses Microsoft-Konto gehört schon zu einem anderen Nutzer');
+  user.microsoftId = sub ?? undefined;
   saveAccounts();
 }
 

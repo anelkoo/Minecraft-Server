@@ -30,7 +30,7 @@ test('without a session only the listed routes answer', async () => {
 });
 
 test('first admin, once; then sign in and out', async () => {
-  assert.deepEqual(await (await call('GET', '/api/me')).json(), { setup: true, user: null });
+  assert.deepEqual(await (await call('GET', '/api/me')).json(), { setup: true, microsoft: false, user: null });
   const first = await call('POST', '/api/setup', '', { name: 'chef', password: 'geheim123' });
   assert.equal(first.status, 200);
   const header = first.headers.get('set-cookie')!;
@@ -41,7 +41,7 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
   await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
-  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true } });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, microsoftLinked: false });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
@@ -85,4 +85,45 @@ test('the admin manages users and roles, hashes never leave the server', async (
   assert.equal((await call('PATCH', `/api/users/${chef.id}`, cookie, { isAdmin: false })).status, 400);
   assert.equal((await call('DELETE', `/api/users/${neu.id}`, cookie)).status, 200);
   assert.equal((await call('DELETE', `/api/roles/${role.id}`, cookie)).status, 200);
+});
+
+test('Microsoft sign-in: only when configured, only for linked accounts, only in the asking browser', async () => {
+  const get = (path: string, cookie = '') => fetch(base + path, { headers: { cookie }, redirect: 'manual' });
+  assert.equal((await (await get('/api/me')).json()).microsoft, false);
+  assert.equal((await get('/api/microsoft/start')).headers.get('location'), '/');
+
+  Object.assign(process.env, { MS_CLIENT_ID: 'app', MS_CLIENT_SECRET: 's' });
+  const tid = '9188040d-6c67-4c5b-b112-36a304b66dad';
+  const claims: any = { aud: 'app', sub: 'ms-1', tid, iss: `https://login.microsoftonline.com/${tid}/v2.0`, exp: Date.now() / 1000 + 600 };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://login.microsoftonline.com/')
+    ? new Response(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }))
+    : real(url, init)) as typeof fetch;
+  try {
+    const round = async (session = '', change: object = {}, forge = false) => {
+      const start = await get('/api/microsoft/start', session);
+      const to = new URL(start.headers.get('location')!);
+      assert.equal(to.searchParams.get('code_challenge_method'), 'S256');
+      const flow = start.headers.get('set-cookie')!.split(';')[0];
+      const state = to.searchParams.get('state');
+      Object.assign(claims, { nonce: to.searchParams.get('nonce') }, change);
+      return get(`/api/microsoft/callback?state=${state}&code=c`, [forge ? 'ms_state=other' : flow, session].join('; '));
+    };
+    const where = async (r: Promise<Response>) => (await r).headers.get('location');
+    assert.equal(await where(round()), '/?ms=unknown'); // not linked
+    const eva = await auth.createUser('eva', 'geheim123', false);
+    const session = `session=${auth.newSession(eva.id)}`;
+    assert.equal(await where(round(session, {}, true)), '/?ms=failed');
+    assert.equal(await where(round(session)), '/?ms=linked');
+    const login = await round();
+    assert.equal(login.headers.get('location'), '/');
+    assert.match(login.headers.get('set-cookie')!, /session=/);
+    assert.equal(await where(round('', { aud: 'someone-else' })), '/?ms=failed');
+    assert.equal(await where(round('', { aud: 'app', nonce: 'old' })), '/?ms=failed');
+    const tom = await auth.createUser('tom', 'geheim123', false);
+    assert.equal(await where(round(`session=${auth.newSession(tom.id)}`)), '/?ms=taken');
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.MS_CLIENT_ID;
+  }
 });

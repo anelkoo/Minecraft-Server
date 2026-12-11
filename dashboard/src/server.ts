@@ -15,6 +15,7 @@ import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed, isLocal } from './guard.ts';
 import * as remote from './remote.ts';
+import * as microsoft from './microsoft.ts';
 import * as auth from './accounts.ts';
 import { can, patchNeeds, rightsOf, ruleFor } from './access.ts';
 import { AREAS, type Rights } from './roles.ts';
@@ -45,14 +46,16 @@ app.use((req, res, next) => {
 // ---- Accounts ----
 // Whether the browser came over HTTPS. Not from X-Forwarded-Proto, which any client can send.
 const secure = (req: express.Request) => req.headers.host === remote.publicHost();
-function signIn(req: express.Request, res: express.Response, user: auth.User) {
+const startSession = (req: express.Request, res: express.Response, user: auth.User) =>
   res.cookie('session', auth.newSession(user.id), { httpOnly: true, sameSite: 'lax', secure: secure(req), maxAge: auth.SESSION_DAYS * 86400_000 });
+function signIn(req: express.Request, res: express.Response, user: auth.User) {
+  startSession(req, res, user);
   res.json({ ok: true });
 }
-const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs } : null;
+const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, microsoftLinked: !!user.microsoftId } : null;
 
 app.get('/api/me', (req, res) => {
-  res.json({ setup: !auth.accounts().users.length, user: meOf(auth.sessionUser(req.headers.cookie)) });
+  res.json({ setup: !auth.accounts().users.length, microsoft: microsoft.configured(), user: meOf(auth.sessionUser(req.headers.cookie)) });
 });
 // First start: whoever sets up the dashboard becomes its admin. Gone as soon as there is a user.
 let settingUp = false;
@@ -67,6 +70,34 @@ app.post('/api/logout', (req, res) => {
   auth.endSession(req.headers.cookie);
   res.clearCookie('session').json({ ok: true });
 });
+// Sign in with Microsoft, or link it when already signed in. The outcome goes back to the page as ?ms=…
+app.get('/api/microsoft/start', (req, res) => {
+  if (!microsoft.configured()) return res.redirect('/');
+  const redirect = `${secure(req) ? 'https' : 'http'}://${req.headers.host}/api/microsoft/callback`;
+  const { state, url } = microsoft.begin(redirect, auth.sessionUser(req.headers.cookie)?.id);
+  res.cookie('ms_state', state, { httpOnly: true, sameSite: 'lax', secure: secure(req), maxAge: 10 * 60_000 }).redirect(url);
+});
+app.get('/api/microsoft/callback', async (req, res) => {
+  const done = (outcome: string) => res.redirect(`/?ms=${outcome}`);
+  const cookie = /(?:^|;\s*)ms_state=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
+  res.clearCookie('ms_state');
+  let who: { sub: string; userId?: string };
+  try { who = await microsoft.finish(str(req.query.state, 100), cookie, str(req.query.code, 4000)); }
+  catch (e) { console.error('microsoft sign-in:', (e as Error).message); return done('failed'); }
+  if (who.userId) {
+    // Linking: still the same user in this browser.
+    if (auth.sessionUser(req.headers.cookie)?.id !== who.userId) return done('failed');
+    try { auth.setMicrosoft(who.userId, who.sub); } catch { return done('taken'); }
+    return done('linked');
+  }
+  const user = auth.accounts().users.find(u => u.microsoftId === who.sub);
+  if (!user) return done('unknown');
+  startSession(req, res, user);
+  res.redirect('/');
+});
+app.delete('/api/me/microsoft', (_req, res) => { auth.setMicrosoft(res.locals.user.id, null); res.json({ ok: true }); });
+app.delete('/api/users/:id/microsoft', (req, res) => { auth.setMicrosoft(req.params.id, null); res.json({ ok: true }); });
+
 app.post('/api/me/password', async (req, res) => {
   const user: auth.User = res.locals.user;
   if (!(await auth.verifyPassword(String(req.body?.old ?? ''), user.passwordHash))) throw bad('Das bisherige Passwort stimmt nicht');
@@ -87,7 +118,7 @@ app.post('/api/remote', async (req, res) => {
 // Managing users and roles; access.ts lets only admins in here.
 app.get('/api/users', (_req, res) => {
   const { users, roles, grants } = auth.accounts();
-  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin })), roles, grants }); // never the hashes
+  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin, microsoftLinked: !!u.microsoftId })), roles, grants }); // never the hashes
 });
 app.post('/api/users', async (req, res) => {
   await auth.createUser(req.body?.name, req.body?.password, req.body?.isAdmin === true);

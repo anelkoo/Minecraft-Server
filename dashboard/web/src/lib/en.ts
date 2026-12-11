@@ -510,5 +510,14 @@ const EN: Record<string, string> = {
   'Ein Cloudflare-Tunnel macht das Dashboard über HTTPS erreichbar, ohne Portfreigabe am Router.': 'A Cloudflare tunnel makes the dashboard reachable over HTTPS, without opening a port on the router.',
   'Die Adresse ist bei jedem Einschalten und Neustart eine andere. Cloudflare gibt dafür keine Garantie.': 'The address is different every time you switch it on or restart. Cloudflare gives no guarantee for it.',
   'An': 'On',
+  'Dieses Microsoft-Konto gehört schon zu einem anderen Nutzer': 'This Microsoft account already belongs to another user',
+  'Die Anmeldung mit Microsoft hat nicht geklappt.': 'Signing in with Microsoft did not work.',
+  'Dieses Microsoft-Konto ist mit keinem Nutzer verknüpft. Melde dich mit Name und Passwort an und verknüpfe es.': 'This Microsoft account is not linked to any user. Sign in with name and password and link it.',
+  'Microsoft-Konto verknüpft': 'Microsoft account linked',
+  'Mit Microsoft anmelden': 'Sign in with Microsoft',
+  'Kein Microsoft-Konto verknüpft': 'No Microsoft account linked',
+  'Verknüpfung lösen': 'Unlink',
+  'Mit Microsoft verknüpfen': 'Link Microsoft account',
+  'Microsoft lösen': 'Unlink Microsoft',
 }
 export default EN
