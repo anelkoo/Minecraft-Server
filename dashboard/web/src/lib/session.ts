@@ -1,4 +1,5 @@
 // Who is signed in. Signing in or out reloads the page, so nothing of the other user stays in memory.
+import { createContext, useContext } from 'react'
 import { toast } from 'sonner'
 import { api } from './api.ts'
 import { lang, setLang, tr } from './i18n.ts'
@@ -6,6 +7,9 @@ import { calmCookie, setCalm } from './calm.ts'
 
 export type Me = { name: string; isAdmin: boolean; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
 export type Session = { setup: boolean; user: Me | null }
+
+export const MeContext = createContext<Me>({ name: '', isAdmin: false, prefs: {} })
+export const useMe = () => useContext(MeContext)
 
 const savePrefs = (prefs: Me['prefs']) => api('/api/me/prefs', { body: prefs }).catch(() => {})
 

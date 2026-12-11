@@ -5,7 +5,8 @@ import { BlurFade } from '@/components/ui/blur-fade'
 import { MagicCard } from '@/components/ui/magic-card'
 import { TextAnimate } from '@/components/ui/text-animate'
 import { ActButton, breakable, StartProgress, Stat, StatusBadge } from '@/components/bits'
-import { MODES, act, api, checkFirst, copy, lanAddr, versionText, type Status, type Server } from '@/lib/api'
+import { useMe } from '@/lib/session'
+import { MODES, act, api, checkFirst, copy, lanAddr, may, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 
 export function PowerButtons({ w }: { w: Server }) {
@@ -13,6 +14,7 @@ export function PowerButtons({ w }: { w: Server }) {
   // Mods that don't fit the version would stop the start halfway, so they're reported first.
   const run = (action: string, done: string) => async () => action !== 'stop' && !(await checkFirst(w)) ? false
     : act(() => api(`/api/servers/${w.id}/${action}`, { body: {} }), done)
+  if (!may(w, 'power')) return null
   return w.status === 'stopped'
     ? <ActButton disabled={disabled} run={run('start', t('Server startet. Der erste Start dauert ein paar Minuten.'))}>{t('Starten')}</ActButton>
     : <>
@@ -23,14 +25,17 @@ export function PowerButtons({ w }: { w: Server }) {
 
 export function Overview({ s, onCreate }: { s: Status; onCreate: () => void }) {
   const ws = s.servers
+  const admin = useMe().isAdmin
   return (
     <BlurFade>
       <TextAnimate as="h1" animation="blurInUp" by="character" once className="mb-6 text-2xl font-semibold tracking-tight md:text-[26px]">{t('Übersicht')}</TextAnimate>
       {!ws.length ? (
         <div className="rounded-2xl border border-dashed px-6 py-24 text-center text-muted-foreground">
           <h2 className="mb-2 text-xl font-semibold text-foreground">{t('Noch kein Server')}</h2>
-          <p className="mb-5">{t('Leg deinen ersten Server an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.')}</p>
-          <Button onClick={onCreate}>{t('Neuen Server anlegen')}</Button>
+          {admin ? <>
+            <p className="mb-5">{t('Leg deinen ersten Server an. Fabric ist vorausgewählt, Mods kannst du danach hinzufügen.')}</p>
+            <Button onClick={onCreate}>{t('Neuen Server anlegen')}</Button>
+          </> : <p>{t('Dir ist noch kein Server freigegeben. Frag den Admin.')}</p>}
         </div>
       ) : <>
         <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

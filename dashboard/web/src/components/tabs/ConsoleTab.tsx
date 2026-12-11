@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { api, type Server } from '@/lib/api'
+import { api, may, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -80,6 +80,7 @@ export function ConsoleTab({ w }: { w: Server }) {
       <pre ref={log} tabIndex={0} aria-label={t('Server-Log')}
         className="h-[460px] overflow-auto bg-black/85 dark:bg-black/40 p-4 font-mono text-[13px]/5 break-words whitespace-pre-wrap text-[#d7dde6] focus-visible:outline-none" />
     </div>
+    {may(w, 'console') && <>
     <form onSubmit={send} className="group flex gap-2">
       <div className="relative flex-1">
         <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-muted-foreground transition-colors group-focus-within:text-foreground">›</span>
@@ -89,5 +90,6 @@ export function ConsoleTab({ w }: { w: Server }) {
       <Button type="submit" className="h-9">{t('Senden')}</Button>
     </form>
     <p className="mt-2 text-[13px] text-muted-foreground">{t('Mit oder ohne / eingeben, beides geht. Nur, wenn der Server läuft.')}</p>
+    </>}
   </>
 }

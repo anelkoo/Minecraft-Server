@@ -15,7 +15,8 @@ import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed } from './guard.ts';
 import * as auth from './accounts.ts';
-import { ruleFor } from './access.ts';
+import { can, patchNeeds, rightsOf, ruleFor } from './access.ts';
+import { AREAS, type Rights } from './roles.ts';
 import { quiet, quietStream } from './console.ts';
 import { playerCommand, refused } from './players.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
@@ -28,12 +29,15 @@ app.use(express.json());
 app.use(express.static(path.join(import.meta.dirname, '../web/dist')));
 app.use('/alt', express.static(path.join(import.meta.dirname, '../public')));
 
-// Static files are served above; everything below needs a session unless access.ts says otherwise.
+// Static files are served above; everything below needs what access.ts says.
+const denied = () => Object.assign(new Error('Dazu fehlt dir das Recht'), { status: 403 });
 app.use((req, res, next) => {
-  if (ruleFor(req.method, req.path) === 'public') return next();
+  const { rule, serverId } = ruleFor(req.method, req.path);
+  if (rule === 'public') return next();
   const user = auth.sessionUser(req.headers.cookie);
   if (!user) return res.status(401).json({ error: 'Bitte neu anmelden' });
   res.locals.user = user;
+  if (rule === 'admin' ? !user.isAdmin : rule !== 'user' && !can(user, serverId!, ...rule)) throw denied();
   next();
 });
 
@@ -106,13 +110,22 @@ app.get('/healthz', async (_req, res) => {
   try { await docker.ping(); res.send('ok'); } catch { res.status(503).send('docker unreachable'); }
 });
 
+const FULL = Object.fromEntries(AREAS.map(a => [a, 'write'])) as Rights;
+/** A server as this user may see it. */
+async function viewFor(user: auth.User, w: Server) {
+  const v = { ...(await view(w)), rights: user.isAdmin ? FULL : rightsOf(user, w.id) };
+  if (!can(user, w.id, 'settings', 'read')) v.settings = { ...v.settings, seed: '', properties: '' };
+  return v;
+}
 app.get('/api/status', async (_req, res) => {
+  const user: auth.User = res.locals.user;
   await playit.refreshAddresses(state.servers);
   res.json({
     eula: process.env.EULA?.toUpperCase() === 'TRUE',
     hostIp: process.env.HOST_IP || '',
-    playit: { connected: !!playit.secret(), claim: playit.claim },
-    servers: await Promise.all(state.servers.map(view)),
+    // The claim link lets whoever opens it take over the agent, so only admins get it.
+    playit: { connected: !!playit.secret(), claim: user.isAdmin ? playit.claim : undefined },
+    servers: await Promise.all(state.servers.filter(w => can(user, w.id, 'status', 'read')).map(w => viewFor(user, w))),
   });
 });
 
@@ -176,13 +189,15 @@ app.post('/api/servers', async (req, res) => {
 });
 
 app.patch('/api/servers/:id', async (req, res) => {
+  const user: auth.User = res.locals.user;
+  if (!patchNeeds(req.body, state.servers.find(x => x.id === req.params.id)?.backupKeep ?? backups.KEEP).every(a => can(user, req.params.id, a, 'write'))) throw denied();
   const w = getServer(req.params.id);
   const before = w.settings.whitelist;
   applySettings(w, req.body);
   save();
   // Whitelist can switch without a restart; the env var keeps it that way on the next start.
   if (w.settings.whitelist !== before && (await status(w.id)) === 'running') await rcon(w.id, `whitelist ${w.settings.whitelist ? 'on' : 'off'}`);
-  res.json(await view(w));
+  res.json(await viewFor(user, w));
 });
 
 app.delete('/api/servers/:id', async (req, res) => {
@@ -662,9 +677,20 @@ function start() {
   // ---- Live console over WebSocket: /ws/console/<id> ----
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, verifyClient: ({ req }: { req: http.IncomingMessage }) => allowed(req.headers) && !!auth.sessionUser(req.headers.cookie) });
+  // Open consoles, closed as soon as their user loses the right (role changed, signed out, session over).
+  const watching = new Map<{ close(): void }, { id: string; cookie?: string }>();
+  const maySee = (id: string, cookie?: string) => {
+    const user = auth.sessionUser(cookie);
+    return !!user && can(user, id, 'console', 'read');
+  };
+  const recheck = () => { for (const [ws, c] of watching) if (!maySee(c.id, c.cookie)) ws.close(); };
+  auth.onChange.push(recheck);
+  setInterval(recheck, 10_000); // expiry, and changes made by the reset command
   wss.on('connection', async (ws, req) => {
     const id = req.url?.match(/^\/ws\/console\/(\w+)$/)?.[1];
-    if (!id || !state.servers.some(w => w.id === id)) return ws.close();
+    if (!id || !state.servers.some(w => w.id === id) || !maySee(id, req.headers.cookie)) return ws.close();
+    watching.set(ws, { id, cookie: req.headers.cookie });
+    ws.on('close', () => watching.delete(ws));
     try {
       const stream: any = await docker.getContainer(cname(id)).logs({ follow: true, stdout: true, stderr: true, tail: 300 });
       const push = quietStream(t => ws.send(t));

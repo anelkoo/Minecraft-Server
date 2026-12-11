@@ -16,7 +16,8 @@ import { PlayersTab } from '@/components/tabs/PlayersTab'
 import { ModsTab } from '@/components/tabs/ModsTab'
 import { BackupsTab } from '@/components/tabs/BackupsTab'
 import { SettingsTab } from '@/components/tabs/SettingsTab'
-import { LOADERS, MODES, act, api, checkFirst, copy, filesDir, keptText, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
+import { useMe } from '@/lib/session'
+import { LOADERS, MODES, may, type Area, act, api, checkFirst, copy, filesDir, keptText, lanAddr, loaderOf, plugins, versionText, type Status, type Server } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
 import { leave } from '@/lib/unsaved'
 
@@ -26,9 +27,17 @@ const TABS = (w: Server) => {
   return { console: t('Konsole'), logs: t('Logs'), players: t('Spieler'), mods: addons, files: t('Dateien'), backups: t('Backups'), settings: t('Einstellungen') }
 }
 
+// Which right a tab belongs to.
+const AREA: Record<string, Area> = { console: 'console', logs: 'logs', players: 'players', mods: 'mods', files: 'files', backups: 'backups', settings: 'settings' }
+
 export function ServerDetail({ s, w }: { s: Status; w: Server }) {
   // A …/files link opens that tab, otherwise the one used last.
   const [tab, setTab] = useState(() => filesDir() !== null ? 'files' : (localStorage.getItem('tab') ?? 'console') in TABS(w) ? localStorage.getItem('tab')! : 'console')
+  // Only the tabs the user may read; the remembered one may not be among them.
+  const tabs = Object.entries(TABS(w)).filter(([k]) => may(w, AREA[k], 'read'))
+  const open = tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0]
+  // Without the right to change, everything in the tab is switched off at once.
+  const readOnly = !!open && !may(w, AREA[open])
   const select = async (k: string) => {
     if (k === tab || !await leave()) return
     setTab(k)
@@ -74,30 +83,35 @@ export function ServerDetail({ s, w }: { s: Status; w: Server }) {
 
       <Addresses s={s} w={w} />
 
-      <Tabs value={tab} onValueChange={select}>
+      {open && <Tabs value={open} onValueChange={select}>
         <TabsList ref={list} className="relative max-w-full justify-start gap-1 rounded-xl border bg-card p-1 group-data-horizontal/tabs:h-auto max-md:w-full overflow-x-auto [scrollbar-width:none]">
           {/* The active pill slides from tab to tab. */}
-          {Object.entries(TABS(w)).map(([k, v]) => <TabsTrigger key={k} value={k} className="h-auto min-h-11 flex-none rounded-lg px-3.5 text-[15px] data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground">
-            {tab === k && <motion.span layoutId="tab-pill" layoutScroll className="absolute inset-0 rounded-lg bg-primary shadow-sm" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
+          {tabs.map(([k, v]) => <TabsTrigger key={k} value={k} className="h-auto min-h-11 flex-none rounded-lg px-3.5 text-[15px] data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground">
+            {open === k && <motion.span layoutId="tab-pill" layoutScroll className="absolute inset-0 rounded-lg bg-primary shadow-sm" transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }} />}
             <span className="relative">{v}</span>
           </TabsTrigger>)}
         </TabsList>
         {/* Only the open tab is mounted, so the console socket closes when you leave it. */}
-        <TabsContent value={tab} className="pt-4">
-          {tab === 'console' ? <ConsoleTab w={w} />
-            : tab === 'logs' ? <LogsTab w={w} />
-            : tab === 'players' ? <PlayersTab w={w} />
-            : tab === 'mods' ? <ModsTab w={w} openFiles={link => { history.replaceState(null, '', link); setTab('files') }} />
-            : tab === 'files' ? <FilesTab w={w} />
-            : tab === 'backups' ? <BackupsTab w={w} />
-            : <SettingsTab w={w} />}
+        <TabsContent value={open} className="pt-4">
+          {readOnly && open !== 'logs' && <p className="mb-3 rounded-xl border bg-card px-4 py-3 text-[13px] text-muted-foreground">{t('Du hast hier nur Leserechte.')}</p>}
+          {/* The console and the file browser switch off their own parts: scrolling and folders must keep working. */}
+          <fieldset disabled={readOnly && !['console', 'logs', 'files'].includes(open)} className="min-w-0">
+            {open === 'console' ? <ConsoleTab w={w} />
+              : open === 'logs' ? <LogsTab w={w} />
+              : open === 'players' ? <PlayersTab w={w} />
+              : open === 'mods' ? <ModsTab w={w} openFiles={link => { history.replaceState(null, '', link); setTab('files') }} />
+              : open === 'files' ? <FilesTab w={w} />
+              : open === 'backups' ? <BackupsTab w={w} />
+              : <SettingsTab w={w} />}
+          </fieldset>
         </TabsContent>
-      </Tabs>
+      </Tabs>}
     </BlurFade>
   )
 }
 
 function Addresses({ s, w }: { s: Status; w: Server }) {
+  const admin = useMe().isAdmin
   const row = (label: string, value: React.ReactNode, copyText?: string) => (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 md:grid-cols-[220px_minmax(0,1fr)_auto]">
       <span className="col-span-2 text-[13px] text-muted-foreground md:col-span-1">{label}</span>
@@ -110,12 +124,12 @@ function Addresses({ s, w }: { s: Status; w: Server }) {
     <section className="relative mb-7 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border bg-card px-5 py-4.5">
       <ShineBorder shineColor={['oklch(0.723 0.192 149.6)', 'oklch(0.9 0.12 120)']} duration={10} className="calm:hidden" />
       {row(t('Im gleichen WLAN/LAN'), lanAddr(s, w), lanAddr(s, w))}
-      {w.address ? row(inet, w.address, w.address) : row(inet, s.playit.connected
+      {w.address ? row(inet, w.address, w.address) : admin && row(inet, s.playit.connected
         ? (w.tunnelId ? t('playit.gg vergibt gerade eine Adresse …')
           : <>{t('Noch kein Tunnel.')} <ActButton size="sm" variant="outline" run={() => act(() => api(`/api/servers/${w.id}/tunnel`, { body: {} }), t('Tunnel angelegt'))}>{t('Tunnel anlegen')}</ActButton></>)
         : <ActButton size="sm" variant="outline" run={connectPlayit}>{t('Für Freunde freigeben …')}</ActButton>)}
       <p className="text-[13px] text-muted-foreground">{t('In Minecraft: Mehrspieler → Server hinzufügen → Adresse einfügen.')}</p>
-      <FriendsPack w={w} />
+      {may(w, 'mods', 'read') && <FriendsPack w={w} />}
     </section>
   )
 }

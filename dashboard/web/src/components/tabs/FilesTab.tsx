@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { ActButton, confirm } from '@/components/bits'
 import { Empty, List } from '@/components/tabs/PlayersTab'
-import { act, api, filesDir, filesFilter, filesLink, type Server } from '@/lib/api'
+import { act, api, may, filesDir, filesFilter, filesLink, type Server } from '@/lib/api'
 import { squash } from '@/lib/config'
 import { locale, t, tr } from '@/lib/i18n'
 
@@ -25,6 +25,7 @@ type Ask = { title: string; value: string; ok: string; run: (name: string) => Pr
 
 export function FilesTab({ w }: { w: Server }) {
   const base = `/api/servers/${w.id}/files`
+  const writable = may(w, 'files')
   const [dir, setDir] = useState(() => filesDir() ?? '')
   const [entries, setEntries] = useState<Entry[] | null>(null)
   const [error, setError] = useState('')
@@ -74,6 +75,7 @@ export function FilesTab({ w }: { w: Server }) {
   const drop = (e: React.DragEvent) => {
     e.preventDefault()
     setDragging(false)
+    if (!writable) return
     if ([...e.dataTransfer.items].some(i => i.webkitGetAsEntry?.()?.isDirectory)) return void toast.error(t('Ordner kann man nicht hineinziehen. Pack ihn als ZIP und entpack ihn hier.'))
     upload([...e.dataTransfer.files])
   }
@@ -132,14 +134,16 @@ export function FilesTab({ w }: { w: Server }) {
 
     {editing !== null ? <Editor key={join(dir, editing)} w={w} path={join(dir, editing)} onClose={() => { setEditing(null); load() }} /> : <>
       <div className="mb-3 flex flex-wrap gap-2">
+        {writable && <>
         <Button variant="outline" size="sm" asChild>
           <label className="cursor-pointer focus-within:ring-3 focus-within:ring-ring/50"><Upload />{t('Hochladen')}
             <input type="file" multiple className="sr-only" onChange={e => { upload([...e.target.files!]); e.target.value = '' }} /></label>
         </Button>
         <Button variant="outline" size="sm" onClick={() => create(true)}><FolderPlus />{t('Neuer Ordner')}</Button>
         <Button variant="outline" size="sm" onClick={() => create(false)}><FilePlus />{t('Neue Datei')}</Button>
+        </>}
         <Button variant="outline" size="sm" onClick={() => download(picked)}><Download />{picked.length ? t('Herunterladen') : t('Ordner herunterladen')}</Button>
-        {picked.length > 0 && <>
+        {writable && picked.length > 0 && <>
           {picked.length === 1 && <Button variant="outline" size="sm" onClick={() => rename(picked[0])}><Pencil />{t('Umbenennen')}</Button>}
           {picked.length === 1 && /\.zip$/i.test(picked[0]) && <ActButton variant="outline" size="sm" run={() => unzip(picked[0])}><ArchiveRestore />{t('Entpacken')}</ActButton>}
           <Button variant="outline" size="sm" onClick={pack}><Archive />{t('Als ZIP packen')}</Button>
@@ -234,12 +238,12 @@ function Editor({ w, path, onClose }: { w: Server; path: string; onClose: () => 
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <Button variant="outline" size="sm" onClick={close}><ArrowLeft />{t('Zurück')}</Button>
       <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{path}{dirty && <span className="text-amber"> · {t('nicht gespeichert')}</span>}</span>
-      <ActButton size="sm" disabled={!dirty} run={save}>{t('Speichern')}</ActButton>
+      {may(w, 'files') && <ActButton size="sm" disabled={!dirty} run={save}>{t('Speichern')}</ActButton>}
     </div>
     {path === 'server.properties' && <p className="mb-3 text-[13px] text-muted-foreground">{t('Werte aus dem Tab „Einstellungen“ (z.B. Beschreibung und Schwierigkeit) überschreibt das Dashboard bei jedem Start.')}</p>}
     {error ? <p role="alert" className="text-destructive">{error}</p>
       : saved === null ? <p className="text-muted-foreground">{t('Lade …')}</p>
-      : <textarea value={text} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label={path} wrap="off"
+      : <textarea value={text} readOnly={!may(w, 'files')} spellCheck={false} autoCapitalize="off" autoCorrect="off" aria-label={path} wrap="off"
         onChange={e => { setText(e.target.value); if (e.target.value === saved) drafts.delete(key); else drafts.set(key, e.target.value) }}
         onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (dirty) save() } }}
         className="h-[520px] w-full resize-y rounded-xl border bg-black/85 p-4 font-mono text-[13px]/5 text-[#d7dde6] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none max-md:text-base dark:bg-black/40" />}

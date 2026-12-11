@@ -9,10 +9,14 @@ export type Server = {
   id: string; name: string; version: string; memory: string; port: number; lanIp: string; loader?: Loader
   progress?: { phase: 'image' | 'download' | 'mods' | 'world'; percent?: number }
   status: 'stopped' | 'starting' | 'running' | 'stopping' | 'backup'
-  online?: number; backups: number; backupBytes: number; backupKeep?: number; error?: string; address?: string; tunnelId?: string; modpack?: string
+  online?: number; rights: Partial<Record<Area, 'read' | 'write'>>; backups: number; backupBytes: number; backupKeep?: number; error?: string; address?: string; tunnelId?: string; modpack?: string
   settings: { mode: string; difficulty: string; maxPlayers: number; motd: string; seed: string; whitelist: boolean; pvp: boolean; onlineMode: boolean; properties?: string }
   mods: Mod[]; clientMods: Mod[]; extras?: Mod[]; jars: string[]; packs?: Pack[]; ownPacks?: { name: string; type: string }[]
 }
+export type Area = 'status' | 'power' | 'console' | 'logs' | 'players' | 'mods' | 'backups' | 'settings' | 'files'
+/** What the signed-in user may do at this server; the dashboard server checks it again on every call. */
+export const may = (w: Server, area: Area, level: 'read' | 'write' = 'write') => w.rights[area] === 'write' || w.rights[area] === level
+
 export type Status = {
   eula: boolean; hostIp: string; servers: Server[]
   playit: { connected?: boolean; claim?: { status: string; url: string; error?: string } }

@@ -16,7 +16,7 @@ import { useStatus } from '@/lib/api'
 import { lang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { PasswordDialog } from '@/components/PasswordDialog'
-import { chooseLang, signOut, toggleCalm, type Me } from '@/lib/session'
+import { chooseLang, signOut, toggleCalm, useMe } from '@/lib/session'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
 const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
@@ -30,7 +30,8 @@ function useRoute() {
   return id
 }
 
-export default function App({ me }: { me: Me }) {
+export default function App() {
+  const me = useMe()
   const s = useStatus()
   const id = useRoute()
   const [creating, setCreating] = useState(false)
@@ -74,11 +75,11 @@ export default function App({ me }: { me: Me }) {
         </nav>
         {/* Liquid glass button from OpenGlass UI. */}
         <div className="order-1 ml-auto md:order-none md:ml-0">
-        <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
+        {me.isAdmin && <GlassSystemProvider renderer="auto" motion={calm ? 'off' : 'system'} theme={{ appearance: dark ? 'dark' : 'light' }}>
           <GlassButton variant="secondary" onClick={() => setCreating(true)} className="font-semibold md:w-full">
             <span className="flex items-center gap-1.5"><Plus className="size-4" /><span className="max-md:sr-only">{t('Neuer Server')}</span></span>
           </GlassButton>
-        </GlassSystemProvider>
+        </GlassSystemProvider>}
         </div>
         {/* Phones have no server list in the sidebar; this picker takes its place. */}
         {s && <NativeSelect aria-label={t('Server wählen')} value={server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
@@ -86,7 +87,7 @@ export default function App({ me }: { me: Me }) {
           <NativeSelectOption value="">{t('Übersicht')}</NativeSelectOption>
           {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ` · ${t('läuft')}` : ''}</NativeSelectOption>)}
         </NativeSelect>}
-        {s && <Playit s={s} />}
+        {s && (me.isAdmin || s.playit.connected) && <Playit s={s} />}
         {/* View switches; on phones only the icons. */}
         <div className="order-2 flex items-center md:order-none md:flex-col md:items-stretch">
           <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? t('Helles Design') : t('Dunkles Design')}

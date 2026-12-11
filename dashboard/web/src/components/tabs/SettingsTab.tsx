@@ -7,7 +7,8 @@ import { Label } from '@/components/ui/label'
 import { NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
 import { Field, Select, loaderHint, loaderOptions } from '@/components/CreateServerDialog'
-import { DIFFICULTIES, LOADERS, MODES, act, api, backupKeep, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
+import { useMe } from '@/lib/session'
+import { DIFFICULTIES, LOADERS, MODES, may, act, api, backupKeep, cmpVersion, loadVersions, loaderOf, showIncompatible, type Incompatible, type Loader, type Versions, type Server } from '@/lib/api'
 import { locale, t } from '@/lib/i18n'
 import { unsaved } from '@/lib/unsaved'
 
@@ -20,6 +21,7 @@ const Check = ({ name, checked, children }: { name: string; checked: boolean; ch
   <Label className="font-normal"><Checkbox name={name} defaultChecked={checked} />{children}</Label>
 
 export function SettingsTab({ w }: { w: Server }) {
+  const admin = useMe().isAdmin
   const [busy, setBusy] = useState(false)
   const s = w.settings
   const [rev, setRev] = useState(0) // bumped to throw the edits away
@@ -98,7 +100,7 @@ export function SettingsTab({ w }: { w: Server }) {
       </Group>
       <Group legend={t('Backups')}>
         <Field label={t('Backups behalten')} hint={`${t('0 = unbegrenzt.')} ${t('Vorhanden: {n}, zusammen {mb} MB.', { n: w.backups, mb: (w.backupBytes / 1024 ** 2).toLocaleString(locale(), { maximumFractionDigits: 1 }) })}`}>
-          <Input name="backupKeep" type="number" min={0} max={1000} step={1} required defaultValue={backupKeep(w)} />
+          <Input name="backupKeep" readOnly={!may(w, 'backups')} type="number" min={0} max={1000} step={1} required defaultValue={backupKeep(w)} />
         </Field>
       </Group>
       <Group legend="server.properties" className="col-span-full">
@@ -119,7 +121,7 @@ export function SettingsTab({ w }: { w: Server }) {
 
     {!w.modpack && <Software w={w} />}
 
-    <Group legend={t('Server löschen')} className="border-destructive/30">
+    {admin && <Group legend={t('Server löschen')} className="border-destructive/30">
       <p className="text-[13px] text-muted-foreground">{t('Löscht den Server und seinen playit-Tunnel. Die Backups im Ordner backups/ bleiben erhalten, außer du wählst beim Löschen etwas anderes.')}</p>
       <div><ActButton variant="destructive" run={async () => {
         const list = await api<{ size: number }[]>(`/api/servers/${w.id}/backups`).catch(() => [])
@@ -132,7 +134,7 @@ export function SettingsTab({ w }: { w: Server }) {
         unsaved.dirty = false // the form goes away with the server
         if (await act(() => api(`/api/servers/${w.id}${backups ? '?backups=1' : ''}`, { method: 'DELETE' }), t('Server gelöscht'))) location.hash = '#/'
       }}>{t('Server löschen …')}</ActButton></div>
-    </Group>
+    </Group>}
   </div>
 }
 

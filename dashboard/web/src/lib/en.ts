@@ -466,5 +466,8 @@ const EN: Record<string, string> = {
   'Der letzte Admin muss bleiben': 'The last admin has to stay',
   'Rolle nicht gefunden': 'Role not found',
   'Die Rolle braucht einen Namen': 'The role needs a name',
+  'Dazu fehlt dir das Recht': 'You don\'t have the right to do that',
+  'Dir ist noch kein Server freigegeben. Frag den Admin.': 'No server has been shared with you yet. Ask the admin.',
+  'Du hast hier nur Leserechte.': 'You can only read here.',
 }
 export default EN

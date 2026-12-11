@@ -5,7 +5,7 @@ import './index.css'
 import App from './App.tsx'
 import { AuthScreen } from './components/AuthScreen.tsx'
 import { api, startStatus } from './lib/api.ts'
-import { applyPrefs, type Session } from './lib/session.ts'
+import { applyPrefs, MeContext, type Session } from './lib/session.ts'
 import { useLang } from './lib/i18n.ts'
 import { calmCookie } from './lib/calm.ts'
 
@@ -14,7 +14,7 @@ if (localStorage.getItem('theme') === 'light') document.documentElement.classLis
 // Switching the language remounts the app, so every text is picked again (no page reload).
 function Root({ session }: { session: Session }) {
   const key = useLang()
-  return session.user ? <App key={key} me={session.user} /> : <AuthScreen key={key} setup={session.setup} />
+  return session.user ? <MeContext.Provider value={session.user}><App key={key} /></MeContext.Provider> : <AuthScreen key={key} setup={session.setup} />
 }
 
 const root = createRoot(document.getElementById('root')!)
