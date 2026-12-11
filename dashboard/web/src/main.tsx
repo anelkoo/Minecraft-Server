@@ -4,9 +4,10 @@ import { MotionConfig, MotionGlobalConfig } from 'motion/react'
 import './index.css'
 import App from './App.tsx'
 import { useLang } from './lib/i18n.ts'
+import { calmCookie } from './lib/calm.ts'
 
 // Plain view: no motion at all, the effects themselves are hidden via the calm variant in CSS.
-if (localStorage.getItem('calm') === '1') {
+if (calmCookie() === '1') {
   MotionGlobalConfig.skipAnimations = true
   document.documentElement.classList.add('calm')
 }

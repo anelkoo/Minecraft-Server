@@ -15,6 +15,7 @@ import { ServerDetail } from '@/components/ServerDetail'
 import { useStatus } from '@/lib/api'
 import { lang, setLang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { setCalm } from '@/lib/calm'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
 const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
@@ -90,7 +91,7 @@ export default function App() {
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? t('Helles Design') : t('Dunkles Design')}</span>
           </button>
-          <button type="button" onClick={() => { localStorage.setItem('calm', calm ? '0' : '1'); location.reload() }} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
+          <button type="button" onClick={() => { setCalm(!calm); location.reload() }} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? t('Mit Effekten') : t('Schlichte Ansicht')}</span>
           </button>
