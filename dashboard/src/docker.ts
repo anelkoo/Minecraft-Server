@@ -119,9 +119,9 @@ export async function removeServerContainer(id: string) {
   try { await docker.getContainer(cname(id)).remove({ force: true }); } catch { /* not there */ }
 }
 
-/** Runs a console command through itzg's rcon-cli and returns its output. */
-export async function rcon(id: string, command: string): Promise<string> {
-  const ex = await docker.getContainer(cname(id)).exec({ Cmd: ['rcon-cli', command], AttachStdout: true, AttachStderr: true, Tty: true });
+/** Runs a program in the server's container and returns its output. */
+async function exec(id: string, cmd: string[]): Promise<string> {
+  const ex = await docker.getContainer(cname(id)).exec({ Cmd: cmd, AttachStdout: true, AttachStderr: true, Tty: true });
   const stream = await ex.start({ hijack: true, stdin: false, Tty: true });
   let out = '';
   stream.on('data', (d: Buffer) => { out += d.toString(); });
@@ -129,3 +129,9 @@ export async function rcon(id: string, command: string): Promise<string> {
   await new Promise(res => { stream.on('end', res); stream.on('close', res); setTimeout(() => { stream.destroy(); res(null); }, 15_000); });
   return out.replace(/\x1b\[[0-9;]*m/g, '').trim();
 }
+
+/** A console command, through itzg's rcon-cli. */
+export const rcon = (id: string, command: string) => exec(id, ['rcon-cli', command]);
+
+/** Players online, asked like a client's server list does: no RCON, so nothing lands in the log. */
+export const onlineCount = async (id: string) => Number(await exec(id, ['mc-monitor', 'status', '-show-player-count'])) || 0;

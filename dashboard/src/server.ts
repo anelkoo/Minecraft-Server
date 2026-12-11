@@ -7,13 +7,14 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { WebSocketServer } from 'ws';
 import { state, save, getServer, freePort, freeIp, checkPort, serverDir, type Server } from './store.ts';
-import { docker, status, startServer, stopServer, removeServerContainer, rcon, cname, serverIp, ensureServerNetwork, startProgress } from './docker.ts';
+import { docker, status, startServer, stopServer, removeServerContainer, rcon, onlineCount, cname, serverIp, ensureServerNetwork, startProgress } from './docker.ts';
 import * as backups from './backups.ts';
 import * as logs from './logs.ts';
 import * as files from './files.ts';
 import * as packfiles from './packfiles.ts';
 import * as playit from './playit.ts';
 import { allowed } from './guard.ts';
+import { quiet, quietStream } from './console.ts';
 import { playerCommand, refused } from './players.ts';
 import { buildIndex, zipOne, unzip, sortPack, incompatible } from './mrpack.ts';
 import { LOADERS, isLoader, loaderOf, clientLoader, versionsFor, switchLoader, moveFiles, type LoaderId } from './loaders.ts';
@@ -514,7 +515,8 @@ app.get('/api/servers/:id/logs', (req, res) => { res.json(logs.list(`${serverDir
 app.get('/api/servers/:id/logs/:file', (req, res) => {
   const dir = `${serverDir(getServer(req.params.id).id)}/logs`;
   if (req.query.download) return res.download(`${dir}/${logs.checkName(req.params.file)}`);
-  res.json(logs.read(dir, req.params.file, Number(req.query.from) || 0));
+  const log = logs.read(dir, req.params.file, Number(req.query.from) || 0);
+  res.json({ ...log, text: quiet(log.text) });
 });
 
 // ---- Own data, resource and shader packs ----
@@ -612,7 +614,8 @@ wss.on('connection', async (ws, req) => {
   if (!id || !state.servers.some(w => w.id === id)) return ws.close();
   try {
     const stream: any = await docker.getContainer(cname(id)).logs({ follow: true, stdout: true, stderr: true, tail: 300 });
-    stream.on('data', (d: Buffer) => ws.send(d.toString()));
+    const push = quietStream(t => ws.send(t));
+    stream.on('data', (d: Buffer) => push(d.toString()));
     stream.on('end', () => ws.close());
     ws.on('close', () => stream.destroy());
   } catch {
@@ -621,10 +624,10 @@ wss.on('connection', async (ws, req) => {
   }
 });
 
-// Player counts for the overview cards; rcon-cli is an exec per server, so not on every 3 s poll.
+// Player counts for the overview cards; an exec per server, so not on every 3 s poll.
 setInterval(async () => {
   for (const w of state.servers) {
-    if ((await status(w.id)) === 'running') online.set(w.id, (await onlineNames(w)).length);
+    if ((await status(w.id)) === 'running') online.set(w.id, await onlineCount(w.id).catch(() => 0));
     else online.delete(w.id);
   }
 }, 10_000);
