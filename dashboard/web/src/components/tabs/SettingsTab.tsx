@@ -12,7 +12,7 @@ import { locale, t } from '@/lib/i18n'
 import { unsaved } from '@/lib/unsaved'
 
 const Group = ({ legend, children, className = '' }: { legend: string; children: React.ReactNode; className?: string }) => (
-  <fieldset className={`grid gap-4 rounded-xl border bg-card px-5 pt-4 pb-5 ${className}`}>
+  <fieldset className={`@container grid content-start gap-4 rounded-xl border bg-card px-5 pt-4 pb-5 ${className}`}>
     <legend className="-ml-1.5 px-1.5 font-semibold">{legend}</legend>{children}
   </fieldset>
 )
@@ -65,10 +65,10 @@ export function SettingsTab({ w }: { w: Server }) {
     await act(() => api(`/api/servers/${w.id}/backups/prune`, { body: {} }), t('Gelöscht'))
   }
 
-  return <div className="grid max-w-2xl gap-8">
+  return <div className="grid max-w-2xl gap-8 lg:max-w-none">
     {/* Everything inside this frame belongs to the save button below; the boxes after it have their own. */}
-    <form key={key} ref={form} onSubmit={save} onChange={later} onClick={later} aria-labelledby="settings-title" className="grid gap-4 rounded-2xl border-2 p-3 sm:p-4">
-      <div>
+    <form key={key} ref={form} onSubmit={save} onChange={later} onClick={later} aria-labelledby="settings-title" className="grid items-start gap-4 rounded-2xl border-2 p-3 sm:p-4 lg:grid-cols-2">
+      <div className="col-span-full">
         <h2 id="settings-title" className="font-semibold">{t('Server-Einstellungen')}</h2>
         <p className="text-[13px] text-muted-foreground">{t('„Änderungen speichern“ speichert alles in diesem Rahmen. Änderungen wirken beim nächsten Start des Servers.')}</p>
       </div>
@@ -78,11 +78,11 @@ export function SettingsTab({ w }: { w: Server }) {
         <Field label={t('Port')} hint={t('Wirkt beim nächsten Start. Der playit-Tunnel bleibt gleich.')}><Input name="port" type="number" min={1024} max={65535} step={1} required defaultValue={w.port} /></Field>
       </Group>
       <Group legend={t('Spiel')}>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @sm:grid-cols-2">
           <Field label={t('Spielmodus')}><Select name="mode" defaultValue={s.mode}>{Object.entries(MODES()).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}</Select></Field>
           <Field label={t('Schwierigkeit')}><Select name="difficulty" defaultValue={s.difficulty}>{Object.entries(DIFFICULTIES()).map(([k, v]) => <NativeSelectOption key={k} value={k}>{v}</NativeSelectOption>)}</Select></Field>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @sm:grid-cols-2">
           <Field label={t('Max. Spieler')}><Input name="maxPlayers" type="number" min={1} max={100} defaultValue={s.maxPlayers} /></Field>
           <Field label={t('Beschreibung (MOTD)')}><Input name="motd" defaultValue={s.motd} maxLength={60} /></Field>
         </div>
@@ -101,13 +101,13 @@ export function SettingsTab({ w }: { w: Server }) {
           <Input name="backupKeep" type="number" min={0} max={1000} step={1} required defaultValue={backupKeep(w)} />
         </Field>
       </Group>
-      <Group legend="server.properties">
+      <Group legend="server.properties" className="col-span-full">
         <Field label={t('Weitere Einstellungen')} hint={<>{t('Eine pro Zeile als schlüssel=wert, z.B. view-distance=16. Die Liste aller Schlüssel steht im')} <a className="underline" href="https://minecraft.wiki/w/Server.properties" target="_blank" rel="noreferrer">Minecraft-Wiki</a>.</>}>
           <textarea name="properties" defaultValue={s.properties} rows={5} maxLength={4000} spellCheck={false} placeholder={'view-distance=16\nspawn-protection=0'}
             className="w-full rounded-md border border-input bg-transparent px-3 py-2 font-mono text-[13px] shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50" />
         </Field>
       </Group>
-      <div className={`flex flex-wrap items-center gap-3 ${dirty ? 'sticky bottom-3 z-10 rounded-xl border bg-popover p-3 shadow-lg' : ''}`}>
+      <div className={`col-span-full flex flex-wrap items-center gap-3 ${dirty ? 'sticky bottom-3 z-10 rounded-xl border bg-popover p-3 shadow-lg' : ''}`}>
         {dirty && <p role="status" className="min-w-0 flex-1 basis-48 text-sm">
           <span className="font-medium">{t('Ungespeicherte Änderungen')}</span>
           {restart && w.status !== 'stopped' && <span className="block text-[13px] text-muted-foreground">{t('Wirkt erst nach einem Neustart.')}</span>}
@@ -168,7 +168,7 @@ function Software({ w }: { w: Server }) {
   }
 
   return <Group legend={t('Server-Software und Version')}>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-3 @sm:grid-cols-2">
       <Field label={t('Software')}><Select value={to} onChange={e => setTo(e.target.value as Loader)}>{loaderOptions()}</Select></Field>
       <Field label={t('Minecraft-Version')}>
         <Select value={version} onChange={e => setVersion(e.target.value)} disabled={!versions}>{versions?.versions.map(v => <NativeSelectOption key={v}>{v}</NativeSelectOption>)}</Select>
