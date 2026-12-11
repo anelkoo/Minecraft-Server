@@ -13,11 +13,10 @@ import { Playit } from '@/components/Playit'
 import { Overview } from '@/components/Overview'
 import { ServerDetail } from '@/components/ServerDetail'
 import { useStatus } from '@/lib/api'
-import { lang, setLang, t } from '@/lib/i18n'
+import { lang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { setCalm } from '@/lib/calm'
 import { PasswordDialog } from '@/components/PasswordDialog'
-import { signOut, type Me } from '@/lib/session'
+import { chooseLang, signOut, toggleCalm, type Me } from '@/lib/session'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
 const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
@@ -94,12 +93,12 @@ export default function App({ me }: { me: Me }) {
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? t('Helles Design') : t('Dunkles Design')}</span>
           </button>
-          <button type="button" onClick={() => { setCalm(!calm); location.reload() }} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
+          <button type="button" onClick={() => toggleCalm(!calm)} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? t('Mit Effekten') : t('Schlichte Ansicht')}</span>
           </button>
           {/* Names the other language in that language, so it can be found without reading this one. */}
-          <button type="button" onClick={() => setLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'} aria-label={lang === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}
+          <button type="button" onClick={() => chooseLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'} aria-label={lang === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             <Languages className="size-4 md:size-3.5" /><span className="hidden md:inline">{lang === 'de' ? 'English' : 'Deutsch'}</span>
           </button>

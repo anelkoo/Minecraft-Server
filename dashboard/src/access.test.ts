@@ -37,6 +37,8 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await (await call('GET', '/api/me', cookie)).json()).user.name, 'chef');
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
+  await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true } });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
