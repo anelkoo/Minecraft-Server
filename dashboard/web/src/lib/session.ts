@@ -5,21 +5,22 @@ import { api } from './api.ts'
 import { lang, setLang, t, tr } from './i18n.ts'
 import { calmCookie, setCalm } from './calm.ts'
 
-export type Me = { name: string; isAdmin: boolean; microsoftLinked: boolean; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
-/** microsoft: whether "sign in with Microsoft" is set up on this dashboard. */
-export type Session = { setup: boolean; microsoft: boolean; user: Me | null }
+export type Me = { name: string; isAdmin: boolean; logins: string[]; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
+/** A service one can sign in with that is set up on this dashboard. */
+export type Provider = { id: string; name: string }
+export type Session = { setup: boolean; providers: Provider[]; user: Me | null }
 
-export const MeContext = createContext<Me>({ name: '', isAdmin: false, microsoftLinked: false, prefs: {} })
+export const MeContext = createContext<Me>({ name: '', isAdmin: false, logins: [], prefs: {} })
 export const useMe = () => useContext(MeContext)
-export const MicrosoftContext = createContext(false)
+export const ProvidersContext = createContext<Provider[]>([])
 
-/** What a Microsoft sign-in ended with, handed back as ?ms=… */
-export const MS_OUTCOME = (): Record<string, string> => ({
-  failed: t('Die Anmeldung mit Microsoft hat nicht geklappt.'),
-  unknown: t('Dieses Microsoft-Konto ist mit keinem Nutzer verknüpft. Melde dich mit Name und Passwort an und verknüpfe es.'),
-  taken: t('Dieses Microsoft-Konto gehört schon zu einem anderen Nutzer'),
-  linked: t('Microsoft-Konto verknüpft'),
-})
+/** What a sign-in with one of them ended with, handed back as ?login=…&with=… */
+export const loginOutcome = (outcome: string, name: string) => ({
+  failed: t('Die Anmeldung mit {name} hat nicht geklappt.', { name }),
+  unknown: t('Dieses {name}-Konto ist mit keinem Nutzer verknüpft. Melde dich mit Name und Passwort an und verknüpfe es.', { name }),
+  taken: t('Dieses {name}-Konto gehört schon zu einem anderen Nutzer', { name }),
+  linked: t('{name}-Konto verknüpft', { name }),
+} as Record<string, string>)[outcome] ?? ''
 
 const savePrefs = (prefs: Me['prefs']) => api('/api/me/prefs', { body: prefs }).catch(() => {})
 

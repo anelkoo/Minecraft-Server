@@ -30,7 +30,7 @@ test('without a session only the listed routes answer', async () => {
 });
 
 test('first admin, once; then sign in and out', async () => {
-  assert.deepEqual(await (await call('GET', '/api/me')).json(), { setup: true, microsoft: false, user: null });
+  assert.deepEqual(await (await call('GET', '/api/me')).json(), { setup: true, providers: [], user: null });
   const first = await call('POST', '/api/setup', '', { name: 'chef', password: 'geheim123' });
   assert.equal(first.status, 200);
   const header = first.headers.get('set-cookie')!;
@@ -41,7 +41,7 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
   await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
-  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, microsoftLinked: false });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [] });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
@@ -87,43 +87,49 @@ test('the admin manages users and roles, hashes never leave the server', async (
   assert.equal((await call('DELETE', `/api/roles/${role.id}`, cookie)).status, 200);
 });
 
-test('Microsoft sign-in: only when configured, only for linked accounts, only in the asking browser', async () => {
+test('Google, GitHub, Discord: only when configured, only for linked accounts, only in the asking browser', async () => {
   const get = (path: string, cookie = '') => fetch(base + path, { headers: { cookie }, redirect: 'manual' });
-  assert.equal((await (await get('/api/me')).json()).microsoft, false);
-  assert.equal((await get('/api/microsoft/start')).headers.get('location'), '/');
+  assert.deepEqual((await (await get('/api/me')).json()).providers, []);
+  for (const p of ['google', 'github', 'discord', 'constructor']) assert.equal((await get(`/api/oauth/${p}/start`)).headers.get('location'), '/', p);
 
-  Object.assign(process.env, { MS_CLIENT_ID: 'app', MS_CLIENT_SECRET: 's' });
-  const tid = '9188040d-6c67-4c5b-b112-36a304b66dad';
-  const claims: any = { aud: 'app', sub: 'ms-1', tid, iss: `https://login.microsoftonline.com/${tid}/v2.0`, exp: Date.now() / 1000 + 600 };
+  const claims: any = { aud: 'app', sub: 'g-1', iss: 'https://accounts.google.com', exp: Date.now() / 1000 + 600 };
+  let account = 1;
   const real = globalThis.fetch;
-  globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://login.microsoftonline.com/')
-    ? new Response(JSON.stringify({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` }))
-    : real(url, init)) as typeof fetch;
+  globalThis.fetch = (async (url: any, init: any) => {
+    const to = String(url);
+    if (to === 'https://oauth2.googleapis.com/token') return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` });
+    if (to === 'https://github.com/login/oauth/access_token' || to === 'https://discord.com/api/oauth2/token') return Response.json({ access_token: 'at' });
+    if (to === 'https://api.github.com/user' || to === 'https://discord.com/api/users/@me') return Response.json({ id: account });
+    return real(url, init);
+  }) as typeof fetch;
+  const round = async (p: string, session = '', change: object = {}, forge = false, answerAs = p) => {
+    const start = await get(`/api/oauth/${p}/start`, session);
+    const to = new URL(start.headers.get('location')!);
+    assert.equal(to.searchParams.get('code_challenge_method'), 'S256');
+    const flow = start.headers.get('set-cookie')!.split(';')[0];
+    Object.assign(claims, { aud: 'app', nonce: to.searchParams.get('nonce') }, change);
+    return get(`/api/oauth/${answerAs}/callback?state=${to.searchParams.get('state')}&code=c`, [forge ? 'oauth_state=other' : flow, session].join('; '));
+  };
+  const where = async (r: Promise<Response>) => (await r).headers.get('location');
   try {
-    const round = async (session = '', change: object = {}, forge = false) => {
-      const start = await get('/api/microsoft/start', session);
-      const to = new URL(start.headers.get('location')!);
-      assert.equal(to.searchParams.get('code_challenge_method'), 'S256');
-      const flow = start.headers.get('set-cookie')!.split(';')[0];
-      const state = to.searchParams.get('state');
-      Object.assign(claims, { nonce: to.searchParams.get('nonce') }, change);
-      return get(`/api/microsoft/callback?state=${state}&code=c`, [forge ? 'ms_state=other' : flow, session].join('; '));
-    };
-    const where = async (r: Promise<Response>) => (await r).headers.get('location');
-    assert.equal(await where(round()), '/?ms=unknown'); // not linked
-    const eva = await auth.createUser('eva', 'geheim123', false);
-    const session = `session=${auth.newSession(eva.id)}`;
-    assert.equal(await where(round(session, {}, true)), '/?ms=failed');
-    assert.equal(await where(round(session)), '/?ms=linked');
-    const login = await round();
-    assert.equal(login.headers.get('location'), '/');
-    assert.match(login.headers.get('set-cookie')!, /session=/);
-    assert.equal(await where(round('', { aud: 'someone-else' })), '/?ms=failed');
-    assert.equal(await where(round('', { aud: 'app', nonce: 'old' })), '/?ms=failed');
-    const tom = await auth.createUser('tom', 'geheim123', false);
-    assert.equal(await where(round(`session=${auth.newSession(tom.id)}`)), '/?ms=taken');
+    for (const p of ['google', 'github', 'discord']) {
+      Object.assign(process.env, { [`${p.toUpperCase()}_CLIENT_ID`]: 'app', [`${p.toUpperCase()}_CLIENT_SECRET`]: 's' });
+      assert.equal(await where(round(p)), `/?login=unknown&with=${p}`); // not linked
+      const eva = await auth.createUser(`eva-${p}`, 'geheim123', false);
+      const session = `session=${auth.newSession(eva.id)}`;
+      assert.equal(await where(round(p, session, {}, true)), `/?login=failed&with=${p}`);
+      assert.equal(await where(round(p, session)), `/?login=linked&with=${p}`);
+      const login = await round(p);
+      assert.equal(login.headers.get('location'), '/');
+      assert.match(login.headers.get('set-cookie')!, /session=/);
+      const tom = await auth.createUser(`tom-${p}`, 'geheim123', false);
+      assert.equal(await where(round(p, `session=${auth.newSession(tom.id)}`)), `/?login=taken&with=${p}`);
+    }
+    assert.equal(await where(round('google', '', { aud: 'someone-else' })), '/?login=failed&with=google');
+    assert.equal(await where(round('google', '', { nonce: 'old' })), '/?login=failed&with=google');
+    assert.equal(await where(round('github', '', {}, false, 'discord')), '/?login=failed&with=discord'); // flow of another provider
   } finally {
     globalThis.fetch = real;
-    delete process.env.MS_CLIENT_ID;
+    for (const p of ['GOOGLE', 'GITHUB', 'DISCORD']) delete process.env[`${p}_CLIENT_ID`];
   }
 });

@@ -158,14 +158,17 @@ Then run `docker compose up -d`. Over HTTP anyone in the same network can read p
 
 **Access from outside** is off by default. Under “Users and roles” an admin can switch on a Cloudflare tunnel, which gives HTTPS without a port forward. Without further setup you get a random `trycloudflare.com` address that changes on every restart and comes with no uptime guarantee. For a fixed address you need a Cloudflare account and your own domain: create a tunnel there, point it at `http://localhost:8080`, and put `TUNNEL_TOKEN=…` and `PUBLIC_URL=https://…` into `.env`. The first admin can only be created on the computer itself. The tunnel needs outgoing port 7844, which some school and company networks block.
 
-**Sign in with Microsoft** is optional and off until you set it up. It needs an app registration of your own:
+**Sign in with GitHub, Discord or Google** is optional, free and off until you set it up. You only need the services you want to offer. Each one gets two lines in `.env`, then run the update script. The redirect URI is `<address>/api/oauth/<service>/callback`, where `<address>` is what the address bar shows.
 
-1. Open <https://entra.microsoft.com> → App registrations → New registration. Account type: personal Microsoft accounts.
-2. Redirect URI, platform “Web”: `http://localhost:8080/api/microsoft/callback`. With a fixed tunnel address also `https://your-address/api/microsoft/callback`. A random `trycloudflare.com` address does not work, Microsoft compares the URI exactly.
-3. Under “Certificates & secrets” create a client secret.
-4. Put `MS_CLIENT_ID=…` (the application ID) and `MS_CLIENT_SECRET=…` (the secret's value) into `.env`, then run the update script.
+| Service | Where to create it | Redirect URI | In `.env` |
+|---|---|---|---|
+| GitHub | <https://github.com/settings/developers> → New OAuth App | `http://localhost:8080/api/oauth/github/callback` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+| Discord | <https://discord.com/developers/applications> → New Application → OAuth2 | `http://localhost:8080/api/oauth/discord/callback` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
+| Google | <https://console.cloud.google.com> → Google Auth Platform → Clients → Web application | `http://localhost:8080/api/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 
-Everyone links their own account once, under “Change password”. A Microsoft account that is not linked does not get in.
+For Google, set up the consent screen first (audience “External”) and publish the app, otherwise only listed test users get in. To sign in under another address, register its URI: GitHub allows one URI per app, Discord and Google several. Apart from `localhost`, Google only accepts HTTPS addresses with a domain. A random `trycloudflare.com` address keeps changing and is not worth registering anywhere.
+
+Everyone links their own account once, under “Change password”. An account that is not linked does not get in.
 
 The server code is in `dashboard/src` (TypeScript, runs without a build step). The UI is in `dashboard/web` (React, Vite, Tailwind, shadcn and Magic UI) and is built during the Docker build. For development, start the server and run `cd dashboard/web && npm install && npm run dev`; Vite forwards `/api` to port 8080. UI texts go through `t()` from `dashboard/web/src/lib/i18n.ts`, and their English versions live in `en.ts`. The old dashboard from `dashboard/public` (plain HTML and JS, German only) is kept as a backup at http://localhost:8080/alt/. Run the tests with `cd dashboard && npm test`.
 

@@ -5,11 +5,11 @@ import { Label } from '@/components/ui/label'
 import { GrassBlock } from '@/components/bits'
 import { api } from '@/lib/api'
 import { lang, setLang, t, tr } from '@/lib/i18n'
-import { MS_OUTCOME } from '@/lib/session'
+import type { Provider } from '@/lib/session'
 
 /** Sign in, or on the very first start create the admin. */
-export function AuthScreen({ setup, microsoft, outcome }: { setup: boolean; microsoft: boolean; outcome: string }) {
-  const [error, setError] = useState(() => MS_OUTCOME()[outcome] ?? '')
+export function AuthScreen({ setup, providers, message }: { setup: boolean; providers: Provider[]; message: string }) {
+  const [error, setError] = useState(message)
   const [busy, setBusy] = useState(false)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -45,7 +45,7 @@ export function AuthScreen({ setup, microsoft, outcome }: { setup: boolean; micr
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11">{setup ? t('Admin anlegen') : t('Anmelden')}</Button>
         </form>
-        {microsoft && !setup && <Button variant="outline" asChild className="mt-3 h-11 w-full"><a href="/api/microsoft/start">{t('Mit Microsoft anmelden')}</a></Button>}
+        {!setup && providers.map(p => <Button key={p.id} variant="outline" asChild className="mt-3 h-11 w-full"><a href={`/api/oauth/${p.id}/start`}>{t('Mit {name} anmelden', p)}</a></Button>)}
         <button type="button" onClick={() => setLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'}
           className="mt-3 min-h-9 text-xs text-muted-foreground hover:text-foreground">{lang === 'de' ? 'English' : 'Deutsch'}</button>
       </div>

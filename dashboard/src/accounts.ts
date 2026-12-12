@@ -11,7 +11,7 @@ export const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
-export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; microsoftId?: string };
+export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string> };
 type Session = { hash: string; userId: string; expires: number };
 export type Accounts = { users: User[]; sessions: Session[]; roles: Role[]; grants: Grant[] };
 /** Called after every change, e.g. to cut consoles of people who just lost the right. */
@@ -132,13 +132,15 @@ export function dropServer(serverId: string) {
   saveAccounts();
 }
 
-/** Links (or with null: unlinks) a Microsoft account; one belongs to one user only. */
-export function setMicrosoft(userId: string, sub: string | null) {
+/** Links (or with null: unlinks) an account at Google, GitHub, …; one belongs to one user only. */
+export function setLogin(userId: string, provider: string, sub: string | null, name = provider) {
   const user = getUser(userId);
-  if (sub && accounts().users.some(u => u.id !== userId && u.microsoftId === sub)) throw bad('Dieses Microsoft-Konto gehört schon zu einem anderen Nutzer');
-  user.microsoftId = sub ?? undefined;
+  if (sub && userByLogin(provider, sub) && userByLogin(provider, sub) !== user) throw bad(`Dieses ${name}-Konto gehört schon zu einem anderen Nutzer`);
+  const { [provider]: _old, ...rest } = user.logins ?? {};
+  user.logins = sub ? { ...rest, [provider]: sub } : rest;
   saveAccounts();
 }
+export const userByLogin = (provider: string, sub: string) => accounts().users.find(u => u.logins?.[provider] === sub);
 
 // ---- sessions ----
 const sha = (token: string) => createHash('sha256').update(token).digest('hex');

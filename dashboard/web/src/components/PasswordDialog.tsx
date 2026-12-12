@@ -6,15 +6,15 @@ import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { api } from '@/lib/api'
 import { t, tr } from '@/lib/i18n'
-import { MicrosoftContext, useMe } from '@/lib/session'
+import { ProvidersContext, useMe } from '@/lib/session'
 
 export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [error, setError] = useState('')
-  const microsoft = useContext(MicrosoftContext)
+  const providers = useContext(ProvidersContext)
   const me = useMe()
 
-  async function unlink() {
-    try { await api('/api/me/microsoft', { method: 'DELETE' }); location.reload() }
+  async function unlink(provider: string) {
+    try { await api(`/api/me/logins/${provider}`, { method: 'DELETE' }); location.reload() }
     catch (err) { setError(tr((err as Error).message)) }
   }
 
@@ -45,12 +45,12 @@ export function PasswordDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit">{t('Passwort ändern')}</Button>
         </form>
-        {microsoft && <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
-          <span>{me.microsoftLinked ? t('Microsoft-Konto verknüpft') : t('Kein Microsoft-Konto verknüpft')}</span>
-          {me.microsoftLinked
-            ? <Button variant="outline" size="sm" onClick={unlink}>{t('Verknüpfung lösen')}</Button>
-            : <Button variant="outline" size="sm" asChild><a href="/api/microsoft/start">{t('Mit Microsoft verknüpfen')}</a></Button>}
-        </div>}
+        {providers.map(p => <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
+          <span>{me.logins.includes(p.id) ? t('{name}-Konto verknüpft', p) : t('Kein {name}-Konto verknüpft', p)}</span>
+          {me.logins.includes(p.id)
+            ? <Button variant="outline" size="sm" onClick={() => unlink(p.id)}>{t('Verknüpfung lösen')}</Button>
+            : <Button variant="outline" size="sm" asChild><a href={`/api/oauth/${p.id}/start`}>{t('Mit {name} verknüpfen', p)}</a></Button>}
+        </div>)}
       </DialogContent>
     </Dialog>
   )
