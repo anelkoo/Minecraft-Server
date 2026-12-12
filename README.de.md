@@ -166,7 +166,7 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 | Discord | <https://discord.com/developers/applications> → New Application → OAuth2 | `http://localhost:8080/api/oauth/discord/callback` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
 | Google | <https://console.cloud.google.com> → Google Auth Platform → Clients → Webanwendung | `http://localhost:8080/api/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 
-Bei Google richtest du vorher die Zustimmungsseite ein (Zielgruppe „Extern“) und veröffentlichst die App, sonst kommen nur eingetragene Testnutzer rein. Für die Anmeldung über eine andere Adresse trägst du deren URI ein: GitHub erlaubt eine URI je App, Discord und Google mehrere. Google nimmt außer `localhost` nur HTTPS-Adressen mit Domain. Eine zufällige `trycloudflare.com`-Adresse ändert sich ständig und lohnt sich bei keinem.
+Bei Google richtest du vorher die Zustimmungsseite ein (Zielgruppe „Extern“) und veröffentlichst die App, sonst kommen nur eingetragene Testnutzer rein. Für die Anmeldung über eine andere Adresse trägst du deren URI ein: Alle drei erlauben mehrere URIs je App. Google nimmt außer `localhost` nur HTTPS-Adressen mit Domain. Eine zufällige `trycloudflare.com`-Adresse ändert sich ständig und lohnt sich bei keinem.
 
 Jeder verknüpft sein Konto einmal selbst, unter „Passwort ändern“. Ein nicht verknüpftes Konto kommt nicht rein. Beim fertigen Image ohne Klonen trägst du die beiden Zeilen stattdessen in der `docker-compose.yml` unter `environment:` ein.
 

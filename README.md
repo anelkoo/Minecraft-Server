@@ -166,7 +166,7 @@ Then run `docker compose up -d`. Over HTTP anyone in the same network can read p
 | Discord | <https://discord.com/developers/applications> → New Application → OAuth2 | `http://localhost:8080/api/oauth/discord/callback` | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` |
 | Google | <https://console.cloud.google.com> → Google Auth Platform → Clients → Web application | `http://localhost:8080/api/oauth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
 
-For Google, set up the consent screen first (audience “External”) and publish the app, otherwise only listed test users get in. To sign in under another address, register its URI: GitHub allows one URI per app, Discord and Google several. Apart from `localhost`, Google only accepts HTTPS addresses with a domain. A random `trycloudflare.com` address keeps changing and is not worth registering anywhere.
+For Google, set up the consent screen first (audience “External”) and publish the app, otherwise only listed test users get in. To sign in under another address, register its URI: All three allow several URIs per app. Apart from `localhost`, Google only accepts HTTPS addresses with a domain. A random `trycloudflare.com` address keeps changing and is not worth registering anywhere.
 
 Everyone links their own account once, under “Change password”. An account that is not linked does not get in. With the prebuilt image and no clone, put the two lines under `environment:` in `docker-compose.yml` instead.
 
