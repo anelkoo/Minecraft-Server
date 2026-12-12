@@ -16,6 +16,7 @@ import * as playit from './playit.ts';
 import { allowed, isLocal } from './guard.ts';
 import * as remote from './remote.ts';
 import * as oauth from './oauth.ts';
+import * as passkeys from './passkeys.ts';
 import * as auth from './accounts.ts';
 import { can, patchNeeds, rightsOf, ruleFor } from './access.ts';
 import { AREAS, type Rights } from './roles.ts';
@@ -52,7 +53,7 @@ function signIn(req: express.Request, res: express.Response, user: auth.User) {
   startSession(req, res, user);
   res.json({ ok: true });
 }
-const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}) } : null;
+const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}), hasPassword: !!user.passwordHash, passkeys: user.passkeys?.length ?? 0 } : null;
 
 app.get('/api/me', (req, res) => {
   res.json({ setup: !auth.accounts().users.length, providers: oauth.available(), user: meOf(auth.sessionUser(req.headers.cookie)) });
@@ -74,18 +75,26 @@ app.post('/api/logout', (req, res) => {
 app.get('/api/oauth/:provider/start', (req, res) => {
   const { provider } = req.params;
   if (!oauth.configured(provider)) return res.redirect('/');
+  let join: oauth.Join | undefined;
+  if (req.query.invite) {
+    const token = str(req.query.invite, 64);
+    try {
+      auth.findInvite(token);
+      join = { token, name: auth.checkName(str(req.query.name, 64)) };
+    } catch { return res.redirect(`/?login=refused&with=${provider}#/invite/${encodeURIComponent(token)}`); }
+  }
   const redirect = `${secure(req) ? 'https' : 'http'}://${req.headers.host}/api/oauth/${provider}/callback`;
-  const { state, url } = oauth.begin(provider, redirect, auth.sessionUser(req.headers.cookie)?.id);
+  const { state, url } = oauth.begin(provider, redirect, join ? undefined : auth.sessionUser(req.headers.cookie)?.id, join);
   res.cookie('oauth_state', state, { httpOnly: true, sameSite: 'lax', secure: secure(req), maxAge: 10 * 60_000 }).redirect(url);
 });
 app.get('/api/oauth/:provider/callback', async (req, res) => {
   const { provider } = req.params;
   if (!oauth.configured(provider)) return res.redirect('/');
-  const done = (outcome: string) => res.redirect(`/?login=${outcome}&with=${provider}`);
+  const done = (outcome: string, token?: string) => res.redirect(`/?login=${outcome}&with=${provider}${token ? `#/invite/${encodeURIComponent(token)}` : ''}`);
   const cookie = /(?:^|;\s*)oauth_state=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
   res.clearCookie('oauth_state');
-  let who: { sub: string; userId?: string };
-  try { who = await oauth.finish(provider, str(req.query.state, 100), cookie, str(req.query.code, 4000)); }
+  let who: Awaited<ReturnType<typeof oauth.finish>>;
+  try { who = await oauth.finish(provider, req.query, cookie); }
   catch (e) { console.error(`${provider} sign-in:`, (e as Error).message); return done('failed'); }
   if (who.userId) {
     // Linking: still the same user in this browser.
@@ -93,17 +102,47 @@ app.get('/api/oauth/:provider/callback', async (req, res) => {
     try { auth.setLogin(who.userId, provider, who.sub, oauth.nameOf(provider)); } catch { return done('taken'); }
     return done('linked');
   }
-  const user = auth.userByLogin(provider, who.sub);
+  let user = auth.userByLogin(provider, who.sub);
+  if (who.join) {
+    if (user) return done('taken', who.join.token);
+    try { user = await auth.register(who.join.token, who.join.name, undefined, { provider, sub: who.sub }); }
+    catch { return done('refused', who.join.token); }
+  }
   if (!user) return done('unknown');
   startSession(req, res, user);
   res.redirect('/');
 });
+
+// Passkeys: signing in with one, and adding one to the own account.
+app.post('/api/passkey/options', (req, res) => {
+  const options = passkeys.loginOptions();
+  res.cookie('passkey', options.challenge, { httpOnly: true, sameSite: 'strict', secure: secure(req), maxAge: 5 * 60_000 }).json(options);
+});
+app.post('/api/passkey/login', (req, res) => {
+  const expected = /(?:^|;\s*)passkey=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
+  signIn(req, res, passkeys.login(req.body, req.headers.origin, expected));
+});
+app.post('/api/me/passkeys/options', (_req, res) => { res.json(passkeys.registerOptions(res.locals.user.id)); });
+app.post('/api/me/passkeys', (req, res) => { passkeys.register(res.locals.user.id, req.body, req.headers.origin); res.json({ ok: true }); });
+app.delete('/api/me/passkeys', (_req, res) => { auth.dropPasskeys(res.locals.user.id); res.json({ ok: true }); });
+app.delete('/api/users/:id/passkeys', (req, res) => { auth.dropPasskeys(req.params.id); res.json({ ok: true }); });
+
+// Invite links: admins make them, whoever has one can create an account with its role.
+app.get('/api/invites', (_req, res) => { res.json(auth.accounts().invites.filter(i => i.usesLeft > 0 && i.expires > Date.now()).map(({ hash, ...i }) => i)); });
+app.post('/api/invites', (req, res) => {
+  const server = getServer(str(req.body?.serverId));
+  res.json({ token: auth.createInvite(server.id, str(req.body?.roleId), req.body?.uses, req.body?.days) });
+});
+app.delete('/api/invites/:id', (req, res) => { auth.dropInvite(req.params.id); res.json({ ok: true }); });
+app.get('/api/invites/:token', (req, res) => { res.json({ server: getServer(auth.findInvite(req.params.token).serverId).name }); });
+app.post('/api/invites/:token/register', async (req, res) => signIn(req, res, await auth.register(req.params.token, req.body?.name, req.body?.password)));
+
 app.delete('/api/me/logins/:provider', (req, res) => { auth.setLogin(res.locals.user.id, req.params.provider, null); res.json({ ok: true }); });
 app.delete('/api/users/:id/logins/:provider', (req, res) => { auth.setLogin(req.params.id, req.params.provider, null); res.json({ ok: true }); });
 
 app.post('/api/me/password', async (req, res) => {
   const user: auth.User = res.locals.user;
-  if (!(await auth.verifyPassword(String(req.body?.old ?? ''), user.passwordHash))) throw bad('Das bisherige Passwort stimmt nicht');
+  if (user.passwordHash && !(await auth.verifyPassword(String(req.body?.old ?? ''), user.passwordHash))) throw bad('Das bisherige Passwort stimmt nicht');
   await auth.setPassword(user.id, req.body?.password);
   signIn(req, res, user); // this browser stays signed in
 });
@@ -121,7 +160,7 @@ app.post('/api/remote', async (req, res) => {
 // Managing users and roles; access.ts lets only admins in here.
 app.get('/api/users', (_req, res) => {
   const { users, roles, grants } = auth.accounts();
-  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin, logins: Object.keys(u.logins ?? {}) })), roles, grants }); // never the hashes
+  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin, logins: Object.keys(u.logins ?? {}), passkeys: u.passkeys?.length ?? 0 })), roles, grants }); // never the hashes
 });
 app.post('/api/users', async (req, res) => {
   await auth.createUser(req.body?.name, req.body?.password, req.body?.isAdmin === true);

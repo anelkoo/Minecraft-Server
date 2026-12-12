@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyRound, Languages, Leaf, LogOut, Moon, Plus, Sparkles, Sun } from 'lucide-react'
+import { LogOut, Plus, Settings } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -12,11 +12,11 @@ import { Playit } from '@/components/Playit'
 import { Overview } from '@/components/Overview'
 import { ServerDetail } from '@/components/ServerDetail'
 import { useStatus } from '@/lib/api'
-import { lang, t } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { PasswordDialog } from '@/components/PasswordDialog'
+import { SettingsPage } from '@/components/SettingsPage'
 import { UsersPage } from '@/components/UsersPage'
-import { chooseLang, signOut, toggleCalm, useMe } from '@/lib/session'
+import { signOut, useMe } from '@/lib/session'
 
 // Routes: #/ = overview, #/server/<id> = one server. Same links as the old dashboard.
 const routeId = () => location.hash.match(/^#\/(?:server|welt)\/(\w+)/)?.[1] ?? null
@@ -30,14 +30,14 @@ function useRoute() {
   return id
 }
 
-function useUsersRoute() {
-  const [on, setOn] = useState(() => location.hash === '#/users')
+function useHash() {
+  const [hash, setHash] = useState(() => location.hash)
   useEffect(() => {
-    const change = () => setOn(location.hash === '#/users')
+    const change = () => setHash(location.hash)
     addEventListener('hashchange', change)
     return () => removeEventListener('hashchange', change)
   }, [])
-  return on
+  return hash
 }
 
 export default function App() {
@@ -45,7 +45,6 @@ export default function App() {
   const s = useStatus()
   const id = useRoute()
   const [creating, setCreating] = useState(false)
-  const [password, setPassword] = useState(false)
   const calm = document.documentElement.classList.contains('calm')
   // Dark is the default; the choice is kept per browser.
   const [dark, setDark] = useState(() => localStorage.getItem('theme') !== 'light')
@@ -54,7 +53,9 @@ export default function App() {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
   const server = s?.servers.find(w => w.id === id)
-  const users = useUsersRoute() && me.isAdmin
+  const hash = useHash()
+  const users = hash === '#/users' && me.isAdmin
+  const settings = hash === '#/settings'
 
   useEffect(() => { if (s && id && !server) location.hash = '#/' }, [s, id, server]) // deleted server or bad link
   useEffect(() => { document.title = server ? `${server.name} · McServer` : 'McServer' }, [server])
@@ -73,8 +74,9 @@ export default function App() {
           <GrassBlock /><span className="bg-linear-to-r from-foreground to-[oklch(0.72_0.19_150)] bg-clip-text text-transparent">McServer</span>
         </a>
         <nav aria-label={t('Navigation')} className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
-          <NavLink href="#/" current={!id && !users}>{t('Übersicht')}</NavLink>
+          <NavLink href="#/" current={!id && !users && !settings}>{t('Übersicht')}</NavLink>
           {me.isAdmin && <NavLink href="#/users" current={users}>{t('Nutzer und Rollen')}</NavLink>}
+          <NavLink href="#/settings" current={settings}>{t('Einstellungen')}</NavLink>
           <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('Server')}</p>
           {s?.servers.map(w => (
             <NavLink key={w.id} href={`#/server/${w.id}`} current={w.id === id}>
@@ -94,32 +96,17 @@ export default function App() {
         </GlassSystemProvider>}
         </div>
         {/* Phones have no server list in the sidebar; this picker takes its place. */}
-        {s && <NativeSelect aria-label={t('Server wählen')} value={users ? 'users' : server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
-          onChange={e => { const v = e.target.value; location.hash = v === 'users' ? '#/users' : v ? `#/server/${v}` : '#/' }}>
+        {s && <NativeSelect aria-label={t('Server wählen')} value={users ? 'users' : settings ? 'settings' : server ? server.id : ''} className="order-4 w-full basis-full md:hidden [&>select]:h-11 [&>select]:text-base"
+          onChange={e => { const v = e.target.value; location.hash = v === 'users' || v === 'settings' ? `#/${v}` : v ? `#/server/${v}` : '#/' }}>
           <NativeSelectOption value="">{t('Übersicht')}</NativeSelectOption>
           {me.isAdmin && <NativeSelectOption value="users">{t('Nutzer und Rollen')}</NativeSelectOption>}
+          <NativeSelectOption value="settings">{t('Einstellungen')}</NativeSelectOption>
           {s.servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}{w.status === 'running' ? ` · ${t('läuft')}` : ''}</NativeSelectOption>)}
         </NativeSelect>}
         {s && (me.isAdmin || s.playit.connected) && <Playit s={s} />}
-        {/* View switches; on phones only the icons. */}
         <div className="order-2 flex items-center md:order-none md:flex-col md:items-stretch">
-          <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? t('Helles Design') : t('Dunkles Design')}
-            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            {dark ? <Sun className="size-4 md:size-3.5" /> : <Moon className="size-4 md:size-3.5" />}<span className="hidden md:inline">{dark ? t('Helles Design') : t('Dunkles Design')}</span>
-          </button>
-          <button type="button" onClick={() => toggleCalm(!calm)} aria-label={calm ? t('Mit Effekten') : t('Schlichte Ansicht')}
-            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            {calm ? <Sparkles className="size-4 md:size-3.5" /> : <Leaf className="size-4 md:size-3.5" />}<span className="hidden md:inline">{calm ? t('Mit Effekten') : t('Schlichte Ansicht')}</span>
-          </button>
-          {/* Names the other language in that language, so it can be found without reading this one. */}
-          <button type="button" onClick={() => chooseLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'} aria-label={lang === 'de' ? 'Switch to English' : 'Auf Deutsch umstellen'}
-            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            <Languages className="size-4 md:size-3.5" /><span className="hidden md:inline">{lang === 'de' ? 'English' : 'Deutsch'}</span>
-          </button>
-          <button type="button" onClick={() => setPassword(true)} aria-label={t('Passwort ändern')}
-            className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
-            <KeyRound className="size-4 md:size-3.5" /><span className="hidden md:inline">{t('Passwort ändern')}</span>
-          </button>
+          {/* Phones have no nav list; the picker above has the settings, this icon makes them findable. */}
+          <a href="#/settings" aria-label={t('Einstellungen')} className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground md:hidden"><Settings className="size-4" /></a>
           <button type="button" onClick={signOut} aria-label={t('Abmelden')}
             className="flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground md:min-h-7">
             <LogOut className="size-4 md:size-3.5" /><span className="hidden min-w-0 truncate md:inline">{t('Abmelden')} ({me.name})</span>
@@ -137,6 +124,7 @@ export default function App() {
             </p>
           )}
           {users ? <UsersPage />
+            : settings ? <SettingsPage dark={dark} setDark={setDark} />
             : !s ? <p className="text-muted-foreground">{t('Lade …')}</p>
             : server ? <ServerDetail key={server.id} s={s} w={server} />
             : <Overview s={s} onCreate={() => setCreating(true)} />}
@@ -144,7 +132,6 @@ export default function App() {
       </main>
 
       <CreateServerDialog open={creating} onOpenChange={setCreating} />
-      <PasswordDialog open={password} onOpenChange={setPassword} />
       <ConfirmHost />
       <Toaster position="bottom-center" richColors theme={dark ? 'dark' : 'light'} />
     </div>

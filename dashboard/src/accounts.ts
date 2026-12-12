@@ -11,9 +11,12 @@ export const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
-export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string> };
+export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[] };
+export type Passkey = { id: string; publicKey: string; rpId: string; created: number };
+/** Lets whoever has the link create an account with one role on one server; never an admin. */
+export type Invite = { id: string; hash: string; serverId: string; roleId: string; usesLeft: number; expires: number };
 type Session = { hash: string; userId: string; expires: number };
-export type Accounts = { users: User[]; sessions: Session[]; roles: Role[]; grants: Grant[] };
+export type Accounts = { users: User[]; sessions: Session[]; roles: Role[]; grants: Grant[]; invites: Invite[] };
 /** Called after every change, e.g. to cut consoles of people who just lost the right. */
 export const onChange: (() => void)[] = [];
 
@@ -21,7 +24,7 @@ let cache: Accounts | undefined, readAt = 0;
 export function accounts(): Accounts {
   const at = fs.existsSync(FILE) ? fs.statSync(FILE).mtimeMs : 0;
   if (!cache || at !== readAt) {
-    cache = { users: [], sessions: [], roles: starterRoles(), grants: [], ...(at ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}) } as Accounts;
+    cache = { users: [], sessions: [], roles: starterRoles(), grants: [], invites: [], ...(at ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {}) } as Accounts;
     readAt = at;
   }
   return cache;
@@ -56,12 +59,19 @@ export const getUser = (id: string) => {
   return user;
 };
 
-export async function createUser(name: unknown, password: unknown, isAdmin: boolean) {
+export function checkName(name: unknown) {
   const clean = String(name ?? '').trim();
   if (!/^[\p{L}\p{N}_.-]{2,32}$/u.test(clean)) throw bad('Der Name braucht 2 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich');
-  const passwordHash = await hashPassword(checkPassword(password));
-  if (byName(clean)) throw bad('Diesen Namen gibt es schon'); // after the await, so two requests can't both pass
-  const user: User = { id: randomBytes(4).toString('hex'), name: clean, passwordHash, isAdmin, prefs: {} };
+  if (byName(clean)) throw bad('Diesen Namen gibt es schon');
+  return clean;
+}
+/** With `login` (an account at Google, Steam, …) the user starts without a password. */
+export async function createUser(name: unknown, password: unknown, isAdmin: boolean, login?: { provider: string; sub: string }) {
+  checkName(name);
+  const passwordHash = login ? '' : await hashPassword(checkPassword(password));
+  const clean = checkName(name); // again after the await, so two requests can't both pass
+  if (login && userByLogin(login.provider, login.sub)) throw bad('Dieses Konto ist schon verknüpft');
+  const user: User = { id: randomBytes(4).toString('hex'), name: clean, passwordHash, isAdmin, prefs: {}, ...(login && { logins: { [login.provider]: login.sub } }) };
   accounts().users.push(user);
   saveAccounts();
   return user;
@@ -115,6 +125,7 @@ export function deleteRole(id: string) {
   const a = accounts();
   a.roles = a.roles.filter(r => r.id !== id);
   a.grants = a.grants.filter(g => g.roleId !== id);
+  a.invites = a.invites.filter(i => i.roleId !== id);
   saveAccounts();
 }
 
@@ -129,6 +140,7 @@ export function setGrant(userId: string, serverId: string, roleId: string | null
 }
 export function dropServer(serverId: string) {
   accounts().grants = accounts().grants.filter(g => g.serverId !== serverId);
+  accounts().invites = accounts().invites.filter(i => i.serverId !== serverId);
   saveAccounts();
 }
 
@@ -137,10 +149,67 @@ export function setLogin(userId: string, provider: string, sub: string | null, n
   const user = getUser(userId);
   if (sub && userByLogin(provider, sub) && userByLogin(provider, sub) !== user) throw bad(`Dieses ${name}-Konto gehört schon zu einem anderen Nutzer`);
   const { [provider]: _old, ...rest } = user.logins ?? {};
+  if (!sub && !Object.keys(rest).length && !user.passkeys?.length) keepAWayIn(user);
   user.logins = sub ? { ...rest, [provider]: sub } : rest;
   saveAccounts();
 }
 export const userByLogin = (provider: string, sub: string) => accounts().users.find(u => u.logins?.[provider] === sub);
+
+const keepAWayIn = (user: User) => {
+  if (!user.passwordHash) throw bad('Das ist die einzige Anmeldung. Vorher muss ein Passwort her.');
+};
+export function addPasskey(userId: string, key: Passkey) {
+  const user = getUser(userId);
+  if (accounts().users.some(u => u.passkeys?.some(k => k.id === key.id))) throw bad('Diesen Passkey gibt es schon');
+  user.passkeys = [...user.passkeys ?? [], key];
+  saveAccounts();
+}
+export function dropPasskeys(userId: string) {
+  const user = getUser(userId);
+  if (!Object.keys(user.logins ?? {}).length) keepAWayIn(user);
+  delete user.passkeys;
+  saveAccounts();
+}
+
+// ---- invite links ----
+const gone = () => bad('Dieser Einladungslink ist ungültig oder abgelaufen', 410);
+export function createInvite(serverId: string, roleId: string, uses: unknown, days: unknown, now = Date.now()) {
+  getRole(roleId);
+  const n = Number(uses), d = Number(days);
+  if (!Number.isInteger(n) || n < 1 || n > 100 || !Number.isInteger(d) || d < 1 || d > 365) throw bad('Ein Link geht 1 bis 100 Mal und 1 bis 365 Tage');
+  const token = randomBytes(24).toString('base64url');
+  const a = accounts();
+  a.invites = a.invites.filter(i => i.expires > now && i.usesLeft > 0);
+  a.invites.push({ id: randomBytes(4).toString('hex'), hash: sha(token), serverId, roleId, usesLeft: n, expires: now + d * 86400_000 });
+  saveAccounts();
+  return token;
+}
+export function findInvite(token: unknown, now = Date.now()) {
+  const hash = sha(String(token ?? ''));
+  const invite = accounts().invites.find(i => i.hash === hash && i.usesLeft > 0 && i.expires > now);
+  if (!invite) throw gone();
+  return invite;
+}
+export function dropInvite(id: string) {
+  accounts().invites = accounts().invites.filter(i => i.id !== id);
+  saveAccounts();
+}
+/** Creates the account an invite link stands for. */
+export async function register(token: unknown, name: unknown, password: unknown, login?: { provider: string; sub: string }) {
+  checkName(name);
+  const invite = findInvite(token);
+  invite.usesLeft--; // before the first await, so parallel requests can't share the last use
+  try {
+    const user = await createUser(name, password, false, login);
+    setGrant(user.id, invite.serverId, invite.roleId);
+    return user;
+  } catch (e) {
+    const current = accounts().invites.find(i => i.id === invite.id); // the file may have been read again
+    if (current) current.usesLeft++;
+    saveAccounts();
+    throw e;
+  }
+}
 
 // ---- sessions ----
 const sha = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -193,7 +262,7 @@ export async function login(name: unknown, password: unknown, now = Date.now()) 
   if (checking >= 8) throw bad('Gerade zu viele Anmeldungen, versuch es gleich nochmal', 429);
   checking++;
   // An unknown name costs the same time as a wrong password.
-  const ok = await verifyPassword(String(password ?? '').slice(0, 200), user?.passwordHash ?? DUMMY).finally(() => checking--);
+  const ok = await verifyPassword(String(password ?? '').slice(0, 200), user?.passwordHash || DUMMY).finally(() => checking--);
   if (!user || !ok) throw bad('Name oder Passwort falsch', 401);
   failures.delete(key);
   return user;

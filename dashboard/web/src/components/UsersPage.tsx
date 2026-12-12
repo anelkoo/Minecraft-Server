@@ -6,14 +6,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { ActButton, confirm } from '@/components/bits'
-import { act, api, copy, type Area, type Server } from '@/lib/api'
-import { t, tr } from '@/lib/i18n'
+import { act, api, copy, useStatus, type Area, type Server } from '@/lib/api'
+import { locale, t, tr } from '@/lib/i18n'
 import { useMe } from '@/lib/session'
 
 type Level = 'read' | 'write'
 type Role = { id: string; name: string; rights: Partial<Record<Area, Level>> }
-const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
-type Directory = { users: { id: string; name: string; isAdmin: boolean; logins: string[] }[]; roles: Role[]; grants: { userId: string; serverId: string; roleId: string }[] }
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord', steam: 'Steam' }
+type Directory = { users: { id: string; name: string; isAdmin: boolean; logins: string[]; passkeys: number }[]; roles: Role[]; grants: { userId: string; serverId: string; roleId: string }[] }
 
 const AREA_NAMES = (): Record<Area, string> => ({
   status: t('Übersicht und Status'), power: t('Starten und Stoppen'), console: t('Konsole'), logs: t('Logs'), players: t('Spieler'),
@@ -72,6 +72,7 @@ export function UsersPage() {
               if (u.name === me.name) location.reload()
             }, t('Gespeichert'))} />Admin</Label>
             {u.logins.map(p => <ActButton key={p} variant="outline" size="sm" run={() => change(() => api(`/api/users/${u.id}/logins/${p}`, { method: 'DELETE' }), t('Gespeichert'))}>{t('{name} lösen', { name: PROVIDER_NAMES[p] ?? p })}</ActButton>)}
+            {u.passkeys > 0 && <ActButton variant="outline" size="sm" run={() => change(() => api(`/api/users/${u.id}/passkeys`, { method: 'DELETE' }), t('Gespeichert'))}>{t('Passkeys entfernen')}</ActButton>}
             <Button variant="outline" size="sm" onClick={() => resetPassword(u)}>{t('Passwort zurücksetzen')}</Button>
             {u.name !== me.name && <ActButton variant="destructive" size="sm" run={() => remove(u)}>{t('Löschen')}</ActButton>}
           </li>)}
@@ -84,6 +85,7 @@ export function UsersPage() {
         </form>
         <p className="text-[13px] text-muted-foreground">{t('Admins dürfen alles. Für alle anderen legst du in den Einstellungen eines Servers unter „Zugriff“ die Rolle fest.')}</p>
       </Card>
+      <Invites roles={data.roles} />
       <Card title={t('Rollen')}>
         <div className="grid items-start gap-4 lg:grid-cols-2">
           {[...data.roles, null].map(role => <RoleForm key={role ? role.id + JSON.stringify(role) : 'new' + data.roles.length} role={role} change={change} />)}
@@ -91,6 +93,52 @@ export function UsersPage() {
       </Card>
     </div>
   </>
+}
+
+type Invite = { id: string; serverId: string; roleId: string; usesLeft: number; expires: number }
+
+/** Links with which friends create their own account. */
+function Invites({ roles }: { roles: Role[] }) {
+  const servers = useStatus()?.servers ?? []
+  const [list, setList] = useState<Invite[]>([])
+  const [link, setLink] = useState('')
+  const load = useCallback(() => api<Invite[]>('/api/invites').then(setList, () => {}), [])
+  useEffect(() => { load() }, [load])
+
+  async function create(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const body = Object.fromEntries(new FormData(e.currentTarget))
+    await act(async () => {
+      const { token } = await api<{ token: string }>('/api/invites', { body })
+      // Through the tunnel while it is on: the address in this browser is often only "localhost".
+      const remote = await api<Remote>('/api/remote')
+      setLink(`${remote.status === 'on' && remote.url ? remote.url : location.origin}/#/invite/${token}`)
+    })
+    await load()
+  }
+
+  return <Card title={t('Einladungslinks')}>
+    <p className="text-[13px] text-muted-foreground">{t('Wer den Link hat, kann sich ein Konto mit dieser Rolle erstellen. Admin wird damit niemand.')}</p>
+    {!servers.length ? <p className="text-[13px] text-muted-foreground">{t('Lege zuerst einen Server an.')}</p>
+      : <form onSubmit={create} className="flex flex-wrap items-end gap-3">
+        <Label className="grid gap-1.5">{t('Server')}<NativeSelect name="serverId">{servers.map(w => <NativeSelectOption key={w.id} value={w.id}>{w.name}</NativeSelectOption>)}</NativeSelect></Label>
+        <Label className="grid gap-1.5">{t('Rolle')}<NativeSelect name="roleId">{roles.map(r => <NativeSelectOption key={r.id} value={r.id}>{r.name}</NativeSelectOption>)}</NativeSelect></Label>
+        <Label className="grid gap-1.5">{t('Wie oft')}<Input name="uses" type="number" required min={1} max={100} defaultValue={1} className="w-24" /></Label>
+        <Label className="grid gap-1.5">{t('Tage gültig')}<Input name="days" type="number" required min={1} max={365} defaultValue={7} className="w-24" /></Label>
+        <Button type="submit">{t('Link erstellen')}</Button>
+      </form>}
+    {link && <div className="grid gap-2 rounded-lg border p-3">
+      <p className="font-mono text-sm break-all">{link}</p>
+      <Button variant="outline" size="sm" className="justify-self-start" onClick={() => copy(link)}>{t('Kopieren')}</Button>
+      <p className="text-[13px] text-muted-foreground">{t('Der Link wird nur jetzt angezeigt.')} {/\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(link) && t('Er zeigt auf localhost und geht nur an diesem Rechner. Schalte vorher den Zugriff von außen ein.')}</p>
+    </div>}
+    {list.length > 0 && <ul className="divide-y rounded-lg border">
+      {list.map(i => <li key={i.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+        <span className="min-w-0 flex-1">{servers.find(w => w.id === i.serverId)?.name ?? i.serverId} · {roles.find(r => r.id === i.roleId)?.name} · {t('noch {n} Mal bis {date}', { n: i.usesLeft, date: new Date(i.expires).toLocaleDateString(locale()) })}</span>
+        <ActButton variant="outline" size="sm" run={async () => { await act(() => api(`/api/invites/${i.id}`, { method: 'DELETE' }), t('Gelöscht')); await load() }}>{t('Zurückziehen')}</ActButton>
+      </li>)}
+    </ul>}
+  </Card>
 }
 
 type Remote = { status: 'off' | 'starting' | 'on' | 'error'; url?: string; error?: string; permanent: boolean }

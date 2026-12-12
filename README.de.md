@@ -158,6 +158,12 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 
 **Zugriff von außen** ist standardmäßig aus. Unter „Nutzer und Rollen“ kann ein Admin einen Cloudflare-Tunnel einschalten, der HTTPS ohne Portfreigabe bringt. Ohne weitere Einrichtung bekommst du eine zufällige `trycloudflare.com`-Adresse, die sich bei jedem Neustart ändert und ohne Verfügbarkeitsgarantie kommt. Für eine feste Adresse brauchst du ein Cloudflare-Konto und eine eigene Domain: leg dort einen Tunnel an, lass ihn auf `http://localhost:8080` zeigen und trag `TUNNEL_TOKEN=…` und `PUBLIC_URL=https://…` in `.env` ein. Den ersten Admin kann man nur am Rechner selbst anlegen. Der Tunnel braucht den ausgehenden Port 7844, den manche Schul- und Firmennetze sperren.
 
+**Einladungslinks:** Unter „Nutzer und Rollen“ erstellt ein Admin einen Link, wählt Server, Rolle, Anzahl und Ablauf. Wer ihn öffnet, legt sein Konto selbst an, mit Passwort oder mit einem der Dienste unten. Der Link zeigt auf die Tunnel-Adresse, wenn der Zugriff von außen an ist, sonst auf die Adresse in deinem Browser.
+
+**Steam** braucht keine Registrierung: `STEAM_LOGIN=true` in `.env` und das Update-Skript ausführen. Steam geht auch über eine Heimnetz-IP und die zufällige Tunnel-Adresse.
+
+**Passkeys** (Fingerabdruck, Windows Hello) legt jeder unter „Einstellungen“ selbst an. Sie gehen nur über `localhost` oder eine feste HTTPS-Adresse mit Namen und gelten nur für die Adresse, unter der sie angelegt wurden.
+
 **Anmeldung mit GitHub, Discord oder Google** ist freiwillig, kostenlos und aus, bis du sie einrichtest. Du brauchst nur die Dienste, die du anbieten willst. Jeder bekommt zwei Zeilen in `.env`, danach führst du das Update-Skript aus. Die Weiterleitungs-URI ist `<Adresse>/api/oauth/<dienst>/callback`, `<Adresse>` ist das, was in der Adresszeile steht.
 
 | Dienst | Wo anlegen | Weiterleitungs-URI | In `.env` |
@@ -168,7 +174,7 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 
 Bei Google richtest du vorher die Zustimmungsseite ein (Zielgruppe „Extern“) und veröffentlichst die App, sonst kommen nur eingetragene Testnutzer rein. Für die Anmeldung über eine andere Adresse trägst du deren URI ein: Alle drei erlauben mehrere URIs je App. Google nimmt außer `localhost` nur HTTPS-Adressen mit Domain. Eine zufällige `trycloudflare.com`-Adresse ändert sich ständig und lohnt sich bei keinem.
 
-Jeder verknüpft sein Konto einmal selbst, unter „Passwort ändern“. Ein nicht verknüpftes Konto kommt nicht rein. Beim fertigen Image ohne Klonen trägst du die beiden Zeilen stattdessen in der `docker-compose.yml` unter `environment:` ein.
+Jeder verknüpft sein Konto einmal selbst, unter „Einstellungen“. Ein nicht verknüpftes Konto kommt nicht rein. Beim fertigen Image ohne Klonen trägst du die beiden Zeilen stattdessen in der `docker-compose.yml` unter `environment:` ein.
 
 Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Texte der Oberfläche laufen über `t()` aus `dashboard/web/src/lib/i18n.ts`, die englische Fassung steht in `en.ts`. Das alte Dashboard aus `dashboard/public` (reines HTML und JS, nur Deutsch) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 

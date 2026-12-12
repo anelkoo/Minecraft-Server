@@ -19,6 +19,7 @@ services:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
       - PUBLIC_URL=${PUBLIC_URL:-}
       # Optional, from .env: "sign in with Google / GitHub / Discord" (see README).
+      - STEAM_LOGIN=${STEAM_LOGIN:-} # true: sign in with Steam, needs no registration
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}

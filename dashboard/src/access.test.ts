@@ -41,7 +41,7 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
   await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
-  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [] });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [], hasPassword: true, passkeys: 0 });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
@@ -132,4 +132,100 @@ test('Google, GitHub, Discord: only when configured, only for linked accounts, o
     globalThis.fetch = real;
     for (const p of ['GOOGLE', 'GITHUB', 'DISCORD']) delete process.env[`${p}_CLIENT_ID`];
   }
+});
+
+test('invite links: only with a valid link, never an admin, the last use only once', async () => {
+  const admin = `session=${auth.newSession((await auth.createUser('boss', 'geheim123', true)).id)}`;
+  const send = (method: string, path: string, body?: object, cookie = '') => fetch(base + path, { method, headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const role = auth.accounts().roles[0].id;
+  assert.equal((await send('POST', '/api/invites', { serverId: 'x', roleId: role, uses: 1, days: 1 })).status, 401);
+  const invite = (uses: number) => auth.createInvite('aaaaaa', role, uses, 1);
+  assert.throws(() => auth.createInvite('aaaaaa', role, 0, 1));
+  assert.throws(() => auth.createInvite('aaaaaa', 'nope', 1, 1));
+
+  const token = invite(1);
+  assert.equal((await send('POST', `/api/invites/${token}/register`, { name: 'boss', password: 'geheim123' })).status, 400); // taken name keeps the use
+  const both = await Promise.all(['anna', 'ben'].map((name) => send('POST', `/api/invites/${token}/register`, { name, password: 'geheim123', isAdmin: true })));
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 410]);
+  const made = auth.accounts().users.find((u) => u.name === 'anna' || u.name === 'ben')!;
+  assert.equal(made.isAdmin, false);
+  assert.deepEqual(auth.accounts().grants.filter((g) => g.userId === made.id), [{ userId: made.id, serverId: 'aaaaaa', roleId: role }]);
+  assert.throws(() => auth.findInvite(invite(1), Date.now() + 2 * 86400_000));
+  const revoked = invite(5);
+  auth.dropInvite(auth.findInvite(revoked).id);
+  assert.equal((await send('POST', `/api/invites/${revoked}/register`, { name: 'carl', password: 'geheim123' })).status, 410);
+  assert.equal((await send('GET', '/api/invites', undefined, admin)).status, 200);
+
+  // Without a password: password sign-in fails cleanly, and the only way in can't be removed.
+  const sam = await auth.register(invite(1), 'sam', undefined, { provider: 'steam', sub: '1' });
+  assert.equal((await send('POST', '/api/login', { name: 'sam', password: 'geheim123' })).status, 401);
+  assert.throws(() => auth.setLogin(sam.id, 'steam', null), /einzige Anmeldung/);
+});
+
+test('Steam: only what Steam itself confirms gets in', async () => {
+  process.env.STEAM_LOGIN = 'true';
+  const real = globalThis.fetch;
+  let valid = true;
+  globalThis.fetch = (async (url: any, init: any) => String(url) === 'https://steamcommunity.com/openid/login' ? new Response(`ns:x\nis_valid:${valid}\n`) : real(url, init)) as typeof fetch;
+  try {
+    const user = await auth.createUser('gabe', 'geheim123', false);
+    auth.setLogin(user.id, 'steam', '76561190000000001');
+    const round = async (change: Record<string, string> = {}) => {
+      const start = await fetch(`${base}/api/oauth/steam/start`, { redirect: 'manual' });
+      const returnTo = new URL(start.headers.get('location')!).searchParams.get('openid.return_to')!;
+      const id = 'https://steamcommunity.com/openid/id/76561190000000001';
+      const params = new URLSearchParams({ state: new URL(returnTo).searchParams.get('state')!, 'openid.claimed_id': id, 'openid.identity': id,
+        'openid.op_endpoint': 'https://steamcommunity.com/openid/login', 'openid.return_to': returnTo, 'openid.signed': 'claimed_id,identity,return_to,response_nonce', ...change });
+      const cookie = start.headers.get('set-cookie')!.split(';')[0];
+      return (await fetch(`${base}/api/oauth/steam/callback?${params}`, { headers: { cookie }, redirect: 'manual' })).headers.get('location');
+    };
+    assert.equal(await round(), '/');
+    for (const change of [{ 'openid.claimed_id': 'https://evil.example/openid/id/76561190000000001' }, { 'openid.op_endpoint': 'https://evil.example' },
+      { 'openid.return_to': 'http://other.example/cb' }, { 'openid.signed': 'claimed_id' }, { state: 'other' }] as Record<string, string>[]) assert.equal(await round(change), '/?login=failed&with=steam', JSON.stringify(change));
+    valid = false;
+    assert.equal(await round(), '/?login=failed&with=steam');
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.STEAM_LOGIN;
+  }
+});
+
+test('passkeys: a signature for this site with our challenge, once', async () => {
+  const { generateKeyPairSync, createHash, sign, randomBytes } = await import('node:crypto');
+  const http = await import('node:http');
+  const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const port = new URL(base).port, host = `localhost:${port}`, origin = `http://${host}`;
+  // fetch may not set Host and Origin, so the requests go out by hand, as the browser on localhost would send them.
+  const post = (path: string, body: object, cookie = '') => new Promise<{ status: number; body: any; cookie: string }>((ok) => {
+    const req = http.request({ host: '127.0.0.1', port, path, method: 'POST', headers: { host, origin, cookie, 'content-type': 'application/json' } }, (res) => {
+      let text = '';
+      res.on('data', (d) => (text += d));
+      res.on('end', () => ok({ status: res.statusCode!, body: text.startsWith('{') ? JSON.parse(text) : null, cookie: String(res.headers['set-cookie']?.[0] ?? '').split(';')[0] }));
+    });
+    req.end(JSON.stringify(body));
+  });
+  const b64 = (v: Buffer | string) => Buffer.from(v).toString('base64url');
+  const authData = (rp: string, flags = 5) => Buffer.concat([createHash('sha256').update(rp).digest(), Buffer.from([flags, 0, 0, 0, 0])]);
+  const client = (type: string, challenge: string) => Buffer.from(JSON.stringify({ type, challenge, origin }));
+  const user = await auth.createUser('paula', 'geheim123', false);
+  const session = `session=${auth.newSession(user.id)}`;
+  const id = b64(randomBytes(32));
+
+  const { body: options } = await post('/api/me/passkeys/options', {}, session);
+  assert.equal((await post('/api/me/passkeys', { id, publicKey: b64(publicKey.export({ format: 'der', type: 'spki' })), authenticatorData: b64(authData('localhost')),
+    clientDataJSON: b64(client('webauthn.create', options.challenge)) }, session)).status, 200);
+
+  const attempt = async ({ rp = 'localhost', flags = 5, tamper = false, challenge = '' } = {}) => {
+    const issued = await post('/api/passkey/options', {});
+    const data = authData(rp, flags), json = client('webauthn.get', challenge || issued.body.challenge);
+    const signature = sign('sha256', Buffer.concat([data, createHash('sha256').update(json).digest()]), privateKey);
+    if (tamper) signature[signature.length - 1] ^= 1;
+    const body = { id, authenticatorData: b64(data), clientDataJSON: b64(json), signature: b64(signature) };
+    return { result: await post('/api/passkey/login', body, issued.cookie), body, cookie: issued.cookie };
+  };
+  const good = await attempt();
+  assert.equal(good.result.status, 200);
+  assert.match(good.result.cookie, /^session=/);
+  assert.equal((await post('/api/passkey/login', good.body, good.cookie)).status, 400); // replay
+  for (const wrong of [{ rp: 'evil.example' }, { flags: 1 }, { tamper: true }, { challenge: 'made-up' }]) assert.equal((await attempt(wrong)).result.status, 400, JSON.stringify(wrong));
 });
