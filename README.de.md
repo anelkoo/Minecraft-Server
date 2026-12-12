@@ -168,7 +168,7 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 
 Bei Google richtest du vorher die Zustimmungsseite ein (Zielgruppe „Extern“) und veröffentlichst die App, sonst kommen nur eingetragene Testnutzer rein. Für die Anmeldung über eine andere Adresse trägst du deren URI ein: GitHub erlaubt eine URI je App, Discord und Google mehrere. Google nimmt außer `localhost` nur HTTPS-Adressen mit Domain. Eine zufällige `trycloudflare.com`-Adresse ändert sich ständig und lohnt sich bei keinem.
 
-Jeder verknüpft sein Konto einmal selbst, unter „Passwort ändern“. Ein nicht verknüpftes Konto kommt nicht rein.
+Jeder verknüpft sein Konto einmal selbst, unter „Passwort ändern“. Ein nicht verknüpftes Konto kommt nicht rein. Beim fertigen Image ohne Klonen trägst du die beiden Zeilen stattdessen in der `docker-compose.yml` unter `environment:` ein.
 
 Der Server-Code steht in `dashboard/src` (TypeScript, läuft ohne Build-Schritt). Die Oberfläche steht in `dashboard/web` (React, Vite, Tailwind, shadcn und Magic UI) und wird beim Docker-Build gebaut. Zum Entwickeln startest du den Server und dazu `cd dashboard/web && npm install && npm run dev`, dann leitet Vite `/api` an Port 8080 weiter. Texte der Oberfläche laufen über `t()` aus `dashboard/web/src/lib/i18n.ts`, die englische Fassung steht in `en.ts`. Das alte Dashboard aus `dashboard/public` (reines HTML und JS, nur Deutsch) liegt als Backup unter http://localhost:8080/alt/. Die Tests startest du mit `cd dashboard && npm test`.
 
