@@ -110,7 +110,14 @@ export function filesDir() {
 
 export const lanAddr = (s: Status, w: Server) => `${s.hostIp || t('IP-deines-PCs')}:${w.port}`
 export const versionText = (w: Server) => (w.modpack ? 'Modpack' : `${LOADERS[loaderOf(w)].name} ${w.version}`)
-export const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success(t('Kopiert')))
+// navigator.clipboard only exists on HTTPS and localhost, so plain HTTP in the LAN needs the old way.
+const legacyCopy = (text: string) => {
+  const area = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: text }))
+  area.select()
+  document.execCommand('copy')
+  area.remove()
+}
+export const copy = (text: string) => Promise.resolve(navigator.clipboard ? navigator.clipboard.writeText(text) : legacyCopy(text)).then(() => toast.success(t('Kopiert')))
 export const abc = <T,>(list: T[], key: (x: T) => string) => [...list].sort((a, b) => key(a).localeCompare(key(b), locale(), { sensitivity: 'base' }))
 
 /** Something that has no file for the server's Minecraft version; `missing` = the dependency that hasn't. */

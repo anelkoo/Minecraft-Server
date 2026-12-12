@@ -104,7 +104,7 @@ function RemoteAccess() {
   }, [load])
   const set = async (on: boolean) => {
     if (on && !await confirm({ title: t('Dashboard ins Internet stellen?'), text: t('Wer die Adresse kennt, sieht die Anmeldeseite. Nimm lange, eigene Passwörter für alle Konten.'), ok: t('Einschalten') })) return
-    if (!on && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1'
+    if (!on && remote?.url && new URL(remote.url).host === location.host
       && !await confirm({ title: t('Zugriff ausschalten?'), text: t('Du bist gerade selbst darüber verbunden und fliegst raus.'), ok: t('Ausschalten'), danger: true })) return
     await act(() => api('/api/remote', { body: { on } }))
     await load()

@@ -3,9 +3,16 @@
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 export const isLocal = (host = '') => LOCAL.test(host);
 
+const names = (list = '') => list.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+const LISTED = names(process.env.ALLOWED_HOSTS); // opt-in: further names or IPs this dashboard answers to, without port
+
+const url = (value: string) => (URL.canParse(value) ? new URL(value) : undefined);
+
 /** `host`: a foreign name pointing at 127.0.0.1 (DNS rebinding). `origin`: a foreign page calling us. Scripts send no Origin. */
-export function allowed(headers: { host?: string; origin?: string }, publicHost?: string) {
+export function allowed(headers: { host?: string; origin?: string }, publicHost?: string, listed = LISTED) {
   const { host = '', origin } = headers;
-  if (isLocal(host)) return origin === undefined || origin === `http://${host}`;
+  const isListed = (value: string) => listed.includes(url(value)?.hostname ?? '');
+  if (isLocal(host)) return origin === undefined || origin === `http://${host}` || isListed(origin); // listed: a proxy that rewrites Host
+  if (isListed(`http://${host}`)) return origin === undefined || origin === `http://${host}` || origin === `https://${host}`;
   return !!publicHost && host === publicHost && (origin === undefined || origin === `https://${host}`);
 }

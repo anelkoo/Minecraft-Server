@@ -52,6 +52,7 @@ services:
     environment:
       - EULA=FALSE
       - HOST_IP=        # optional: your PC's LAN IP, so the dashboard shows the home network address
+      - ALLOWED_HOSTS=  # optional: IPs or names the dashboard should be reachable under (see below)
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - mcdata:/data
@@ -144,7 +145,16 @@ docker compose
 
 The server data lives in the Docker volume `mcserver-data`, the backups in the `backups/` folder.
 
-The dashboard asks for a login. On the first start you create the admin account; do that right after the installation, because whoever opens the page first gets it. Passwords are stored hashed (scrypt) in the data volume. Under “Users and roles” the admin adds more accounts, and each server’s settings say who has which role there. It has full access to Docker and speaks plain HTTP, so still don't expose port 8080. Requests from other websites or under other host names are rejected.
+The dashboard asks for a login. On the first start you create the admin account; do that right after the installation, because whoever opens the page first gets it. Passwords are stored hashed (scrypt) in the data volume. Under “Users and roles” the admin adds more accounts, and each server’s settings say who has which role there. It has full access to Docker and speaks plain HTTP, so never forward port 8080 from your router to the internet. Requests from other websites or under other host names are rejected.
+
+**In your home network or behind your own proxy** the dashboard is only reachable once you allow it: in `.env` if you cloned the repo, in `docker-compose.yml` if you use the prebuilt image (`ports: "8080:8080"` and `ALLOWED_HOSTS`). `ALLOWED_HOSTS` lists the IPs or names from the address bar (without port, comma separated), `DASHBOARD_BIND` opens the port. In `.env`:
+
+```
+DASHBOARD_BIND=0.0.0.0
+ALLOWED_HOSTS=192.168.1.5
+```
+
+Then run `docker compose up -d`. Over HTTP anyone in the same network can read passwords, and the dashboard has full access to Docker. Only do this in a network you trust. You still create the first admin on the computer itself. On a server without a browser use `ssh -L 8080:localhost:8080 user@server` and then http://localhost:8080.
 
 **Access from outside** is off by default. Under “Users and roles” an admin can switch on a Cloudflare tunnel, which gives HTTPS without a port forward. Without further setup you get a random `trycloudflare.com` address that changes on every restart and comes with no uptime guarantee. For a fixed address you need a Cloudflare account and your own domain: create a tunnel there, point it at `http://localhost:8080`, and put `TUNNEL_TOKEN=…` and `PUBLIC_URL=https://…` into `.env`. The first admin can only be created on the computer itself. The tunnel needs outgoing port 7844, which some school and company networks block.
 

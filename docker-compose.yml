@@ -6,13 +6,15 @@ services:
     restart: unless-stopped
     # On stop the dashboard first stops all servers with a backup, which takes a while.
     stop_grace_period: 5m
-    # Only reachable from this computer: the dashboard controls Docker and speaks plain HTTP.
+    # Only reachable from this computer unless .env says otherwise: the dashboard controls Docker and speaks plain HTTP.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${DASHBOARD_BIND:-127.0.0.1}:8080:8080"
     environment:
       - EULA=${EULA:-FALSE}
       - HOST_IP=${HOST_IP:-}
       - PORT_RANGE=${PORT_RANGE:-25565-25800} # automatic server ports come from here
+      # Optional, from .env: further names or IPs the dashboard answers to (see README).
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
       # Optional, from .env: a Cloudflare tunnel with a fixed address instead of a random one.
       - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
       - PUBLIC_URL=${PUBLIC_URL:-}

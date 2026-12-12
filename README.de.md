@@ -52,6 +52,7 @@ services:
     environment:
       - EULA=FALSE
       - HOST_IP=        # optional: LAN-IP deines PCs, dann zeigt das Dashboard die Heimnetz-Adresse
+      - ALLOWED_HOSTS=  # optional: IPs oder Namen, unter denen das Dashboard erreichbar sein soll (siehe unten)
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - mcdata:/data
@@ -144,7 +145,16 @@ docker compose
 
 Die Serverdaten liegen im Docker-Volume `mcserver-data`, die Backups im Ordner `backups/`.
 
-Das Dashboard verlangt eine Anmeldung. Beim ersten Start legst du das Admin-Konto an. Mach das gleich nach der Installation, denn wer die Seite zuerst öffnet, bekommt es. Passwörter liegen gehasht (scrypt) im Daten-Volume. Unter „Nutzer und Rollen“ legt der Admin weitere Konten an, und in den Einstellungen jedes Servers steht, wer dort welche Rolle hat. Das Dashboard hat vollen Zugriff auf Docker und spricht nur HTTP, gib Port 8080 also weiterhin nicht nach außen frei. Anfragen von fremden Webseiten und unter anderen Hostnamen werden abgelehnt.
+Das Dashboard verlangt eine Anmeldung. Beim ersten Start legst du das Admin-Konto an. Mach das gleich nach der Installation, denn wer die Seite zuerst öffnet, bekommt es. Passwörter liegen gehasht (scrypt) im Daten-Volume. Unter „Nutzer und Rollen“ legt der Admin weitere Konten an, und in den Einstellungen jedes Servers steht, wer dort welche Rolle hat. Das Dashboard hat vollen Zugriff auf Docker und spricht nur HTTP, gib Port 8080 also nie am Router ins Internet frei. Anfragen von fremden Webseiten und unter anderen Hostnamen werden abgelehnt.
+
+**Im Heimnetz oder hinter eigenem Proxy** erreichbar wird das Dashboard erst, wenn du es freigibst: beim Klonen in `.env`, beim fertigen Image in der `docker-compose.yml` (`ports: "8080:8080"` und `ALLOWED_HOSTS`). `ALLOWED_HOSTS` nennt die IPs oder Namen aus der Adresszeile (ohne Port, mehrere mit Komma), `DASHBOARD_BIND` öffnet den Port. In `.env`:
+
+```
+DASHBOARD_BIND=0.0.0.0
+ALLOWED_HOSTS=192.168.1.5
+```
+
+Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter mitlesen, und das Dashboard hat vollen Zugriff auf Docker. Mach das nur in einem Netz, dem du traust. Den ersten Admin legst du weiterhin nur am Rechner selbst an. Läuft das Dashboard auf einem Server ohne Browser, geht das mit `ssh -L 8080:localhost:8080 user@server` und dann http://localhost:8080.
 
 **Zugriff von außen** ist standardmäßig aus. Unter „Nutzer und Rollen“ kann ein Admin einen Cloudflare-Tunnel einschalten, der HTTPS ohne Portfreigabe bringt. Ohne weitere Einrichtung bekommst du eine zufällige `trycloudflare.com`-Adresse, die sich bei jedem Neustart ändert und ohne Verfügbarkeitsgarantie kommt. Für eine feste Adresse brauchst du ein Cloudflare-Konto und eine eigene Domain: leg dort einen Tunnel an, lass ihn auf `http://localhost:8080` zeigen und trag `TUNNEL_TOKEN=…` und `PUBLIC_URL=https://…` in `.env` ein. Den ersten Admin kann man nur am Rechner selbst anlegen. Der Tunnel braucht den ausgehenden Port 7844, den manche Schul- und Firmennetze sperren.
 
