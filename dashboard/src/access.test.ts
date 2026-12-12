@@ -229,3 +229,40 @@ test('passkeys: a signature for this site with our challenge, once', async () =>
   assert.equal((await post('/api/passkey/login', good.body, good.cookie)).status, 400); // replay
   for (const wrong of [{ rp: 'evil.example' }, { flags: 1 }, { tamper: true }, { challenge: 'made-up' }]) assert.equal((await attempt(wrong)).result.status, 400, JSON.stringify(wrong));
 });
+
+test('invite links: creating the account through a service', async () => {
+  Object.assign(process.env, { GITHUB_CLIENT_ID: 'app', GITHUB_CLIENT_SECRET: 's' });
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: any, init: any) => {
+    if (String(url) === 'https://github.com/login/oauth/access_token') return Response.json({ access_token: 'at' });
+    if (String(url) === 'https://api.github.com/user') return Response.json({ id: 4242 });
+    return real(url, init);
+  }) as typeof fetch;
+  try {
+    const get = (path: string, cookie = '') => fetch(base + path, { headers: { cookie }, redirect: 'manual' });
+    const start = (token: string, name: string) => get(`/api/oauth/github/start?invite=${token}&name=${name}`);
+    const finish = async (res: Response) => {
+      const state = new URL(res.headers.get('location')!).searchParams.get('state');
+      return get(`/api/oauth/github/callback?state=${state}&code=c`, res.headers.get('set-cookie')!.split(';')[0]);
+    };
+    const role = auth.accounts().roles[0].id;
+    const token = auth.createInvite('aaaaaa', role, 1, 1);
+    const done = await finish(await start(token, 'neu'));
+    assert.equal(done.headers.get('location'), '/');
+    assert.match(done.headers.get('set-cookie')!, /session=/);
+    const user = auth.accounts().users.find((u) => u.name === 'neu')!;
+    assert.deepEqual([user.isAdmin, user.passwordHash, user.logins], [false, '', { github: '4242' }]);
+    assert.deepEqual(auth.accounts().grants.filter((g) => g.userId === user.id), [{ userId: user.id, serverId: 'aaaaaa', roleId: role }]);
+    assert.throws(() => auth.findInvite(token));
+
+    const next = auth.createInvite('aaaaaa', role, 1, 1);
+    assert.equal((await finish(await start(next, 'zweit'))).headers.get('location'), `/?login=taken&with=github#/invite/${next}`);
+    auth.findInvite(next); // still usable
+    for (const [t, name] of [[token, 'spaet'], ['bogus', 'spaet'], [next, 'neu']]) {
+      assert.equal((await start(t, name)).headers.get('location'), `/?login=refused&with=github#/invite/${t}`);
+    }
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.GITHUB_CLIENT_ID;
+  }
+});
