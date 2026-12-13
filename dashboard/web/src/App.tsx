@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LogOut, Plus, Settings } from 'lucide-react'
+import { LayoutGrid, LogOut, Plus, Settings, Users } from 'lucide-react'
 import { Button as GlassButton, GlassSystemProvider } from 'open-glass-ui'
 import { Toaster } from '@/components/ui/sonner'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
@@ -74,9 +74,9 @@ export default function App() {
           <GrassBlock /><span className="bg-linear-to-r from-foreground to-[oklch(0.72_0.19_150)] bg-clip-text text-transparent">McServer</span>
         </a>
         <nav aria-label={t('Navigation')} className="hidden min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto md:flex">
-          <NavLink href="#/" current={!id && !users && !settings}>{t('Übersicht')}</NavLink>
-          {me.isAdmin && <NavLink href="#/users" current={users}>{t('Nutzer und Rollen')}</NavLink>}
-          <NavLink href="#/settings" current={settings}>{t('Einstellungen')}</NavLink>
+          <NavLink href="#/" current={!id && !users && !settings}><LayoutGrid aria-hidden className="size-4" />{t('Übersicht')}</NavLink>
+          {me.isAdmin && <NavLink href="#/users" current={users}><Users aria-hidden className="size-4" />{t('Nutzer und Rollen')}</NavLink>}
+          <NavLink href="#/settings" current={settings}><Settings aria-hidden className="size-4" />{t('Einstellungen')}</NavLink>
           <p className="mx-2.5 mt-4 mb-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t('Server')}</p>
           {s?.servers.map(w => (
             <NavLink key={w.id} href={`#/server/${w.id}`} current={w.id === id}>
