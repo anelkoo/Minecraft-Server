@@ -24,6 +24,7 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
   const me = useMe()
   const providers = useContext(ProvidersContext)
   const [error, setError] = useState('')
+  const [renaming, setRenaming] = useState('')
   const calm = document.documentElement.classList.contains('calm')
 
   /** Changes something about the signing in; the page reloads so it shows the new state. */
@@ -43,6 +44,9 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
       if (!me.hasPassword) location.reload()
     } catch (err) { setError(tr((err as Error).message)) }
   }
+
+  /** The name typed into a passkey form. */
+  const typed = (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); return String(new FormData(e.currentTarget).get('name') ?? '') }
 
   return <>
     <h1 className="mb-6 text-2xl font-semibold tracking-tight md:text-[26px]">{t('Einstellungen')}</h1>
@@ -76,12 +80,34 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
       <Card title={t('Passkeys')}>
         <p className="text-[13px] text-muted-foreground">{t('Anmelden mit Fingerabdruck, Gesicht oder Windows Hello. Ein Passkey gilt nur für die Adresse, unter der du ihn anlegst.')}</p>
         {!passkeysWork() && <p className="text-[13px] text-muted-foreground">{t('Unter dieser Adresse gehen keine Passkeys. Nimm localhost oder eine HTTPS-Adresse mit Namen.')}</p>}
-        <Row label={t('Angelegte Passkeys: {n}', { n: me.passkeys })}>
-          <span className="flex flex-wrap gap-2">
-            {me.passkeys > 0 && <Button variant="outline" size="sm" onClick={() => change(() => api('/api/me/passkeys', { method: 'DELETE' }))}>{t('Alle entfernen')}</Button>}
-            {passkeysWork() && <Button size="sm" onClick={() => change(() => addPasskey(me.name))}>{t('Passkey hinzufügen')}</Button>}
-          </span>
+        <Row label={t('Angelegte Passkeys: {n}', { n: me.passkeys.length })}>
+          {me.passkeys.length > 1 && <Button variant="outline" size="sm" onClick={() => change(() => api('/api/me/passkeys', { method: 'DELETE' }))}>{t('Alle entfernen')}</Button>}
         </Row>
+        {me.passkeys.length > 0 && <ul className="grid divide-y border-y">
+          {me.passkeys.map(k => {
+            const name = k.name || t('Passkey ohne Namen')
+            return <li key={k.id} className="py-2">
+              {renaming === k.id
+                ? <form className="flex flex-wrap gap-2" onSubmit={e => { const to = typed(e); change(() => api(`/api/me/passkeys/${k.id}`, { method: 'POST', body: { name: to } })) }}>
+                  <Input name="name" aria-label={t('Name des Passkeys')} defaultValue={k.name} maxLength={40} autoFocus className="min-w-0 flex-1" />
+                  <Button type="submit">{t('Speichern')}</Button>
+                  <Button type="button" variant="outline" onClick={() => setRenaming('')}>{t('Abbrechen')}</Button>
+                </form>
+                : <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <span className="grid min-w-0"><span className="break-words">{name}</span>
+                    <span className="text-[13px] text-muted-foreground">{k.rpId}{k.created > 0 && ` · ${new Date(k.created).toLocaleDateString(lang)}`}</span></span>
+                  <span className="flex gap-2">
+                    <Button variant="outline" size="sm" aria-label={`${t('Umbenennen')}: ${name}`} onClick={() => setRenaming(k.id)}>{t('Umbenennen')}</Button>
+                    <Button variant="outline" size="sm" aria-label={`${t('Entfernen')}: ${name}`} onClick={() => change(() => api(`/api/me/passkeys/${k.id}`, { method: 'DELETE' }))}>{t('Entfernen')}</Button>
+                  </span>
+                </div>}
+            </li>
+          })}
+        </ul>}
+        {passkeysWork() && <form className="flex flex-wrap gap-2" onSubmit={e => { const name = typed(e); change(() => addPasskey(me.name, name)) }}>
+          <Input name="name" aria-label={t('Name des Passkeys')} placeholder={t('Name, z. B. Laptop')} maxLength={40} className="min-w-48 flex-1" />
+          <Button type="submit">{t('Passkey hinzufügen')}</Button>
+        </form>}
       </Card>
 
       <Card title={t('Darstellung')}>

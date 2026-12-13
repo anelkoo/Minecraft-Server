@@ -19,6 +19,8 @@ export const ROUTES: [string, string, Rule][] = [
   ['POST', '/api/me/passkeys/options', 'user'],
   ['POST', '/api/me/passkeys', 'user'],
   ['DELETE', '/api/me/passkeys', 'user'],
+  ['POST', '/api/me/passkeys/:id', 'user'],
+  ['DELETE', '/api/me/passkeys/:id', 'user'],
   ['GET', '/api/invites/:token', 'public'],
   ['POST', '/api/invites/:token/register', 'public'],
   ['POST', '/api/logout', 'user'],

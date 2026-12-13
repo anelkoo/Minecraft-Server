@@ -7,15 +7,15 @@ const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/
 /** WebAuthn needs HTTPS or localhost, and never works on a bare IP address. */
 export const passkeysWork = () => !!window.PublicKeyCredential && !/^[\d.]+$|:/.test(location.hostname)
 
-export async function addPasskey(name: string) {
+export async function addPasskey(user: string, name: string) {
   const o = await api<{ challenge: string; userId: string }>('/api/me/passkeys/options', { method: 'POST' })
   const credential = await navigator.credentials.create({ publicKey: {
-    challenge: bytes(o.challenge), rp: { name: 'McServer' }, user: { id: bytes(o.userId), name, displayName: name },
+    challenge: bytes(o.challenge), rp: { name: 'McServer' }, user: { id: bytes(o.userId), name: user, displayName: user },
     pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, attestation: 'none',
   } }) as PublicKeyCredential
   const r = credential.response as AuthenticatorAttestationResponse
-  await api('/api/me/passkeys', { body: { id: b64(credential.rawId), publicKey: b64(r.getPublicKey()!), authenticatorData: b64(r.getAuthenticatorData()), clientDataJSON: b64(r.clientDataJSON) } })
+  await api('/api/me/passkeys', { body: { name, id: b64(credential.rawId), publicKey: b64(r.getPublicKey()!), authenticatorData: b64(r.getAuthenticatorData()), clientDataJSON: b64(r.clientDataJSON) } })
 }
 
 export async function signInWithPasskey() {

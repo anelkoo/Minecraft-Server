@@ -12,7 +12,7 @@ const derive = promisify(scrypt) as (password: string, salt: Buffer, length: num
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
 export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[] };
-export type Passkey = { id: string; publicKey: string; rpId: string; created: number };
+export type Passkey = { id: string; publicKey: string; rpId: string; created: number; name?: string };
 /** Lets whoever has the link create an account with one role on one server; never an admin. */
 export type Invite = { id: string; hash: string; serverId: string; roleId: string; usesLeft: number; expires: number };
 type Session = { hash: string; userId: string; expires: number };
@@ -162,6 +162,22 @@ export function addPasskey(userId: string, key: Passkey) {
   const user = getUser(userId);
   if (accounts().users.some(u => u.passkeys?.some(k => k.id === key.id))) throw bad('Diesen Passkey gibt es schon');
   user.passkeys = [...user.passkeys ?? [], key];
+  saveAccounts();
+}
+const ownPasskey = (user: User, id: string) => {
+  const key = user.passkeys?.find(k => k.id === id);
+  if (!key) throw bad('Diesen Passkey gibt es nicht', 404);
+  return key;
+};
+export const passkeyName = (name: unknown) => String(name ?? '').trim().slice(0, 40);
+export function renamePasskey(userId: string, id: string, name: unknown) {
+  ownPasskey(getUser(userId), id).name = passkeyName(name);
+  saveAccounts();
+}
+export function dropPasskey(userId: string, id: string) {
+  const user = getUser(userId), key = ownPasskey(user, id);
+  if (user.passkeys!.length === 1 && !Object.keys(user.logins ?? {}).length) keepAWayIn(user);
+  user.passkeys = user.passkeys!.filter(k => k !== key);
   saveAccounts();
 }
 export function dropPasskeys(userId: string) {

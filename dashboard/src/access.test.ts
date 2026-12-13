@@ -41,7 +41,7 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
   await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
-  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [], hasPassword: true, passkeys: 0 });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [], hasPassword: true, passkeys: [] });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
@@ -228,6 +228,19 @@ test('passkeys: a signature for this site with our challenge, once', async () =>
   assert.match(good.result.cookie, /^session=/);
   assert.equal((await post('/api/passkey/login', good.body, good.cookie)).status, 400); // replay
   for (const wrong of [{ rp: 'evil.example' }, { flags: 1 }, { tamper: true }, { challenge: 'made-up' }]) assert.equal((await attempt(wrong)).result.status, 400, JSON.stringify(wrong));
+
+  // Names and single removal; the last way into an account stays.
+  const mine = async () => (await (await call('GET', '/api/me', session)).json()).user.passkeys;
+  assert.equal((await mine())[0].name, '');
+  assert.equal((await call('POST', `/api/me/passkeys/${id}`, session, { name: '  Laptop  ' })).status, 200);
+  assert.equal((await mine())[0].name, 'Laptop');
+  assert.equal((await call('POST', '/api/me/passkeys/nope', session, { name: 'x' })).status, 404);
+  auth.addPasskey(user.id, { id: 'second', publicKey: '', rpId: 'localhost', created: 0, name: 'Phone' });
+  assert.equal((await call('DELETE', '/api/me/passkeys/second', session)).status, 200);
+  assert.deepEqual((await mine()).map((k: { id: string }) => k.id), [id]);
+  user.passwordHash = '';
+  assert.equal((await call('DELETE', `/api/me/passkeys/${id}`, session)).status, 400);
+  assert.equal((await mine()).length, 1);
 });
 
 test('invite links: creating the account through a service', async () => {

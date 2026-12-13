@@ -53,7 +53,7 @@ function signIn(req: express.Request, res: express.Response, user: auth.User) {
   startSession(req, res, user);
   res.json({ ok: true });
 }
-const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}), hasPassword: !!user.passwordHash, passkeys: user.passkeys?.length ?? 0 } : null;
+const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}), hasPassword: !!user.passwordHash, passkeys: (user.passkeys ?? []).map(({ id, name = '', created, rpId }) => ({ id, name, created, rpId })) } : null;
 
 app.get('/api/me', (req, res) => {
   res.json({ setup: !auth.accounts().users.length, providers: oauth.available(), user: meOf(auth.sessionUser(req.headers.cookie)) });
@@ -125,6 +125,8 @@ app.post('/api/passkey/login', (req, res) => {
 app.post('/api/me/passkeys/options', (_req, res) => { res.json(passkeys.registerOptions(res.locals.user.id)); });
 app.post('/api/me/passkeys', (req, res) => { passkeys.register(res.locals.user.id, req.body, req.headers.origin); res.json({ ok: true }); });
 app.delete('/api/me/passkeys', (_req, res) => { auth.dropPasskeys(res.locals.user.id); res.json({ ok: true }); });
+app.post('/api/me/passkeys/:id', (req, res) => { auth.renamePasskey(res.locals.user.id, req.params.id, req.body?.name); res.json({ ok: true }); });
+app.delete('/api/me/passkeys/:id', (req, res) => { auth.dropPasskey(res.locals.user.id, req.params.id); res.json({ ok: true }); });
 app.delete('/api/users/:id/passkeys', (req, res) => { auth.dropPasskeys(req.params.id); res.json({ ok: true }); });
 
 // Invite links: admins make them, whoever has one can create an account with its role.
