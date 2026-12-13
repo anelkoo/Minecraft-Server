@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { GrassBlock } from '@/components/bits'
+import { ProviderIcon } from '@/components/ProviderIcon'
+import { Fingerprint } from 'lucide-react'
 import { api } from '@/lib/api'
 import { lang, setLang, t, tr } from '@/lib/i18n'
 import type { Provider } from '@/lib/session'
@@ -66,9 +68,9 @@ export function AuthScreen({ setup, providers, message, invite }: { setup: boole
           <Button type="submit" disabled={busy} className="h-11">{setup ? t('Admin anlegen') : invite ? t('Konto erstellen') : t('Anmelden')}</Button>
         </form>
         {!setup && providers.map(p => invite
-          ? <Button key={p.id} variant="outline" onClick={() => join(p.id)} className="mt-3 h-11 w-full">{t('Mit {name} erstellen', p)}</Button>
-          : <Button key={p.id} variant="outline" asChild className="mt-3 h-11 w-full"><a href={`/api/oauth/${p.id}/start`}>{t('Mit {name} anmelden', p)}</a></Button>)}
-        {!creating && passkeysWork() && <Button variant="outline" onClick={passkey} className="mt-3 h-11 w-full">{t('Mit Passkey anmelden')}</Button>}
+          ? <Button key={p.id} variant="outline" onClick={() => join(p.id)} className="mt-3 h-11 w-full"><ProviderIcon id={p.id} />{t('Mit {name} erstellen', p)}</Button>
+          : <Button key={p.id} variant="outline" asChild className="mt-3 h-11 w-full"><a href={`/api/oauth/${p.id}/start`}><ProviderIcon id={p.id} />{t('Mit {name} anmelden', p)}</a></Button>)}
+        {!creating && passkeysWork() && <Button variant="outline" onClick={passkey} className="mt-3 h-11 w-full"><Fingerprint aria-hidden className="size-4" />{t('Mit Passkey anmelden')}</Button>}
         {invite && <button type="button" onClick={leave} className="mt-3 block min-h-9 text-sm text-primary hover:underline">{t('Ich habe schon ein Konto')}</button>}
         <button type="button" onClick={() => setLang(lang === 'de' ? 'en' : 'de')} lang={lang === 'de' ? 'en' : 'de'}
           className="mt-3 min-h-9 text-xs text-muted-foreground hover:text-foreground">{lang === 'de' ? 'English' : 'Deutsch'}</button>

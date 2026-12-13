@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { api } from '@/lib/api'
+import { ProviderIcon } from '@/components/ProviderIcon'
 import { lang, t, tr } from '@/lib/i18n'
 import { addPasskey, passkeysWork } from '@/lib/passkey'
 import { chooseLang, ProvidersContext, toggleCalm, useMe } from '@/lib/session'
@@ -15,8 +16,8 @@ const Card = ({ title, children }: { title: string; children: React.ReactNode })
     <h2 className="font-semibold">{title}</h2>{children}
   </section>
 )
-const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 text-sm"><span>{label}</span>{children}</div>
+const Row = ({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) => (
+  <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 text-sm"><span className="flex items-center gap-2">{icon}{label}</span>{children}</div>
 )
 
 export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark: boolean) => void }) {
@@ -65,7 +66,7 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
       </Card>
 
       {providers.length > 0 && <Card title={t('Anmeldung mit anderen Diensten')}>
-        {providers.map(p => <Row key={p.id} label={me.logins.includes(p.id) ? t('{name}-Konto verknüpft', p) : t('Kein {name}-Konto verknüpft', p)}>
+        {providers.map(p => <Row key={p.id} icon={<ProviderIcon id={p.id} />} label={me.logins.includes(p.id) ? t('{name}-Konto verknüpft', p) : t('Kein {name}-Konto verknüpft', p)}>
           {me.logins.includes(p.id)
             ? <Button variant="outline" size="sm" onClick={() => change(() => api(`/api/me/logins/${p.id}`, { method: 'DELETE' }))}>{t('Verknüpfung lösen')}</Button>
             : <Button variant="outline" size="sm" asChild><a href={`/api/oauth/${p.id}/start`}>{t('Mit {name} verknüpfen', p)}</a></Button>}
