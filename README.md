@@ -79,6 +79,8 @@ docker compose up -d
 ```
 The dashboard then runs at http://localhost:8080. To update, run `docker compose pull` and `docker compose up -d` again. To stop, run `docker compose stop`. The dashboard shuts every server down with a backup first, which can take a few minutes.
 
+`latest` follows `main`. To stay on a release, use a version tag instead: `:1.2.3`, `:1.2` or `:1`. A release is made by pushing a git tag like `v1.2.3`.
+
 If you ran an older version with the network `172.28.0.0/16`: stop the servers, run `docker compose down`, `docker network rm mcserver-net`, then `docker compose up -d` again. Tunnels that playit.gg already created still point to the old IP. Change their target on playit.gg to `10.77.1.<port minus 25555>`.
 
 ## Everyday use

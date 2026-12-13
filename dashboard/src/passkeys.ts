@@ -1,7 +1,7 @@
 // Passkeys (WebAuthn) as an extra way into an existing account. No attestation: the browser hands us the
 // public key, we only check that later sign-ins are signed with it, for this site and with the user verified.
 import { createHash, createPublicKey, randomBytes, verify } from 'node:crypto';
-import { accounts, addPasskey } from './accounts.ts';
+import { accounts, addPasskey, passkeyName } from './accounts.ts';
 
 const refused = () => Object.assign(new Error('Das hat mit dem Passkey nicht geklappt'), { status: 400 });
 const challenges = new Map<string, { userId?: string; expires: number }>(); // single use
@@ -36,7 +36,7 @@ export function register(userId: string, body: any, origin: string | undefined) 
   let kind: string | undefined;
   try { kind = createPublicKey({ key: publicKey, format: 'der', type: 'spki' }).asymmetricKeyType; } catch { /* not a key */ }
   if ((kind !== 'ec' && kind !== 'rsa') || id.length < 16) throw refused();
-  addPasskey(userId, { id: id.toString('base64url'), publicKey: publicKey.toString('base64url'), rpId, created: Date.now() });
+  addPasskey(userId, { id: id.toString('base64url'), publicKey: publicKey.toString('base64url'), rpId, created: Date.now(), name: passkeyName(body?.name) });
 }
 
 export const loginOptions = () => ({ challenge: challenge() });

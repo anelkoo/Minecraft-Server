@@ -79,6 +79,8 @@ docker compose up -d
 ```
 Das Dashboard läuft danach unter http://localhost:8080. Aktualisieren geht mit `docker compose pull` und noch einmal `docker compose up -d`. Stoppen mit `docker compose stop`. Das Dashboard fährt dabei alle Server mit Backup herunter, das kann bis zu ein paar Minuten dauern.
 
+`latest` folgt `main`. Wer bei einem Release bleiben will, nimmt stattdessen ein Versions-Tag: `:1.2.3`, `:1.2` oder `:1`. Ein Release entsteht durch das Pushen eines Git-Tags wie `v1.2.3`.
+
 Lief bei dir schon eine ältere Version mit dem Netz `172.28.0.0/16`: Server stoppen, `docker compose down`, `docker network rm mcserver-net`, dann wieder `docker compose up -d`. Tunnel, die playit.gg schon angelegt hat, zeigen noch auf die alte IP. Ändere ihr Ziel auf playit.gg auf `10.77.1.<Port minus 25555>`.
 
 ## Alltag

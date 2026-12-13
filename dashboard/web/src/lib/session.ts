@@ -5,12 +5,13 @@ import { api } from './api.ts'
 import { lang, setLang, t, tr } from './i18n.ts'
 import { calmCookie, setCalm } from './calm.ts'
 
-export type Me = { name: string; isAdmin: boolean; logins: string[]; hasPassword: boolean; passkeys: number; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
+export type Passkey = { id: string; name: string; created: number; rpId: string }
+export type Me = { name: string; isAdmin: boolean; logins: string[]; hasPassword: boolean; passkeys: Passkey[]; prefs: { lang?: 'de' | 'en'; calm?: boolean } }
 /** A service one can sign in with that is set up on this dashboard. */
 export type Provider = { id: string; name: string }
 export type Session = { setup: boolean; providers: Provider[]; user: Me | null }
 
-export const MeContext = createContext<Me>({ name: '', isAdmin: false, logins: [], hasPassword: true, passkeys: 0, prefs: {} })
+export const MeContext = createContext<Me>({ name: '', isAdmin: false, logins: [], hasPassword: true, passkeys: [], prefs: {} })
 export const useMe = () => useContext(MeContext)
 export const ProvidersContext = createContext<Provider[]>([])
 

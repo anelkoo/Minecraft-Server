@@ -4,6 +4,7 @@ name: image
 on:
   push:
     branches: [main]
+    tags: ['v*.*.*'] # releases; the paths filter does not apply to tags
     paths: ['dashboard/**', '.github/workflows/image.yml']
   workflow_dispatch:
 
@@ -23,14 +24,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/anelkoo/minecraft-server
+          flavor: latest=false
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long,prefix=
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
       - uses: docker/build-push-action@v6
         with:
           context: dashboard
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/anelkoo/minecraft-server:latest
-            ghcr.io/anelkoo/minecraft-server:${{ github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
