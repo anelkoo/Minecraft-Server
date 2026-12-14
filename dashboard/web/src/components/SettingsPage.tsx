@@ -124,7 +124,12 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
           ? <div className="grid gap-3">
             <p className="text-sm">{t('Ist an. Bewahre diese Wiederherstellungscodes sicher auf: Ist das Handy weg, ersetzt jeder einmal den Code aus der App. Sie werden nur jetzt angezeigt.')}</p>
             <ul aria-label={t('Wiederherstellungscodes')} className="grid select-all grid-cols-2 gap-x-6 gap-y-1 justify-self-start rounded-md border bg-muted px-3 py-2 font-mono text-sm tracking-wider">{codes.map(c => <li key={c}>{c}</li>)}</ul>
-            <Button className="justify-self-start" onClick={() => location.reload()}>{t('Fertig')}</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" asChild><a download="mcserver-wiederherstellungscodes.txt" href={`data:text/plain;charset=utf-8,${encodeURIComponent(`McServer – ${me.name}\n\n${codes.join('\n')}\n`)}`}>{t('Herunterladen')}</a></Button>
+              {/* the clipboard only exists on localhost and HTTPS */}
+              {navigator.clipboard && <Button variant="outline" onClick={() => navigator.clipboard.writeText(codes.join('\n')).then(() => toast.success(t('Kopiert')))}>{t('Kopieren')}</Button>}
+              <Button onClick={() => location.reload()}>{t('Fertig')}</Button>
+            </div>
           </div>
           : me.totp
           ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { method: 'DELETE', body: { code } })) }}>
