@@ -25,7 +25,13 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
   const providers = useContext(ProvidersContext)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState('')
-  const [totp, setTotp] = useState<{ secret: string; uri: string } | null>(null) // a key being set up, not on yet
+  const [totp, setTotp] = useState<{ secret: string; uri: string; qr: string } | null>(null) // a key being set up, not on yet
+
+  async function setUpTotp() {
+    const key = await api<{ secret: string; uri: string }>('/api/me/totp/options', { method: 'POST' })
+    const { toDataURL } = await import('qrcode') // only loaded here, not for every page
+    setTotp({ ...key, qr: await toDataURL(key.uri, { width: 176, margin: 0 }) })
+  }
   const calm = document.documentElement.classList.contains('calm')
 
   /** Changes something about the signing in; the page reloads so it shows the new state. */
@@ -121,7 +127,10 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
           </form>
           : totp
             ? <form className="grid gap-3" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { body: { secret: totp.secret, code } })) }}>
-              <p className="text-sm">{t('Trag diesen Schlüssel in deiner App ein (Zeitbasiert) oder öffne auf dem Handy den Link:')}</p>
+              <p className="text-sm">{t('Scanne den QR-Code mit deiner Authenticator-App.')}</p>
+              {/* white margin and dark modules in both themes, so every scanner reads it */}
+              <img src={totp.qr} alt={t('QR-Code für die Authenticator-App')} width={192} height={192} className="rounded-md bg-white p-2" />
+              <p className="text-sm">{t('Oder trag diesen Schlüssel ein (zeitbasiert) oder öffne auf dem Handy den Link:')}</p>
               <code className="select-all break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm tracking-wider">{totp.secret.match(/.{4}/g)!.join(' ')}</code>
               <a href={totp.uri} className="justify-self-start text-sm text-primary hover:underline">{t('In der Authenticator-App öffnen')}</a>
               <div className="flex flex-wrap gap-2">
@@ -130,7 +139,7 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
                 <Button type="button" variant="outline" onClick={() => setTotp(null)}>{t('Abbrechen')}</Button>
               </div>
             </form>
-            : <Button variant="outline" className="justify-self-start" onClick={() => api<{ secret: string; uri: string }>('/api/me/totp/options', { method: 'POST' }).then(setTotp, err => setError(tr(err.message)))}>{t('Einrichten')}</Button>}
+            : <Button variant="outline" className="justify-self-start" onClick={() => setUpTotp().catch(err => setError(tr(err.message)))}>{t('Einrichten')}</Button>}
       </Card>
 
       <Card title={t('Darstellung')}>
