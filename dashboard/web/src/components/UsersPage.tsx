@@ -13,7 +13,7 @@ import { useMe } from '@/lib/session'
 type Level = 'read' | 'write'
 type Role = { id: string; name: string; rights: Partial<Record<Area, Level>> }
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord', steam: 'Steam' }
-type Directory = { users: { id: string; name: string; isAdmin: boolean; logins: string[]; passkeys: number }[]; roles: Role[]; grants: { userId: string; serverId: string; roleId: string }[] }
+type Directory = { users: { id: string; name: string; isAdmin: boolean; logins: string[]; passkeys: number; totp: boolean }[]; roles: Role[]; grants: { userId: string; serverId: string; roleId: string }[] }
 
 const AREA_NAMES = (): Record<Area, string> => ({
   status: t('Übersicht und Status'), power: t('Starten und Stoppen'), console: t('Konsole'), logs: t('Logs'), players: t('Spieler'),
@@ -73,6 +73,7 @@ export function UsersPage() {
             }, t('Gespeichert'))} />Admin</Label>
             {u.logins.map(p => <ActButton key={p} variant="outline" size="sm" run={() => change(() => api(`/api/users/${u.id}/logins/${p}`, { method: 'DELETE' }), t('Gespeichert'))}>{t('{name} lösen', { name: PROVIDER_NAMES[p] ?? p })}</ActButton>)}
             {u.passkeys > 0 && <ActButton variant="outline" size="sm" run={() => change(() => api(`/api/users/${u.id}/passkeys`, { method: 'DELETE' }), t('Gespeichert'))}>{t('Passkeys entfernen')}</ActButton>}
+            {u.totp && <ActButton variant="outline" size="sm" run={() => change(() => api(`/api/users/${u.id}/totp`, { method: 'DELETE' }), t('Gespeichert'))}>{t('Zwei-Faktor aus')}</ActButton>}
             <Button variant="outline" size="sm" onClick={() => resetPassword(u)}>{t('Passwort zurücksetzen')}</Button>
             {u.name !== me.name && <ActButton variant="destructive" size="sm" run={() => remove(u)}>{t('Löschen')}</ActButton>}
           </li>)}

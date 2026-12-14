@@ -25,6 +25,7 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
   const providers = useContext(ProvidersContext)
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState('')
+  const [totp, setTotp] = useState<{ secret: string; uri: string } | null>(null) // a key being set up, not on yet
   const calm = document.documentElement.classList.contains('calm')
 
   /** Changes something about the signing in; the page reloads so it shows the new state. */
@@ -108,6 +109,28 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
           <Input name="name" aria-label={t('Name des Passkeys')} placeholder={t('Name, z. B. Laptop')} maxLength={40} className="min-w-48 flex-1" />
           <Button type="submit">{t('Passkey hinzufügen')}</Button>
         </form>}
+      </Card>
+
+      <Card title={t('Zwei-Faktor-Anmeldung')}>
+        <p className="text-[13px] text-muted-foreground">{t('Nach dem Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App. Passkeys und andere Dienste brauchen keinen.')}</p>
+        {me.totp
+          ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { method: 'DELETE', body: { code } })) }}>
+            <p className="basis-full text-sm">{t('Ist an.')}</p>
+            <Input name="code" aria-label={t('Code aus der Authenticator-App')} placeholder="123456" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} className="w-32" />
+            <Button type="submit" variant="outline">{t('Ausschalten')}</Button>
+          </form>
+          : totp
+            ? <form className="grid gap-3" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { body: { secret: totp.secret, code } })) }}>
+              <p className="text-sm">{t('Trag diesen Schlüssel in deiner App ein (Zeitbasiert) oder öffne auf dem Handy den Link:')}</p>
+              <code className="select-all break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm tracking-wider">{totp.secret.match(/.{4}/g)!.join(' ')}</code>
+              <a href={totp.uri} className="justify-self-start text-sm text-primary hover:underline">{t('In der Authenticator-App öffnen')}</a>
+              <div className="flex flex-wrap gap-2">
+                <Input name="code" aria-label={t('Code aus der Authenticator-App')} placeholder="123456" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} className="w-32" />
+                <Button type="submit">{t('Einschalten')}</Button>
+                <Button type="button" variant="outline" onClick={() => setTotp(null)}>{t('Abbrechen')}</Button>
+              </div>
+            </form>
+            : <Button variant="outline" className="justify-self-start" onClick={() => api<{ secret: string; uri: string }>('/api/me/totp/options', { method: 'POST' }).then(setTotp, err => setError(tr(err.message)))}>{t('Einrichten')}</Button>}
       </Card>
 
       <Card title={t('Darstellung')}>

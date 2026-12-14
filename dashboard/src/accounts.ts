@@ -1,7 +1,7 @@
 // Users and their sessions, in /data/accounts.json. Read again when the file changes, so the
 // password reset command works while the dashboard runs.
 import fs from 'node:fs';
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { DATA } from './store.ts';
 import { cleanRights, starterRoles, type Grant, type Role } from './roles.ts';
@@ -11,7 +11,7 @@ export const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
-export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[] };
+export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[]; totp?: string; totpStep?: number };
 export type Passkey = { id: string; publicKey: string; rpId: string; created: number; name?: string };
 /** Lets whoever has the link create an account with one role on one server; never an admin. */
 export type Invite = { id: string; hash: string; serverId: string; roleId: string; usesLeft: number; expires: number };
@@ -187,6 +187,47 @@ export function dropPasskeys(userId: string) {
   saveAccounts();
 }
 
+// ---- second factor: a code from an authenticator app (TOTP, RFC 6238: SHA-1, 30 s, 6 digits) ----
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+export const newTotpSecret = () => [...randomBytes(32)].map(b => B32[b & 31]).join(''); // 160 bits
+const fromBase32 = (s: string) => Buffer.from([...s].map(c => B32.indexOf(c).toString(2).padStart(5, '0')).join('').match(/.{8}/g)!.map(b => parseInt(b, 2)));
+export function totpCode(secret: string, step: number) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const h = createHmac('sha1', fromBase32(secret)).update(counter).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0');
+}
+/** The 30 s step the code belongs to; one step either side, for clocks that are a little off. */
+function totpStep(secret: string, code: unknown, now: number) {
+  const given = String(code ?? '').replace(/\s/g, '');
+  if (!/^\d{6}$/.test(given)) return;
+  const at = Math.floor(now / 30_000);
+  return [at - 1, at, at + 1].find(s => timingSafeEqual(Buffer.from(totpCode(secret, s)), Buffer.from(given)));
+}
+const wrongCode = () => bad('Der Code stimmt nicht');
+/** Turns the second factor on, once a code shows the app has the key. */
+export function enableTotp(userId: string, secret: unknown, code: unknown, now = Date.now()) {
+  if (typeof secret !== 'string' || !/^[A-Z2-7]{32}$/.test(secret)) throw wrongCode();
+  const user = getUser(userId), step = totpStep(secret, code, now);
+  if (step === undefined) throw wrongCode();
+  Object.assign(user, { totp: secret, totpStep: step });
+  saveAccounts();
+}
+/** Each code works once, so one seen over someone's shoulder is already spent. */
+export function useTotp(userId: string, code: unknown, now = Date.now()) {
+  const user = getUser(userId);
+  const step = user.totp ? totpStep(user.totp, code, now) : undefined;
+  if (step === undefined || step <= (user.totpStep ?? -1)) throw wrongCode();
+  user.totpStep = step;
+  saveAccounts();
+}
+export function dropTotp(userId: string) {
+  const user = getUser(userId);
+  delete user.totp;
+  delete user.totpStep;
+  saveAccounts();
+}
+
 // ---- invite links ----
 const gone = () => bad('Dieser Einladungslink ist ungültig oder abgelaufen', 410);
 export function createInvite(serverId: string, roleId: string, uses: unknown, days: unknown, now = Date.now()) {
@@ -266,7 +307,8 @@ const failures = new Map<string, { count: number; until: number }>();
 let checking = 0;
 const DUMMY = `scrypt$${'0'.repeat(32)}$${'0'.repeat(128)}`;
 
-export async function login(name: unknown, password: unknown, now = Date.now()) {
+/** 'code' = the password was right, the code from the app is still missing. */
+export async function login(name: unknown, password: unknown, code?: unknown, now = Date.now()): Promise<User | 'code'> {
   const key = String(name ?? '').trim().toLowerCase().slice(0, 64);
   const f = failures.get(key);
   if (f && f.until > now) throw bad(`Zu viele Versuche, warte ${Math.ceil((f.until - now) / 1000)} Sekunden`, 429);
@@ -280,6 +322,13 @@ export async function login(name: unknown, password: unknown, now = Date.now()) 
   // An unknown name costs the same time as a wrong password.
   const ok = await verifyPassword(String(password ?? '').slice(0, 200), user?.passwordHash || DUMMY).finally(() => checking--);
   if (!user || !ok) throw bad('Name oder Passwort falsch', 401);
+  if (user.totp) {
+    if (code === undefined || code === '') {
+      if (f) failures.set(key, f); else failures.delete(key); // asking for the code is no failed attempt
+      return 'code';
+    }
+    useTotp(user.id, code, now); // a wrong code keeps the attempt counted, so codes can't be guessed fast
+  }
   failures.delete(key);
   return user;
 }

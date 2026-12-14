@@ -41,10 +41,27 @@ test('first admin, once; then sign in and out', async () => {
   assert.equal((await call('POST', '/api/setup', '', { name: 'zweiter', password: 'geheim123' })).status, 400);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 200);
   await call('POST', '/api/me/prefs', cookie, { lang: 'en', calm: true, isAdmin: false });
-  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [], hasPassword: true, passkeys: [] });
+  assert.deepEqual((await (await call('GET', '/api/me', cookie)).json()).user, { name: 'chef', isAdmin: true, prefs: { lang: 'en', calm: true }, logins: [], hasPassword: true, passkeys: [], totp: false });
   await call('POST', '/api/logout', cookie);
   assert.equal((await call('GET', '/api/orphan-backups', cookie)).status, 401);
   assert.equal((await call('POST', '/api/login', '', { name: 'chef', password: 'falsch123' })).status, 401);
+});
+
+test('with two-factor on, the password alone gives no session', async () => {
+  const user = await auth.createUser('zwei', 'geheim123', false);
+  const cookie = `session=${auth.newSession(user.id)}`;
+  const { secret, uri } = await (await call('POST', '/api/me/totp/options', cookie)).json();
+  assert.match(uri, new RegExp(`^otpauth://totp/McServer:zwei\\?secret=${secret}&issuer=McServer$`));
+  const step = Math.floor(Date.now() / 30_000);
+  assert.equal((await call('POST', '/api/me/totp', cookie, { secret, code: auth.totpCode(secret, step) })).status, 200);
+  assert.equal((await (await call('GET', '/api/me', cookie)).json()).user.totp, true);
+  const half = await call('POST', '/api/login', '', { name: 'zwei', password: 'geheim123' });
+  assert.deepEqual(await half.json(), { code: true });
+  assert.equal(half.headers.get('set-cookie'), null);
+  const full = await call('POST', '/api/login', '', { name: 'zwei', password: 'geheim123', code: auth.totpCode(secret, step + 1) });
+  assert.match(full.headers.get('set-cookie') ?? '', /^session=/);
+  assert.equal((await call('DELETE', '/api/me/totp', cookie, { code: '000000' })).status, 400);
+  assert.equal(auth.getUser(user.id).totp, secret);
 });
 
 test('every route is listed, none by accident', () => {

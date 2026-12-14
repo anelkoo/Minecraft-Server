@@ -29,10 +29,30 @@ test('users, sessions and expiry', async () => {
 
 test('wrong passwords lead to a growing wait, which ends', async () => {
   let now = 1_000_000;
-  for (let i = 0; i < 5; i++) await assert.rejects(() => a.login('Anna', 'falsch', now), /falsch/);
-  await assert.rejects(() => a.login('anna', 'ganzneu123', now + 500), /Zu viele Versuche/);
+  for (let i = 0; i < 5; i++) await assert.rejects(() => a.login('Anna', 'falsch', undefined, now), /falsch/);
+  await assert.rejects(() => a.login('anna', 'ganzneu123', undefined, now + 500), /Zu viele Versuche/);
   now += 61_000;
-  assert.equal((await a.login('Anna', 'ganzneu123', now)).name, 'Anna');
+  assert.equal((await a.login('Anna', 'ganzneu123', undefined, now) as { name: string }).name, 'Anna');
+});
+
+test('TOTP codes match RFC 6238', () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890" in base32
+  assert.equal(a.totpCode(secret, Math.floor(59 / 30)), '287082');
+  assert.equal(a.totpCode(secret, Math.floor(1111111109 / 30)), '081804');
+});
+
+test('with TOTP on, a password alone is not enough and each code works once', async () => {
+  const bob = await a.createUser('Bob', 'geheim123', false);
+  const secret = a.newTotpSecret(), now = 2_000_000_000_000;
+  const code = (at: number) => a.totpCode(secret, Math.floor(at / 30_000));
+  assert.throws(() => a.enableTotp(bob.id, secret, '000000', now), /Code stimmt nicht/);
+  a.enableTotp(bob.id, secret, code(now), now);
+  assert.equal(await a.login('Bob', 'geheim123', undefined, now), 'code');
+  await assert.rejects(() => a.login('Bob', 'geheim123', code(now), now), /Code stimmt nicht/); // used to turn it on
+  assert.equal((await a.login('Bob', 'geheim123', code(now + 30_000), now + 30_000) as { name: string }).name, 'Bob');
+  await assert.rejects(() => a.login('Bob', 'falsch', code(now + 60_000), now + 60_000), /falsch/);
+  a.dropTotp(bob.id);
+  assert.equal((await a.login('Bob', 'geheim123', undefined, now) as { name: string }).name, 'Bob');
 });
 
 test.after(() => fs.rmSync('./.test-data/accounts', { recursive: true, force: true }));

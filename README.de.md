@@ -90,7 +90,7 @@ Die Startseite des Dashboards zeigt alle Server als Karten, mit Status, Adresse 
 | Was | Windows | Linux |
 |---|---|---|
 | Starten | `scripts\start.ps1` | `./scripts/start.sh` |
-| Admin-Passwort vergessen | `docker exec mcserver-dashboard-1 node src/reset-password.ts <name>` | genauso |
+| Admin-Passwort vergessen oder 2FA-Handy weg | `docker exec mcserver-dashboard-1 node src/reset-password.ts <name>` | genauso |
 | Alles stoppen (mit Backup) | `scripts\stop.ps1` | `./scripts/stop.sh` |
 | Aktualisieren | `scripts\update.ps1` | `./scripts/update.sh` |
 
@@ -165,6 +165,8 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 **Steam** braucht keine Registrierung: `STEAM_LOGIN=true` in `.env` und das Update-Skript ausführen. Steam geht auch über eine Heimnetz-IP und die zufällige Tunnel-Adresse.
 
 **Passkeys** (Fingerabdruck, Windows Hello) legt jeder unter „Einstellungen“ selbst an. Sie gehen nur über `localhost` oder eine feste HTTPS-Adresse mit Namen und gelten nur für die Adresse, unter der sie angelegt wurden.
+
+**Zwei-Faktor-Anmeldung** (ein Code aus einer Authenticator-App wie Google Authenticator oder Aegis) schaltet jeder ebenfalls unter „Einstellungen“ ein. Sie gilt für die Anmeldung mit Passwort; ein Admin kann sie unter „Nutzer“ für jemanden ausschalten, und der Befehl zum Zurücksetzen oben schaltet sie auch aus.
 
 **Anmeldung mit GitHub, Discord oder Google** ist freiwillig, kostenlos und aus, bis du sie einrichtest. Du brauchst nur die Dienste, die du anbieten willst. Jeder bekommt zwei Zeilen in `.env`, danach führst du das Update-Skript aus. Die Weiterleitungs-URI ist `<Adresse>/api/oauth/<dienst>/callback`, `<Adresse>` ist das, was in der Adresszeile steht.
 

@@ -53,7 +53,7 @@ function signIn(req: express.Request, res: express.Response, user: auth.User) {
   startSession(req, res, user);
   res.json({ ok: true });
 }
-const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}), hasPassword: !!user.passwordHash, passkeys: (user.passkeys ?? []).map(({ id, name = '', created, rpId }) => ({ id, name, created, rpId })) } : null;
+const meOf = (user?: auth.User) => user ? { name: user.name, isAdmin: user.isAdmin, prefs: user.prefs, logins: Object.keys(user.logins ?? {}), hasPassword: !!user.passwordHash, passkeys: (user.passkeys ?? []).map(({ id, name = '', created, rpId }) => ({ id, name, created, rpId })), totp: !!user.totp } : null;
 
 app.get('/api/me', (req, res) => {
   res.json({ setup: !auth.accounts().users.length, providers: oauth.available(), user: meOf(auth.sessionUser(req.headers.cookie)) });
@@ -66,7 +66,11 @@ app.post('/api/setup', async (req, res) => {
   settingUp = true;
   try { signIn(req, res, await auth.createUser(req.body?.name, req.body?.password, true)); } finally { settingUp = false; }
 });
-app.post('/api/login', async (req, res) => signIn(req, res, await auth.login(req.body?.name, req.body?.password)));
+app.post('/api/login', async (req, res) => {
+  const user = await auth.login(req.body?.name, req.body?.password, req.body?.code);
+  if (user === 'code') return res.json({ code: true });
+  signIn(req, res, user);
+});
 app.post('/api/logout', (req, res) => {
   auth.endSession(req.headers.cookie);
   res.clearCookie('session').json({ ok: true });
@@ -129,6 +133,19 @@ app.post('/api/me/passkeys/:id', (req, res) => { auth.renamePasskey(res.locals.u
 app.delete('/api/me/passkeys/:id', (req, res) => { auth.dropPasskey(res.locals.user.id, req.params.id); res.json({ ok: true }); });
 app.delete('/api/users/:id/passkeys', (req, res) => { auth.dropPasskeys(req.params.id); res.json({ ok: true }); });
 
+// Second factor for the password: a code from an authenticator app. Passkeys and the other services don't ask for it.
+app.post('/api/me/totp/options', (_req, res) => {
+  const secret = auth.newTotpSecret();
+  res.json({ secret, uri: `otpauth://totp/McServer:${encodeURIComponent(res.locals.user.name)}?secret=${secret}&issuer=McServer` });
+});
+app.post('/api/me/totp', (req, res) => { auth.enableTotp(res.locals.user.id, req.body?.secret, req.body?.code); res.json({ ok: true }); });
+app.delete('/api/me/totp', (req, res) => {
+  auth.useTotp(res.locals.user.id, req.body?.code); // whoever finds the browser open can't turn it off
+  auth.dropTotp(res.locals.user.id);
+  res.json({ ok: true });
+});
+app.delete('/api/users/:id/totp', (req, res) => { auth.dropTotp(req.params.id); res.json({ ok: true }); });
+
 // Invite links: admins make them, whoever has one can create an account with its role.
 app.get('/api/invites', (_req, res) => { res.json(auth.accounts().invites.filter(i => i.usesLeft > 0 && i.expires > Date.now()).map(({ hash, ...i }) => i)); });
 app.post('/api/invites', (req, res) => {
@@ -162,7 +179,7 @@ app.post('/api/remote', async (req, res) => {
 // Managing users and roles; access.ts lets only admins in here.
 app.get('/api/users', (_req, res) => {
   const { users, roles, grants } = auth.accounts();
-  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin, logins: Object.keys(u.logins ?? {}), passkeys: u.passkeys?.length ?? 0 })), roles, grants }); // never the hashes
+  res.json({ users: users.map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin, logins: Object.keys(u.logins ?? {}), passkeys: u.passkeys?.length ?? 0, totp: !!u.totp })), roles, grants }); // never the hashes
 });
 app.post('/api/users', async (req, res) => {
   await auth.createUser(req.body?.name, req.body?.password, req.body?.isAdmin === true);

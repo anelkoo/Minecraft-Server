@@ -15,6 +15,7 @@ export function AuthScreen({ setup, providers, message, invite }: { setup: boole
   const [error, setError] = useState(message)
   const [busy, setBusy] = useState(false)
   const [server, setServer] = useState('') // what the invite link is for
+  const [needCode, setNeedCode] = useState(false) // the password was right, the account has a second factor
   const name = useRef<HTMLInputElement>(null)
   const creating = setup || !!invite
   useEffect(() => {
@@ -38,7 +39,8 @@ export function AuthScreen({ setup, providers, message, invite }: { setup: boole
     if (creating && form.password !== form.repeat) return setError(t('Die Passwörter sind verschieden'))
     setBusy(true)
     try {
-      await api(setup ? '/api/setup' : invite ? `/api/invites/${invite}/register` : '/api/login', { body: { name: form.name, password: form.password } })
+      const r = await api<{ code?: boolean }>(setup ? '/api/setup' : invite ? `/api/invites/${invite}/register` : '/api/login', { body: { name: form.name, password: form.password, code: form.code } })
+      if (r.code) { setNeedCode(true); setError(''); setBusy(false); return }
       if (invite) leave()
       else location.reload()
     } catch (err) { setError(tr((err as Error).message)); setBusy(false) }
@@ -63,6 +65,10 @@ export function AuthScreen({ setup, providers, message, invite }: { setup: boole
           {creating && <div className="grid gap-1.5">
             <Label htmlFor="repeat">{t('Passwort wiederholen')}</Label>
             <Input id="repeat" name="repeat" type="password" required minLength={8} autoComplete="new-password" className="h-11 text-base" />
+          </div>}
+          {needCode && <div className="grid gap-1.5">
+            <Label htmlFor="code">{t('Code aus der Authenticator-App')}</Label>
+            <Input id="code" name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} className="h-11 text-base tracking-widest" />
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11">{setup ? t('Admin anlegen') : invite ? t('Konto erstellen') : t('Anmelden')}</Button>
