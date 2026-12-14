@@ -166,7 +166,7 @@ Danach `docker compose up -d`. Über HTTP kann jeder im selben Netz Passwörter 
 
 **Passkeys** (Fingerabdruck, Windows Hello) legt jeder unter „Einstellungen“ selbst an. Sie gehen nur über `localhost` oder eine feste HTTPS-Adresse mit Namen und gelten nur für die Adresse, unter der sie angelegt wurden.
 
-**Zwei-Faktor-Anmeldung** (ein Code aus einer Authenticator-App wie Google Authenticator oder Aegis) schaltet jeder ebenfalls unter „Einstellungen“ ein. Sie gilt für die Anmeldung mit Passwort; ein Admin kann sie unter „Nutzer“ für jemanden ausschalten, und der Befehl zum Zurücksetzen oben schaltet sie auch aus.
+**Zwei-Faktor-Anmeldung** (ein Code aus einer Authenticator-App wie Google Authenticator oder Aegis) schaltet jeder ebenfalls unter „Einstellungen“ ein. Sie gilt für die Anmeldung mit Passwort. Beim Einschalten gibt es zehn Wiederherstellungscodes, die bei verlorenem Handy je einmal den Code ersetzen; ein Admin kann sie unter „Nutzer“ für jemanden ausschalten, und der Befehl zum Zurücksetzen oben schaltet sie auch aus.
 
 **Anmeldung mit GitHub, Discord oder Google** ist freiwillig, kostenlos und aus, bis du sie einrichtest. Du brauchst nur die Dienste, die du anbieten willst. Jeder bekommt zwei Zeilen in `.env`, danach führst du das Update-Skript aus. Die Weiterleitungs-URI ist `<Adresse>/api/oauth/<dienst>/callback`, `<Adresse>` ist das, was in der Adresszeile steht.
 

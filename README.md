@@ -166,7 +166,7 @@ Then run `docker compose up -d`. Over HTTP anyone in the same network can read p
 
 **Passkeys** (fingerprint, Windows Hello) are added by each user under “Settings”. They only work on `localhost` or a fixed HTTPS address with a name, and only for the address they were created on.
 
-**Two-factor sign-in** (a code from an authenticator app such as Google Authenticator or Aegis) is also turned on under “Settings”. It applies to signing in with a password; an admin can turn it off for a user under “Users”, and the reset command above turns it off too.
+**Two-factor sign-in** (a code from an authenticator app such as Google Authenticator or Aegis) is also turned on under “Settings”. It applies to signing in with a password. Turning it on shows ten recovery codes, each of which replaces the code once if the phone is lost; an admin can turn it off for a user under “Users”, and the reset command above turns it off too.
 
 **Sign in with GitHub, Discord or Google** is optional, free and off until you set it up. You only need the services you want to offer. Each one gets two lines in `.env`, then run the update script. The redirect URI is `<address>/api/oauth/<service>/callback`, where `<address>` is what the address bar shows.
 

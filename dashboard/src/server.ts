@@ -138,7 +138,7 @@ app.post('/api/me/totp/options', (_req, res) => {
   const secret = auth.newTotpSecret();
   res.json({ secret, uri: `otpauth://totp/McServer:${encodeURIComponent(res.locals.user.name)}?secret=${secret}&issuer=McServer` });
 });
-app.post('/api/me/totp', (req, res) => { auth.enableTotp(res.locals.user.id, req.body?.secret, req.body?.code); res.json({ ok: true }); });
+app.post('/api/me/totp', (req, res) => { res.json({ codes: auth.enableTotp(res.locals.user.id, req.body?.secret, req.body?.code) }); });
 app.delete('/api/me/totp', (req, res) => {
   auth.useTotp(res.locals.user.id, req.body?.code); // whoever finds the browser open can't turn it off
   auth.dropTotp(res.locals.user.id);

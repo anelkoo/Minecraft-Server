@@ -67,8 +67,8 @@ export function AuthScreen({ setup, providers, message, invite }: { setup: boole
             <Input id="repeat" name="repeat" type="password" required minLength={8} autoComplete="new-password" className="h-11 text-base" />
           </div>}
           {needCode && <div className="grid gap-1.5">
-            <Label htmlFor="code">{t('Code aus der Authenticator-App')}</Label>
-            <Input id="code" name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} className="h-11 text-base tracking-widest" />
+            <Label htmlFor="code">{t('Code aus der App oder Wiederherstellungscode')}</Label>
+            <Input id="code" name="code" required autoFocus autoComplete="one-time-code" maxLength={11} className="h-11 text-base tracking-widest" />
           </div>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Button type="submit" disabled={busy} className="h-11">{setup ? t('Admin anlegen') : invite ? t('Konto erstellen') : t('Anmelden')}</Button>

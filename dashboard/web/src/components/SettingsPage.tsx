@@ -26,6 +26,7 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
   const [error, setError] = useState('')
   const [renaming, setRenaming] = useState('')
   const [totp, setTotp] = useState<{ secret: string; uri: string; qr: string } | null>(null) // a key being set up, not on yet
+  const [codes, setCodes] = useState<string[] | null>(null) // recovery codes, shown once right after turning it on
 
   async function setUpTotp() {
     const key = await api<{ secret: string; uri: string }>('/api/me/totp/options', { method: 'POST' })
@@ -119,14 +120,20 @@ export function SettingsPage({ dark, setDark }: { dark: boolean; setDark: (dark:
 
       <Card title={t('Zwei-Faktor-Anmeldung')}>
         <p className="text-[13px] text-muted-foreground">{t('Nach dem Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App. Passkeys und andere Dienste brauchen keinen.')}</p>
-        {me.totp
+        {codes
+          ? <div className="grid gap-3">
+            <p className="text-sm">{t('Ist an. Bewahre diese Wiederherstellungscodes sicher auf: Ist das Handy weg, ersetzt jeder einmal den Code aus der App. Sie werden nur jetzt angezeigt.')}</p>
+            <ul aria-label={t('Wiederherstellungscodes')} className="grid select-all grid-cols-2 gap-x-6 gap-y-1 justify-self-start rounded-md border bg-muted px-3 py-2 font-mono text-sm tracking-wider">{codes.map(c => <li key={c}>{c}</li>)}</ul>
+            <Button className="justify-self-start" onClick={() => location.reload()}>{t('Fertig')}</Button>
+          </div>
+          : me.totp
           ? <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { method: 'DELETE', body: { code } })) }}>
             <p className="basis-full text-sm">{t('Ist an.')}</p>
-            <Input name="code" aria-label={t('Code aus der Authenticator-App')} placeholder="123456" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} className="w-32" />
+            <Input name="code" aria-label={t('Code aus der App oder Wiederherstellungscode')} placeholder="123456" required autoComplete="one-time-code" maxLength={11} className="w-36" />
             <Button type="submit" variant="outline">{t('Ausschalten')}</Button>
           </form>
           : totp
-            ? <form className="grid gap-3" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); change(() => api('/api/me/totp', { body: { secret: totp.secret, code } })) }}>
+            ? <form className="grid gap-3" onSubmit={e => { e.preventDefault(); const code = new FormData(e.currentTarget).get('code'); api<{ codes: string[] }>('/api/me/totp', { body: { secret: totp.secret, code } }).then(r => { setError(''); setCodes(r.codes) }, err => setError(tr(err.message))) }}>
               <p className="text-sm">{t('Scanne den QR-Code mit deiner Authenticator-App.')}</p>
               {/* white margin and dark modules in both themes, so every scanner reads it */}
               <img src={totp.qr} alt={t('QR-Code für die Authenticator-App')} width={192} height={192} className="rounded-md bg-white p-2" />

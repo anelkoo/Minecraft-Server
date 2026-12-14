@@ -11,7 +11,7 @@ export const SESSION_DAYS = 30;
 const derive = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
 
 export type Prefs = { lang?: 'de' | 'en'; calm?: boolean };
-export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[]; totp?: string; totpStep?: number };
+export type User = { id: string; name: string; passwordHash: string; isAdmin: boolean; prefs: Prefs; logins?: Record<string, string>; passkeys?: Passkey[]; totp?: string; totpStep?: number; recovery?: string[] };
 export type Passkey = { id: string; publicKey: string; rpId: string; created: number; name?: string };
 /** Lets whoever has the link create an account with one role on one server; never an admin. */
 export type Invite = { id: string; hash: string; serverId: string; roleId: string; usesLeft: number; expires: number };
@@ -205,17 +205,28 @@ function totpStep(secret: string, code: unknown, now: number) {
   return [at - 1, at, at + 1].find(s => timingSafeEqual(Buffer.from(totpCode(secret, s)), Buffer.from(given)));
 }
 const wrongCode = () => bad('Der Code stimmt nicht');
-/** Turns the second factor on, once a code shows the app has the key. */
+/** Recovery codes for a lost phone: 10 of them, 50 random bits each, stored only as hashes. */
+const newRecoveryCodes = () => Array.from({ length: 10 }, () => [...randomBytes(10)].map(b => B32[b & 31]).join('').replace(/^(.{5})/, '$1-'));
+const recoveryHash = (code: unknown) => sha(String(code ?? '').toUpperCase().replace(/[\s-]/g, ''));
+/** Turns the second factor on, once a code shows the app has the key; returns the recovery codes, shown only this once. */
 export function enableTotp(userId: string, secret: unknown, code: unknown, now = Date.now()) {
   if (typeof secret !== 'string' || !/^[A-Z2-7]{32}$/.test(secret)) throw wrongCode();
   const user = getUser(userId), step = totpStep(secret, code, now);
   if (step === undefined) throw wrongCode();
-  Object.assign(user, { totp: secret, totpStep: step });
+  const codes = newRecoveryCodes();
+  Object.assign(user, { totp: secret, totpStep: step, recovery: codes.map(recoveryHash) });
   saveAccounts();
+  return codes;
 }
-/** Each code works once, so one seen over someone's shoulder is already spent. */
+/** Each code works once, so one seen over someone's shoulder is already spent. A recovery code also works, once. */
 export function useTotp(userId: string, code: unknown, now = Date.now()) {
   const user = getUser(userId);
+  const left = user.recovery?.indexOf(recoveryHash(code)) ?? -1;
+  if (left >= 0) {
+    user.recovery!.splice(left, 1);
+    saveAccounts();
+    return;
+  }
   const step = user.totp ? totpStep(user.totp, code, now) : undefined;
   if (step === undefined || step <= (user.totpStep ?? -1)) throw wrongCode();
   user.totpStep = step;
@@ -225,6 +236,7 @@ export function dropTotp(userId: string) {
   const user = getUser(userId);
   delete user.totp;
   delete user.totpStep;
+  delete user.recovery;
   saveAccounts();
 }
 

@@ -55,4 +55,19 @@ test('with TOTP on, a password alone is not enough and each code works once', as
   assert.equal((await a.login('Bob', 'geheim123', undefined, now) as { name: string }).name, 'Bob');
 });
 
+test('a recovery code stands in for the app, once each, and goes with the second factor', async () => {
+  const cara = await a.createUser('Cara', 'geheim123', false);
+  const secret = a.newTotpSecret(), now = 2_000_000_000_000;
+  const codes = a.enableTotp(cara.id, secret, a.totpCode(secret, Math.floor(now / 30_000)), now);
+  assert.equal(codes.length, 10);
+  assert.match(codes[0], /^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
+  assert.ok(!JSON.stringify(a.getUser(cara.id)).includes(codes[0]));
+  assert.equal((await a.login('Cara', 'geheim123', ` ${codes[0].toLowerCase().replace('-', '')} `, now) as { name: string }).name, 'Cara');
+  await assert.rejects(() => a.login('Cara', 'geheim123', codes[0], now), /Code stimmt nicht/);
+  a.useTotp(cara.id, codes[1], now);
+  assert.equal(a.getUser(cara.id).recovery!.length, 8);
+  a.dropTotp(cara.id);
+  assert.equal(a.getUser(cara.id).recovery, undefined);
+});
+
 test.after(() => fs.rmSync('./.test-data/accounts', { recursive: true, force: true }));
